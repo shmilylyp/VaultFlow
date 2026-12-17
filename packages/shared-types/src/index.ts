@@ -78,6 +78,26 @@ export interface SyncChange {
   updatedAt: string;
 }
 
+/** 同步网关状态 */
+export interface SyncStatus {
+  providerType: string;
+  enabled: boolean;
+  connected: boolean;
+  message: string;
+}
+
+/** 增量拉取结果 */
+export interface SyncPullResult {
+  cursor: string;
+  changes: SyncChange[];
+}
+
+/** 增量推送结果 */
+export interface SyncPushResult {
+  cursor: string;
+  applied: number;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;

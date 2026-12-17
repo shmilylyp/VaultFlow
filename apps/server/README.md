@@ -12,10 +12,28 @@ java -jar target/notes-server-0.1.0.jar
 
 默认端口 8080，H2 内存库自动执行 `db/schema.sql`。生产用 `application-local.yml` 覆盖数据源与 `JWT_SECRET`。
 
-## 接口（第 1 周）
+## 接口
 - `POST /api/auth/register` 注册
 - `POST /api/auth/login` 登录，返回 JWT
 - `GET/POST/PUT/DELETE /api/notes` 笔记 CRUD（需 Bearer Token）
+- `GET /api/sync/status` 同步状态（无需登录）
+- `POST /api/sync/test` 远端连通性测试
+- `GET /api/sync/pull?cursor=xxx` 增量拉取
+- `POST /api/sync/push` 增量推送，body `{changes:[{noteId,op,note,version,updatedAt}]}`
+
+## 同步配置（第 3 周）
+
+环境变量注入，仓库内不含任何真实密钥：
+
+| 变量 | 说明 |
+| :--- | :--- |
+| `SYNC_PROVIDER` | `S3` 或 `GITHUB`，默认 `NONE`（关闭同步） |
+| `SYNC_PATH_PREFIX` | 远端目录前缀，默认 `notes` |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` | S3 兼容存储地址、区域、桶 |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | S3 凭据 |
+| `GITHUB_REPO` / `GITHUB_BRANCH` / `GITHUB_TOKEN` | `owner/repo`、分支、Token（需 contents 读写权限） |
+
+远端以 `manifest.json` 记录递增 `revision`，客户端保存游标即可增量拉取；`S3StorageAdapter` 与 `GitHubApiAdapter` 共用同一份清单协议。
 
 ## 后续
-第 3 周：`SyncStorageAdapter` + S3/GitHub 同步；第 6 周：AI 适配器；第 11 周：MCP Server。
+第 4 周：同步冲突副本；第 6 周：AI 适配器；第 11 周：MCP Server。

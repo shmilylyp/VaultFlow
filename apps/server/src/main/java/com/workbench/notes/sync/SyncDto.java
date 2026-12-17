@@ -1,0 +1,131 @@
+package com.workbench.notes.sync;
+
+import com.workbench.notes.entity.Note;
+import lombok.Data;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** 同步协议 DTO：与 packages/shared-types 中的 SyncChange 对应。 */
+public class SyncDto {
+
+    /** 远端笔记载荷：时间统一为 ISO-8601 字符串，tags 统一为数组，便于多端消费。 */
+    @Data
+    public static class NotePayload {
+        private String id;
+        private String userId;
+        private String title;
+        private String contentMd;
+        private String folderId;
+        private List<String> tags = new ArrayList<>();
+        private Integer version;
+        private String contentHash;
+        private Boolean isDeleted;
+        private String createdAt;
+        private String updatedAt;
+
+        public static NotePayload from(Note note) {
+            NotePayload payload = new NotePayload();
+            payload.setId(note.getId());
+            payload.setUserId(note.getUserId());
+            payload.setTitle(note.getTitle());
+            payload.setContentMd(note.getContentMd());
+            payload.setFolderId(note.getFolderId());
+            payload.setTags(splitTags(note.getTags()));
+            payload.setVersion(note.getVersion());
+            payload.setContentHash(note.getContentHash());
+            payload.setIsDeleted(note.getIsDeleted());
+            payload.setCreatedAt(iso(note.getCreatedAt()));
+            payload.setUpdatedAt(iso(note.getUpdatedAt()));
+            return payload;
+        }
+
+        public Note toEntity() {
+            Note note = new Note();
+            note.setId(id);
+            note.setUserId(userId);
+            note.setTitle(title);
+            note.setContentMd(contentMd);
+            note.setFolderId(folderId);
+            note.setTags(String.join(",", tags == null ? List.of() : tags));
+            note.setVersion(version == null ? 1 : version);
+            note.setContentHash(contentHash);
+            note.setIsDeleted(isDeleted != null && isDeleted);
+            note.setCreatedAt(local(createdAt));
+            note.setUpdatedAt(local(updatedAt) == null ? LocalDateTime.now() : local(updatedAt));
+            return note;
+        }
+
+        private static List<String> splitTags(String raw) {
+            if (raw == null || raw.isBlank()) return List.of();
+            return Arrays.stream(raw.split(","))
+                    .map(String::trim)
+                    .filter(tag -> !tag.isEmpty())
+                    .toList();
+        }
+
+        private static String iso(LocalDateTime time) {
+            return time == null ? null : time.atOffset(ZoneOffset.UTC).toInstant().toString();
+        }
+
+        private static LocalDateTime local(String value) {
+            if (value == null || value.isBlank()) return null;
+            try {
+                return Instant.parse(value).atZone(ZoneOffset.UTC).toLocalDateTime();
+            } catch (DateTimeParseException e) {
+                return LocalDateTime.parse(value);
+            }
+        }
+    }
+
+    /** 单条增量变更。 */
+    @Data
+    public static class Change {
+        private String noteId;
+        /** UPSERT 或 DELETE */
+        private String op;
+        private NotePayload note;
+        private Integer version;
+        private String updatedAt;
+
+        public static Change from(Note note, boolean deleted) {
+            Change change = new Change();
+            change.setNoteId(note.getId());
+            change.setOp(deleted ? "DELETE" : "UPSERT");
+            change.setNote(NotePayload.from(note));
+            change.setVersion(note.getVersion());
+            change.setUpdatedAt(NotePayload.from(note).getUpdatedAt());
+            return change;
+        }
+    }
+
+    @Data
+    public static class PushReq {
+        private List<Change> changes = new ArrayList<>();
+    }
+
+    @Data
+    public static class PullResult {
+        private String cursor = "0";
+        private List<Change> changes = new ArrayList<>();
+    }
+
+    @Data
+    public static class PushResult {
+        private String cursor = "0";
+        private int applied;
+    }
+
+    @Data
+    public static class Status {
+        private String providerType;
+        private boolean enabled;
+        private boolean connected;
+        private String message;
+    }
+}

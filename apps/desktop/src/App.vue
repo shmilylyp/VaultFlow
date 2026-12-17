@@ -5,6 +5,7 @@ import NoteList from './components/NoteList.vue';
 import TagBar from './components/TagBar.vue';
 import MarkdownEditor from './components/MarkdownEditor.vue';
 import { useNoteStore } from './stores/notes';
+import { useSyncStore } from './stores/sync';
 
 const {
   folders,
@@ -32,6 +33,21 @@ const {
   flush,
 } = useNoteStore();
 
+const {
+  username,
+  password,
+  syncing,
+  message,
+  loggedIn,
+  statusLabel,
+  loadStatus,
+  login,
+  logout,
+  pull,
+  schedulePush,
+  syncNow,
+} = useSyncStore();
+
 const newTag = ref('');
 
 const saveLabel = computed(() => (saveState.value === 'saving' ? '保存中…' : '已保存到本地'));
@@ -52,7 +68,8 @@ function ensureVisibleSelection(): void {
 watch(filteredNotes, ensureVisibleSelection);
 
 function handleCreate(): void {
-  createNote();
+  const note = createNote();
+  schedulePush(note.id);
   ensureVisibleSelection();
 }
 
@@ -70,37 +87,59 @@ function handleTagSelect(name: string | null): void {
 function handleDelete(): void {
   const note = selectedNote.value;
   if (!note) return;
-  if (window.confirm(`删除「${note.title}」？该笔记将从列表移除。`)) deleteNote(note.id);
+  if (window.confirm(`删除「${note.title}」？该笔记将从列表移除。`)) {
+    deleteNote(note.id);
+    schedulePush(note.id, 'DELETE');
+  }
 }
 
 function handleFolderChange(event: Event): void {
   const note = selectedNote.value;
   if (!note) return;
   setNoteFolder(note.id, (event.target as HTMLSelectElement).value || null);
+  schedulePush(note.id);
   ensureVisibleSelection();
 }
 
 function handleTitleInput(event: Event): void {
   const note = selectedNote.value;
-  if (note) updateTitle(note.id, (event.target as HTMLInputElement).value);
+  if (note) {
+    updateTitle(note.id, (event.target as HTMLInputElement).value);
+    schedulePush(note.id);
+  }
 }
 
 function handleContent(value: string): void {
-  if (selectedNote.value) updateContent(selectedNote.value.id, value);
+  if (selectedNote.value) {
+    updateContent(selectedNote.value.id, value);
+    schedulePush(selectedNote.value.id);
+  }
 }
 
 function handleAddTag(): void {
   const note = selectedNote.value;
   if (!note) return;
   addTag(note.id, newTag.value);
+  schedulePush(note.id);
   newTag.value = '';
+}
+
+function handleRemoveTag(tag: string): void {
+  const note = selectedNote.value;
+  if (!note) return;
+  removeTag(note.id, tag);
+  schedulePush(note.id);
 }
 
 function onBeforeUnload(): void {
   flush();
 }
 
-onMounted(() => window.addEventListener('beforeunload', onBeforeUnload));
+onMounted(() => {
+  window.addEventListener('beforeunload', onBeforeUnload);
+  void loadStatus();
+  if (loggedIn.value) void pull();
+});
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload));
 </script>
 
@@ -114,8 +153,21 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           {{ saveLabel }}{{ savedAtLabel ? ` · ${savedAtLabel}` : '' }}
         </span>
         <span class="shortcut-hint">Ctrl/Cmd + S 保存</span>
+        <div class="sync-area">
+          <template v-if="loggedIn">
+            <span class="sync-status" :class="{ offline: statusLabel !== '远端已连接' && !syncing }">{{ statusLabel }}</span>
+            <button class="sync-btn" :disabled="syncing" @click="syncNow">同步</button>
+            <button class="text-btn" @click="logout">退出</button>
+          </template>
+          <template v-else>
+            <input v-model="username" class="auth-input" placeholder="用户名" @keydown.enter="login" />
+            <input v-model="password" class="auth-input" type="password" placeholder="密码" @keydown.enter="login" />
+            <button class="sync-btn" @click="login">登录同步</button>
+          </template>
+        </div>
       </div>
     </header>
+    <div v-if="message" class="notice" @click="message = ''">{{ message }}</div>
 
     <main class="workspace">
       <aside class="sidebar">
@@ -167,7 +219,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               v-for="tag in selectedNote.tags"
               :key="tag"
               class="editable-tag"
-              @click="removeTag(selectedNote.id, tag)"
+              @click="handleRemoveTag(tag)"
             >#{{ tag }} <span class="tag-remove">×</span></span>
             <input
               v-model="newTag"
@@ -203,6 +255,23 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 .save-status { display: inline-flex; align-items: center; gap: 6px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
 .save-status.saving .status-dot { background: #f59e0b; }
+.sync-area { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid #e5e7eb; }
+.sync-status { color: #059669; }
+.sync-status.offline { color: #9ca3af; }
+.auth-input {
+  width: 92px; height: 26px; border: 1px solid #d1d5db; border-radius: 5px;
+  padding: 0 6px; font-size: 12px; outline: none;
+}
+.sync-btn {
+  height: 26px; border: 0; border-radius: 5px; background: #2563eb; color: #fff;
+  font-size: 12px; padding: 0 9px; cursor: pointer;
+}
+.sync-btn:disabled { background: #93c5fd; cursor: default; }
+.text-btn { border: 0; background: transparent; color: #6b7280; font-size: 12px; cursor: pointer; }
+.notice {
+  flex: 0 0 auto; padding: 5px 16px; background: #eff6ff; color: #1d4ed8;
+  font-size: 12px; cursor: pointer; border-bottom: 1px solid #dbeafe;
+}
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr); }
 .sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
 .editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

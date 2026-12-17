@@ -268,6 +268,25 @@ function deleteNote(id: string): void {
   }
 }
 
+/** 远端拉取落本地：第 4 周再做冲突副本，此处按时间戳取较新一方。 */
+function upsertFromSync(note: Note): void {
+  const index = notes.value.findIndex((item) => item.id === note.id);
+  if (index < 0) {
+    notes.value.push({ ...note });
+    return;
+  }
+  if (note.updatedAt >= notes.value[index].updatedAt) {
+    notes.value[index] = { ...note };
+  }
+}
+
+function markDeletedFromSync(id: string, updatedAt: string): void {
+  const note = notes.value.find((item) => item.id === id);
+  if (!note) return;
+  note.isDeleted = true;
+  note.updatedAt = updatedAt;
+}
+
 function createFolder(name: string, parentId: string | null): Folder | null {
   const clean = name.trim();
   if (!clean) return null;
@@ -313,6 +332,8 @@ export function useNoteStore() {
     addTag,
     removeTag,
     deleteNote,
+    upsertFromSync,
+    markDeletedFromSync,
     createFolder,
     deleteFolder,
     flush,

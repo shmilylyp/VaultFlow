@@ -1,4 +1,13 @@
-import type { ApiResponse, LoginRequest, LoginResponse, Note, PageResult } from '@workbench/shared-types';
+import type {
+  ApiResponse,
+  LoginRequest,
+  LoginResponse,
+  Note,
+  SyncChange,
+  SyncPullResult,
+  SyncPushResult,
+  SyncStatus,
+} from '@workbench/shared-types';
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -79,5 +88,24 @@ export class ApiClient {
 
   deleteNote(id: string): Promise<void> {
     return this.request(`/api/notes/${id}`, { method: 'DELETE' });
+  }
+
+  syncStatus(): Promise<SyncStatus> {
+    return this.request('/api/sync/status');
+  }
+
+  syncTest(): Promise<boolean> {
+    return this.request('/api/sync/test', { method: 'POST' });
+  }
+
+  pullNotes(cursor: string): Promise<SyncPullResult> {
+    return this.request(`/api/sync/pull?cursor=${encodeURIComponent(cursor)}`);
+  }
+
+  pushNotes(changes: SyncChange[]): Promise<SyncPushResult> {
+    return this.request('/api/sync/push', {
+      method: 'POST',
+      body: JSON.stringify({ changes }),
+    });
   }
 }

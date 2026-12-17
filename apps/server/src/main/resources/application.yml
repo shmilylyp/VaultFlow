@@ -16,3 +16,18 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+
+# 同步网关：凭据全部由环境变量注入，仓库内不保存任何真实密钥
+sync:
+  provider: ${SYNC_PROVIDER:NONE}
+  path-prefix: ${SYNC_PATH_PREFIX:notes}
+  s3:
+    endpoint: ${S3_ENDPOINT:}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+  github:
+    token: ${GITHUB_TOKEN:}
+    repo: ${GITHUB_REPO:}
+    branch: ${GITHUB_BRANCH:main}
