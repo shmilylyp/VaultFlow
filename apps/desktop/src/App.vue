@@ -146,7 +146,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 <template>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">📝 笔记工作台</div>
+      <div class="brand">📝 VaultFlow</div>
       <div class="topbar-right">
         <span class="save-status" :class="{ saving: saveState === 'saving' }">
           <i class="status-dot" />

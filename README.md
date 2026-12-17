@@ -1,4 +1,4 @@
-# 跨端智能笔记工作台 · Local-First Notes Workbench
+# VaultFlow · 跨端智能笔记工作台
 
 > 按 `DEVELOPMENT_PLAN.md` 分周期自动推进开发。
 > 每日子任务读取 `PROGRESS.md`，推进一个开发单元并 commit/push。

@@ -53,9 +53,9 @@ function writeStored(key: string, value: unknown): void {
 function seedNotes(): Note[] {
   const now = new Date().toISOString();
   const content = [
-    '# 欢迎使用笔记工作台',
+    '# 欢迎使用 VaultFlow',
     '',
-    '这是一个本地优先的 Markdown 笔记工作台。左侧是目录树与标签，中间是笔记列表，右侧是编辑器。',
+    'VaultFlow 是一个本地优先的 Markdown 笔记工作台。左侧是目录树与标签，中间是笔记列表，右侧是编辑器。',
     '',
     '## 试试这些操作',
     '',
@@ -77,7 +77,7 @@ function seedNotes(): Note[] {
   return [{
     id: createId(),
     userId: 'local',
-    title: '欢迎使用笔记工作台',
+    title: '欢迎使用 VaultFlow',
     contentMd: content,
     folderId: INBOX_ID,
     tags: ['入门', 'Markdown'],
