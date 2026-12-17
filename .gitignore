@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+target/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
+.env
+.env.local
+apps/server/src/main/resources/application-local.yml

@@ -1,0 +1,101 @@
+/** 用户基础信息 */
+export interface User {
+  id: string;
+  username: string;
+  email?: string;
+  plan: 'FREE' | 'PRO';
+  quotaUsed: number;
+  quotaTotal: number;
+  createdAt: string;
+}
+
+/** 笔记实体（对应 t_note） */
+export interface Note {
+  id: string;
+  userId: string;
+  title: string;
+  contentMd: string;
+  folderId: string | null;
+  tags: string[];
+  version: number;
+  contentHash: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 同步配置（对应 t_sync_config） */
+export interface SyncConfig {
+  userId: string;
+  providerType: 'GITHUB' | 'GITEE' | 'GITLAB' | 'S3' | 'DB';
+  encryptedConfigJson: string;
+  lastSyncCursor: string | null;
+  enabled: boolean;
+}
+
+/** AI 提供者配置（对应 t_ai_provider_config） */
+export interface AiProviderConfig {
+  userId: string;
+  capability: 'LLM' | 'OCR' | 'ASR';
+  baseUrl: string;
+  encryptedApiKey: string;
+  modelName: string;
+  isDefault: boolean;
+}
+
+/** 分享页（对应 t_share_page） */
+export interface SharePage {
+  shareId: string;
+  noteId: string;
+  accessType: 'PUBLIC' | 'PASSWORD';
+  expireAt: string | null;
+}
+
+/** 评论（对应 t_comment，支持楼中楼） */
+export interface Comment {
+  id: string;
+  shareId: string;
+  parentId: string | null;
+  userId: string;
+  content: string;
+  createdAt: string;
+}
+
+/** 同步变更项 */
+export interface SyncChange {
+  noteId: string;
+  op: 'UPSERT' | 'DELETE';
+  note?: Note;
+  version: number;
+  updatedAt: string;
+}
+
+/** 统一 API 响应包装 */
+export interface ApiResponse<T> {
+  code: number;
+  message: string;
+  data: T;
+  timestamp: number;
+}
+
+/** 登录请求 */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+/** 登录响应 */
+export interface LoginResponse {
+  token: string;
+  tokenType: string;
+  expiresIn: number;
+  user: User;
+}
+
+/** 分页查询 */
+export interface PageResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  size: number;
+}
