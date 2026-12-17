@@ -1,0 +1,16 @@
+{
+  "name": "VaultFlow",
+  "appid": "",
+  "description": "墨流 · 本地优先的 AI 知识与发布工作台",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "mp-weixin": {
+    "appid": "",
+    "setting": { "urlCheck": false, "es6": true, "postcss": true },
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "VaultFlow · 墨流",
+    "router": { "mode": "hash" }
+  }
+}

@@ -14,6 +14,8 @@ export interface ApiClientOptions {
   getToken?: () => string | null;
   onUnauthorized?: () => void;
   timeoutMs?: number;
+  /** 小程序等无 fetch 环境可注入自定义请求实现（第 5 周）。 */
+  fetcher?: (url: string, init: RequestInit) => Promise<{ status: number; json: () => Promise<unknown> }>;
 }
 
 export class ApiError extends Error {
@@ -21,6 +23,24 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** 后端 Note.tags 为逗号分隔字符串，前端统一为数组（小程序/桌面端共用）。 */
+function normalizeNote(raw: Note): Note {
+  const value: unknown = raw.tags;
+  const tags = Array.isArray(value)
+    ? value.filter((tag): tag is string => typeof tag === 'string')
+    : typeof value === 'string'
+      ? value.split(',').map((tag) => tag.trim()).filter(Boolean)
+      : [];
+  return { ...raw, tags, folderId: raw.folderId || null };
+}
+
+/** 写回后端时把 tags 数组还原为逗号字符串。 */
+function toNoteRequest(dto: Partial<Note>): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...dto };
+  if (Array.isArray(dto.tags)) body.tags = dto.tags.join(',');
+  return body;
 }
 
 export class ApiClient {
@@ -40,20 +60,28 @@ export class ApiClient {
     };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 15000);
-    let res: Response;
-    try {
-      res = await fetch(`${this.options.baseUrl}${path}`, {
-        ...init,
-        headers,
-        signal: controller.signal,
-      });
-    } catch (e) {
+    const url = `${this.options.baseUrl}${path}`;
+    const fetcher = this.options.fetcher;
+    let res: { status: number; ok: boolean; json: () => Promise<unknown> };
+    if (fetcher) {
+      // 注入实现自行处理超时（uni.request），不依赖 AbortController
+      try {
+        const raw = await fetcher(url, { ...init, headers });
+        res = { ...raw, ok: raw.status >= 200 && raw.status < 300 };
+      } catch (e) {
+        throw new ApiError(-1, `网络错误: ${String(e)}`);
+      }
+    } else {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 15000);
+      try {
+        res = await fetch(url, { ...init, headers, signal: controller.signal });
+      } catch (e) {
+        clearTimeout(timer);
+        throw new ApiError(-1, `网络错误: ${String(e)}`);
+      }
       clearTimeout(timer);
-      throw new ApiError(-1, `网络错误: ${String(e)}`);
     }
-    clearTimeout(timer);
 
     if (res.status === 401) {
       this.options.onUnauthorized?.();
@@ -70,20 +98,25 @@ export class ApiClient {
     return this.request('/api/auth/login', { method: 'POST', body: JSON.stringify(data) });
   }
 
-  listNotes(page = 1, size = 50): Promise<{ records: Note[]; total: number }> {
-    return this.request(`/api/notes?page=${page}&size=${size}`);
+  async listNotes(page = 1, size = 50): Promise<{ records: Note[]; total: number }> {
+    const result = await this.request<{ records: Note[]; total: number }>(`/api/notes?page=${page}&size=${size}`);
+    return { ...result, records: result.records.map(normalizeNote) };
   }
 
-  getNote(id: string): Promise<Note> {
-    return this.request(`/api/notes/${id}`);
+  async getNote(id: string): Promise<Note> {
+    return normalizeNote(await this.request<Note>(`/api/notes/${id}`));
   }
 
-  createNote(dto: Partial<Note>): Promise<Note> {
-    return this.request('/api/notes', { method: 'POST', body: JSON.stringify(dto) });
+  async createNote(dto: Partial<Note>): Promise<Note> {
+    return normalizeNote(await this.request<Note>('/api/notes', {
+      method: 'POST', body: JSON.stringify(toNoteRequest(dto)),
+    }));
   }
 
-  updateNote(id: string, dto: Partial<Note>): Promise<Note> {
-    return this.request(`/api/notes/${id}`, { method: 'PUT', body: JSON.stringify(dto) });
+  async updateNote(id: string, dto: Partial<Note>): Promise<Note> {
+    return normalizeNote(await this.request<Note>(`/api/notes/${id}`, {
+      method: 'PUT', body: JSON.stringify(toNoteRequest(dto)),
+    }));
   }
 
   deleteNote(id: string): Promise<void> {
