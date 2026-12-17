@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Vditor from 'vditor';
 import 'vditor/dist/index.css';
-import type { Note } from '@workbench/shared-types';
+import type { Note } from '@vaultflow/shared-types';
 
 const props = defineProps<{ note: Note | null }>();
 

@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
-import { ApiClient, ApiError } from '@workbench/api-client';
-import type { SyncChange, SyncStatus } from '@workbench/shared-types';
+import { ApiClient, ApiError } from '@vaultflow/api-sdk';
+import type { SyncChange, SyncStatus } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 
 /**

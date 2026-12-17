@@ -1,7 +1,13 @@
-# VaultFlow · 跨端智能笔记工作台
+# VaultFlow · 墨流
 
-> 按 `DEVELOPMENT_PLAN.md` 分周期自动推进开发。
-> 每日子任务读取 `PROGRESS.md`，推进一个开发单元并 commit/push。
+> 本地优先的 AI 知识与发布工作台。
+
+**Slogan**
+
+- EN: Local-first notes, pluggable sync, BYOK AI Agents, and one-click multi-platform publishing.
+- 中文: 本地优先的极简笔记工作台，支持多源同步、自带 AI Agent/MCP 接入与多平台分发。
+
+按 `DEVELOPMENT_PLAN.md` 分周期自动推进开发。每日子任务读取 `PROGRESS.md`，推进开发单元并 commit/push。
 
 ## 技术栈
 
@@ -18,14 +24,23 @@
 
 ```
 apps/
-  desktop/    # Tauri 2 + Vue 3
-  mobile/     # uni-app
-  server/     # Spring Boot 3 同步网关
+  desktop/      # Tauri 2 + Vue 3
+  miniprogram/  # uni-app 小程序 / App / H5
+  server/       # vaultflow-server（Spring Boot 3 同步网关）
 packages/
-  shared-types/
-  api-client/
-  markdown-core/
+  shared-types/ # @vaultflow/shared-types
+  api-sdk/      # @vaultflow/api-sdk
+  markdown-core/# @vaultflow/markdown-core
 ```
+
+后端 Java 根包 `com.vaultflow`；同步适配器位于 `com.vaultflow.sync.adapter`，AI/MCP 规划于 `com.vaultflow.ai`。
+
+## 工程规范
+
+- Author: `shmilylyp`
+- 字符集：全仓库统一 UTF-8
+- 分支策略：`main`（稳定发布）、`develop`（日常集成）、`feat/*` / `fix/*`
+- JWT secret 等凭据仅通过环境变量注入，仓库内仅保留占位默认值
 
 ## 本地启动
 

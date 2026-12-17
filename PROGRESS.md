@@ -7,7 +7,7 @@
 - 最后更新：2026-12-17
 
 ## 已完成清单
-- [x] 周期一 第 1 周：pnpm Monorepo、Spring Boot 3 骨架、shared-types、api-client、schema.sql、JWT 登录鉴权
+- [x] 周期一 第 1 周：pnpm Monorepo、Spring Boot 3 骨架、shared-types、api-sdk、schema.sql、JWT 登录鉴权
 - [x] 周期一 第 2 周：桌面端集成 Vditor Markdown 编辑器（分屏预览/代码高亮/快捷键）、笔记列表与搜索、无限层级目录树、标签筛选、localStorage 防抖自动保存（Ctrl/Cmd+S 立即保存）
 - [x] 周期一 第 3 周：SyncStorageAdapter 抽象、S3 兼容存储与 GitHub Contents API 适配器（manifest revision 游标）、后端增量拉取/推送接口；桌面端登录态、自动批量推送与启动拉取
 - [ ] 周期一 第 4 周

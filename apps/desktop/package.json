@@ -1,5 +1,5 @@
 {
-  "name": "@workbench/desktop",
+  "name": "@vaultflow/desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
   "dependencies": {
     "vue": "^3.5.0",
     "vditor": "^4.0.1",
-    "@workbench/shared-types": "workspace:*",
-    "@workbench/api-client": "workspace:*",
-    "@workbench/markdown-core": "workspace:*"
+    "@vaultflow/shared-types": "workspace:*",
+    "@vaultflow/api-sdk": "workspace:*",
+    "@vaultflow/markdown-core": "workspace:*"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0",

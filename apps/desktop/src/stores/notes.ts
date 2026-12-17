@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue';
-import type { Folder, Note } from '@workbench/shared-types';
+import type { Folder, Note } from '@vaultflow/shared-types';
 
 /**
  * 桌面端本地优先笔记仓库（第 2 周）。

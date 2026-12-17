@@ -1,9 +1,0 @@
-package com.workbench.notes.mapper;
-
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.workbench.notes.entity.Note;
-import org.apache.ibatis.annotations.Mapper;
-
-@Mapper
-public interface NoteMapper extends BaseMapper<Note> {
-}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Note } from '@workbench/shared-types';
+import type { Note } from '@vaultflow/shared-types';
 
 const props = defineProps<{
   notes: Note[];

@@ -14,13 +14,13 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@workbench/api-client':
+      '@vaultflow/api-sdk':
         specifier: workspace:*
-        version: link:../../packages/api-client
-      '@workbench/markdown-core':
+        version: link:../../packages/api-sdk
+      '@vaultflow/markdown-core':
         specifier: workspace:*
         version: link:../../packages/markdown-core
-      '@workbench/shared-types':
+      '@vaultflow/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       vditor:
@@ -46,15 +46,15 @@ importers:
         specifier: ^2.1.0
         version: 2.2.12(typescript@5.9.3)
 
-  packages/api-client:
+  packages/api-sdk:
     dependencies:
-      '@workbench/shared-types':
+      '@vaultflow/shared-types':
         specifier: workspace:*
         version: link:../shared-types
 
   packages/markdown-core:
     dependencies:
-      '@workbench/shared-types':
+      '@vaultflow/shared-types':
         specifier: workspace:*
         version: link:../shared-types
 

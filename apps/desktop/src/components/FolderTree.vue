@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import type { Folder, Note } from '@workbench/shared-types';
+import type { Folder, Note } from '@vaultflow/shared-types';
 import { INBOX_ID } from '../stores/notes';
 
 const props = defineProps<{

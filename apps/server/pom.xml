@@ -9,7 +9,7 @@
     <version>3.3.5</version>
     <relativePath/>
   </parent>
-  <groupId>com.workbench</groupId>
+  <groupId>com.vaultflow</groupId>
   <artifactId>vaultflow-server</artifactId>
   <version>0.1.0</version>
   <name>VaultFlow Server</name>

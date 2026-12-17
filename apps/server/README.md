@@ -12,6 +12,8 @@ java -jar target/vaultflow-server-0.1.0.jar
 
 默认端口 8080，H2 内存库自动执行 `db/schema.sql`。生产用 `application-local.yml` 覆盖数据源与 `JWT_SECRET`。
 
+Java 根包 `com.vaultflow`，同步适配器位于 `com.vaultflow.sync.adapter`（`S3SyncAdapter`、`GitHubSyncAdapter`）；后续按规范扩展 `GiteeSyncAdapter`、`GitLabSyncAdapter`、`DbSyncAdapter` 及 `com.vaultflow.ai`。全仓库 UTF-8，Author `shmilylyp`。
+
 ## 接口
 - `POST /api/auth/register` 注册
 - `POST /api/auth/login` 登录，返回 JWT
@@ -33,7 +35,7 @@ java -jar target/vaultflow-server-0.1.0.jar
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | S3 凭据 |
 | `GITHUB_REPO` / `GITHUB_BRANCH` / `GITHUB_TOKEN` | `owner/repo`、分支、Token（需 contents 读写权限） |
 
-远端以 `manifest.json` 记录递增 `revision`，客户端保存游标即可增量拉取；`S3StorageAdapter` 与 `GitHubApiAdapter` 共用同一份清单协议。
+远端以 `manifest.json` 记录递增 `revision`，客户端保存游标即可增量拉取；`S3SyncAdapter` 与 `GitHubSyncAdapter` 共用同一份清单协议。
 
 ## 后续
 第 4 周：同步冲突副本；第 6 周：AI 适配器；第 11 周：MCP Server。

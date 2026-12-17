@@ -29,20 +29,27 @@
 workspace/
 ├── apps/
 │   ├── desktop/          # Tauri 2.0 + Vue 3 桌面端
-│   ├── mobile/           # uni-app (Vue 3) 小程序 / App / H5
+│   ├── miniprogram/      # uni-app (Vue 3) 小程序 / App / H5
 │   └── server/           # Spring Boot 3 后端与同步网关
 └── packages/
     ├── shared-types/     # 前后端/多端共享 TS 数据模型
-    ├── api-client/       # 统一 HTTP/WebSocket 请求封装
+    ├── api-sdk/          # 统一 HTTP/WebSocket 请求封装（@vaultflow/api-sdk）
     └── markdown-core/    # Markdown 解析、HTML 渲染与多平台排版引擎
 ```
+
+**命名规范（VaultFlow 统一约定）**
+* 后端服务：`vaultflow-server`，Java 根包 `com.vaultflow`。
+* 同步适配器：`com.vaultflow.sync.adapter`（`SyncStorageAdapter`、`GitHubSyncAdapter`、`GiteeSyncAdapter`、`GitLabSyncAdapter`、`S3SyncAdapter`、`DbSyncAdapter`）。
+* AI / MCP：`com.vaultflow.ai`（`ByokModelRouter`、`VisionOcrService`、`AudioAsrService`、`VaultFlowMcpServer`）。
+* TS scope：`@vaultflow/*`；仓库与根包统一 `vaultflow`。
+* 字符集全仓库 UTF-8；分支策略 `main`（稳定发布）/ `develop`（日常集成）/ `feat/*` / `fix/*`。
 
 ### 3.2 后端核心可插拔接口
 1. **存储同步适配器 (`SyncStorageAdapter`)**
    * `pullChanges(cursor)`：拉取远端变更清单与内容。
    * `pushChanges(items)`：推送本地新增/修改/删除记录。
    * `testConnection(config)`：校验 Git Token / S3 密钥 / 网关连通性。
-   * **实现类规划**：`S3StorageAdapter`、`GitHubApiAdapter`、`GiteeApiAdapter`、`GitLabApiAdapter`、`WebDavAdapter`、`DatabaseGatewayAdapter`。
+   * **实现类规划**：`com.vaultflow.sync.adapter` 下 `S3SyncAdapter`、`GitHubSyncAdapter`、`GiteeSyncAdapter`、`GitLabSyncAdapter`、`WebDavAdapter`、`DbSyncAdapter`。
 2. **AI 能力适配器 (`AiCapabilityAdapter`)**
    * `ocrToMarkdown(imageBytes, providerConfig)`：拍照/图片转结构化 Markdown。
    * `transcribeAudio(audioBytes, providerConfig)`：语音识别转文字与摘要。
@@ -65,7 +72,7 @@ workspace/
 
 | 周次 | 核心开发任务 | 交付物与验收标准 |
 | :--- | :--- | :--- |
-| **第 1 周** | 搭建 pnpm Monorepo 与 Spring Boot 3 骨架；完成 `shared-types`、`api-client` 初始化；建库建表与 JWT 登录鉴权。 | 前后端项目可本地一键启动，登录与基础 CRUD 接口联调通过。 |
+| **第 1 周** | 搭建 pnpm Monorepo 与 Spring Boot 3 骨架；完成 `shared-types`、`api-sdk` 初始化；建库建表与 JWT 登录鉴权。 | 前后端项目可本地一键启动，登录与基础 CRUD 接口联调通过。 |
 | **第 2 周** | 桌面端 Tauri 2.0 + Vue 3 集成 Markdown 编辑器（推荐 Vditor 或 Tiptap/Milkdown）；实现笔记列表、目录树、标签与本地自动保存。 | PC 端可流畅新建、编辑、搜索 Markdown 笔记，支持代码高亮与基础快捷键。 |
 | **第 3 周** | 后端实现 `SyncStorageAdapter` 抽象；优先打通 **S3 兼容存储** 与 **GitHub API 同步**；实现客户端增量拉取/推送。 | PC 端修改笔记后可自动推送至远端存储/仓库，换设备登录可拉取完整数据。 |
 | **第 4 周** | 解决基础同步冲突：实现基于 `version` + `updated_at` 的**时间戳检测与自动保留冲突副本**策略；补齐同步状态指示器与错误重试。 | 模拟双端同时修改同一笔记时，不丢数据，能自动生成冲突副本并提示用户。 |
@@ -75,7 +82,7 @@ workspace/
 
 | 周次 | 核心开发任务 | 交付物与验收标准 |
 | :--- | :--- | :--- |
-| **第 5 周** | 初始化 `apps/mobile`（uni-app Vue 3）；接入共享 `api-client` 与登录态；实现笔记列表、搜索、轻量阅读与速记（Append 追加写入）。 | 小程序与 H5 可正常浏览、检索 PC 端同步的笔记，并支持快速新建速记。 |
+| **第 5 周** | 初始化 `apps/miniprogram`（uni-app Vue 3）；接入共享 `api-sdk` 与登录态；实现笔记列表、搜索、轻量阅读与速记（Append 追加写入）。 | 小程序与 H5 可正常浏览、检索 PC 端同步的笔记，并支持快速新建速记。 |
 | **第 6 周** | 后端接入 `AiCapabilityAdapter`（BYOK 模式）：支持配置加密存储；打通视觉大模型/OCR 接口与 Whisper/SenseVoice 语音转写接口。 | 管理接口可填入自定义 `Base URL + API Key`，后端成功完成图片/音频上传与文本返回。 |
 | **第 7 周** | 移动端/小程序开发**拍照识别记录**与**长语音录音转文字**页面；支持识别结果预览编辑后一键存入 Inbox 或指定目录。 | 手机端拍照/录音后 3~10 秒内生成结构化文本，PC 端刷新即可看到对应笔记。 |
 | **第 8 周** | 扩展同步适配器：补齐 **Gitee / GitLab REST API** 与 **WebDAV** 配置界面及连通性测试；完成小程序分包优化与首屏加载调优。 | 用户可在设置页自由切换 GitHub/Gitee/GitLab/S3/WebDAV，小程序主包体积合规。 |
