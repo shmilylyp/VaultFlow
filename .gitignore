@@ -7,6 +7,7 @@ target/
 *.iml
 .DS_Store
 *.log
+.workbuddy/
 .env
 .env.local
 apps/server/src/main/resources/application-local.yml
