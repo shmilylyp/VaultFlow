@@ -18,6 +18,8 @@ export interface ApiClientOptions {
   timeoutMs?: number;
   /** 小程序等无 fetch 环境可注入自定义请求实现（第 5 周）。 */
   fetcher?: (url: string, init: RequestInit) => Promise<{ status: number; json: () => Promise<unknown> }>;
+  /** 小程序无 FormData/Blob，可注入基于 uni.uploadFile 的文件上传实现（第 7 周）。 */
+  fileUploader?: (path: string, filePath: string, name: string) => Promise<{ status: number; json: () => Promise<unknown> }>;
 }
 
 export class ApiError extends Error {
@@ -163,10 +165,29 @@ export class ApiClient {
     return this.request('/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt }) });
   }
 
-  /** 上传图片/音频并调用后端 OCR/ASR；file 为 Blob/File，filename 指定扩展名。 */
-  aiRecognize(kind: 'ocr' | 'asr', file: Blob, filename: string): Promise<{ markdown?: string; text?: string }> {
+  /** 上传图片/音频并调用后端 OCR/ASR。桌面端传 Blob；小程序传本地临时路径（走注入的 fileUploader）。 */
+  async aiRecognize(kind: 'ocr' | 'asr', file: Blob | string, filename: string): Promise<{ markdown?: string; text?: string }> {
+    const path = `/api/ai/${kind}`;
+    if (typeof file === 'string') {
+      const uploader = this.options.fileUploader;
+      if (!uploader) throw new ApiError(-1, '当前环境不支持文件上传');
+      try {
+        const raw = await uploader(path, file, filename);
+        const body = (await raw.json()) as ApiResponse<{ markdown?: string; text?: string }>;
+        if (raw.status === 401) {
+          this.options.onUnauthorized?.();
+          throw new ApiError(401, '登录已过期');
+        }
+        if (raw.status < 200 || raw.status >= 300) throw new ApiError(raw.status, `HTTP ${raw.status}`);
+        if (body.code !== 0) throw new ApiError(body.code, body.message);
+        return body.data;
+      } catch (e) {
+        if (e instanceof ApiError) throw e;
+        throw new ApiError(-1, `网络错误: ${String(e)}`);
+      }
+    }
     const form = new FormData();
     form.append('file', file, filename);
-    return this.request(`/api/ai/${kind}`, { method: 'POST', body: form });
+    return this.request(path, { method: 'POST', body: form });
   }
 }

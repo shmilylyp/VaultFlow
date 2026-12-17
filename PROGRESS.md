@@ -2,8 +2,8 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1~6 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口）
-- 下一步：第 7 周（移动端拍照识别与长语音转写页面，结果预览编辑后存入 Inbox）
+- 已完成：第 1~7 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页，结果编辑后存入 Inbox/指定目录）
+- 下一步：第 8 周（扩展同步适配器 Gitee/GitLab/WebDAV + 连通性测试；小程序分包与首屏优化）
 - 最后更新：2026-12-17
 
 ## 已完成清单
@@ -13,7 +13,8 @@
 - [x] 周期一 第 4 周：基于 version + updated_at 的冲突检测、自动生成「冲突副本」并回流客户端；推送版本落后拒绝重拉；同步状态健康度指示器与失败重试计数
 - [x] 周期二 第 5 周：uni-app Vue 3 + TS 初始化（H5/微信小程序），接入 @vaultflow/api-sdk 与登录态，笔记列表/全文搜索/轻量阅读/速记 Append 写入 Inbox；api-sdk 支持注入请求实现并归一化 tags
 - [x] 周期二 第 6 周：com.vaultflow.ai（AiCapabilityAdapter/OpenAiCompatibleAdapter/AiService/AiController）；AES-GCM 加密 BYOK Key 落库，主密钥环境变量注入；OCR/ASR/LLM 接口与配置管理，响应不暴露密钥
-- [ ] 周期二 第 7~8 周
+- [x] 周期二 第 7 周：小程序拍照识别（uni.chooseImage → OCR）与长语音转写（RecorderManager → ASR）页面，结果预览编辑后存入 Inbox/指定目录；api-sdk 支持注入式文件上传（uni.uploadFile），PC 端同步后可见新笔记
+- [ ] 周期二 第 8 周
 - [ ] 周期三 第 9~12 周
 - [ ] 周期四 第 13~16 周
 

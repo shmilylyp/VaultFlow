@@ -18,11 +18,31 @@ function uniFetcher(url: string, init: RequestInit): Promise<{ status: number; j
   });
 }
 
+/** 把 uni.uploadFile 包装为 api-sdk 文件上传实现（第 7 周 OCR/ASR）。 */
+function uniFileUploader(path: string, filePath: string, name: string): Promise<{ status: number; json: () => Promise<unknown> }> {
+  return new Promise((resolve, reject) => {
+    const token = uni.getStorageSync<string | null>(TOKEN_KEY) || '';
+    uni.uploadFile({
+      url: `${DEFAULT_BASE_URL}${path}`,
+      filePath,
+      name,
+      header: token ? { Authorization: `Bearer ${token}` } : {},
+      success: (res) => {
+        let parsed: unknown = {};
+        try { parsed = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch { parsed = {}; }
+        resolve({ status: res.statusCode, json: async () => parsed });
+      },
+      fail: reject,
+    });
+  });
+}
+
 export const api = new ApiClient({
   baseUrl: DEFAULT_BASE_URL,
   getToken: () => uni.getStorageSync<string | null>(TOKEN_KEY) || null,
   onUnauthorized: () => uni.removeStorageSync(TOKEN_KEY),
   fetcher: uniFetcher,
+  fileUploader: uniFileUploader,
 });
 
 export { TOKEN_KEY };

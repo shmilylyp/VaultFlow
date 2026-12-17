@@ -44,6 +44,10 @@ function openAuth(): void {
   uni.navigateTo({ url: '/pages/auth/index' });
 }
 
+function openCapture(kind: 'photo' | 'voice'): void {
+  uni.navigateTo({ url: `/pages/capture/${kind}` });
+}
+
 /** 速记：Append 追加写入当天 Inbox 笔记，不覆盖已有内容（第 5 周）。 */
 async function appendQuickNote(): Promise<void> {
   const text = quickText.value.trim();
@@ -98,6 +102,11 @@ onPullDownRefresh(async () => {
     </view>
 
     <view v-else>
+      <view class="capture-bar">
+        <button class="capture-btn" @click="openCapture('photo')">📷 拍照识别</button>
+        <button class="capture-btn" @click="openCapture('voice')">🎙 语音转写</button>
+      </view>
+
       <view class="search-bar">
         <input
           v-model="query"
@@ -152,6 +161,8 @@ onPullDownRefresh(async () => {
 .gate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 120px; }
 .gate-title { font-size: 20px; font-weight: 700; }
 .gate-desc { font-size: 13px; color: var(--vf-muted); }
+.capture-bar { display: flex; gap: 10px; margin-bottom: 12px; }
+.capture-btn { flex: 1; background: #fff; color: var(--vf-primary); border-radius: 8px; font-size: 13px; padding: 0 8px; }
 .search-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .search-input { flex: 1; height: 38px; padding: 0 12px; background: #fff; border-radius: 8px; font-size: 14px; }
 .count { font-size: 12px; color: var(--vf-muted); }
