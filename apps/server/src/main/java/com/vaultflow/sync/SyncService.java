@@ -5,21 +5,24 @@ import com.vaultflow.mapper.NoteMapper;
 import com.vaultflow.sync.adapter.SyncStorageAdapter;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
-/** 同步编排：将远端变更落到本地库，并将本地推送的变更写入远端。 */
+/** 同步编排：远端变更经冲突检测落到本地库，本地变更推送到远端。 */
 @Service
 public class SyncService {
 
     private final List<SyncStorageAdapter> adapters;
     private final SyncProperties properties;
     private final NoteMapper noteMapper;
+    private final ConflictResolver conflictResolver;
 
-    public SyncService(List<SyncStorageAdapter> adapters, SyncProperties properties, NoteMapper noteMapper) {
+    public SyncService(List<SyncStorageAdapter> adapters, SyncProperties properties,
+                       NoteMapper noteMapper, ConflictResolver conflictResolver) {
         this.adapters = adapters;
         this.properties = properties;
         this.noteMapper = noteMapper;
+        this.conflictResolver = conflictResolver;
     }
 
     public SyncDto.Status status() {
@@ -43,19 +46,45 @@ public class SyncService {
         return adapter().testConnection();
     }
 
+    /** 拉取远端变更：逐条做冲突检测，冲突时生成冲突副本并回流到客户端。 */
     public SyncDto.PullResult pull(String userId, String cursor) {
         SyncDto.PullResult result = adapter().pullChanges(userId, cursor);
+        List<SyncDto.Change> merges = new ArrayList<>();
         for (SyncDto.Change change : result.getChanges()) {
-            applyToDatabase(userId, change);
+            Note conflictCopy = conflictResolver.applyToDatabase(userId, change, noteMapper);
+            if (conflictCopy != null) {
+                merges.add(SyncDto.Change.from(conflictCopy, false));
+            }
         }
+        result.getChanges().addAll(merges);
+        result.setConflicts(merges.size());
         return result;
     }
 
+    /** 推送本地变更：version 落后于服务端的变更被拒绝，客户端需重新拉取。 */
     public SyncDto.PushResult push(String userId, List<SyncDto.Change> changes) {
+        List<SyncDto.Change> accepted = new ArrayList<>();
+        int rejected = 0;
         for (SyncDto.Change change : changes) {
-            applyToDatabase(userId, change);
+            if (change == null || change.getNoteId() == null) continue;
+            Note current = noteMapper.selectById(change.getNoteId());
+            int currentVersion = current == null ? 0 : (current.getVersion() == null ? 1 : current.getVersion());
+            int incomingVersion = change.getVersion() == null ? 0 : change.getVersion();
+            if (current != null && userId.equals(current.getUserId()) && incomingVersion < currentVersion) {
+                rejected += 1;
+                continue;
+            }
+            accepted.add(change);
         }
-        return adapter().pushChanges(userId, changes);
+
+        // 先把接受的变更落到服务端本地库（含冲突副本生成）
+        for (SyncDto.Change change : accepted) {
+            conflictResolver.applyToDatabase(userId, change, noteMapper);
+        }
+
+        SyncDto.PushResult result = adapter().pushChanges(userId, accepted);
+        result.setRejected(rejected);
+        return result;
     }
 
     private SyncStorageAdapter adapter() {
@@ -66,28 +95,5 @@ public class SyncService {
                 .filter(adapter -> adapter.providerType().equalsIgnoreCase(properties.getProvider()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("未找到同步适配器: " + properties.getProvider()));
-    }
-
-    private void applyToDatabase(String userId, SyncDto.Change change) {
-        if (change == null || change.getNoteId() == null) return;
-        Note existing = noteMapper.selectById(change.getNoteId());
-        if ("DELETE".equalsIgnoreCase(change.getOp())) {
-            if (existing != null && userId.equals(existing.getUserId())) {
-                existing.setIsDeleted(true);
-                existing.setUpdatedAt(LocalDateTime.now());
-                noteMapper.updateById(existing);
-            }
-            return;
-        }
-        SyncDto.NotePayload payload = change.getNote();
-        if (payload == null) return;
-        Note incoming = payload.toEntity();
-        incoming.setId(change.getNoteId());
-        incoming.setUserId(userId);
-        if (existing == null) {
-            noteMapper.insert(incoming);
-        } else if (userId.equals(existing.getUserId())) {
-            noteMapper.updateById(incoming);
-        }
     }
 }

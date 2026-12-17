@@ -19,6 +19,10 @@ const cursor = ref<string>(localStorage.getItem(CURSOR_KEY) ?? '0');
 const status = ref<SyncStatus | null>(null);
 const syncing = ref(false);
 const message = ref('');
+/** 同步健康度：idle / ok / error，供状态指示器着色（第 4 周） */
+const health = ref<'idle' | 'ok' | 'error'>('idle');
+const lastSyncAt = ref<string | null>(localStorage.getItem('vaultflow.sync.lastSyncAt.v1'));
+let retryCount = 0;
 
 const api = new ApiClient({
   baseUrl: DEFAULT_BASE_URL,
@@ -48,6 +52,19 @@ function storeToken(value: string | null): void {
 function storeCursor(value: string): void {
   cursor.value = value || '0';
   localStorage.setItem(CURSOR_KEY, cursor.value);
+}
+
+function markSynced(): void {
+  retryCount = 0;
+  health.value = 'ok';
+  lastSyncAt.value = new Date().toISOString();
+  localStorage.setItem('vaultflow.sync.lastSyncAt.v1', lastSyncAt.value);
+}
+
+function markFailed(error: unknown, action: string): void {
+  retryCount += 1;
+  health.value = 'error';
+  message.value = `${action}失败（第 ${retryCount} 次）：${errorText(error)}`;
 }
 
 async function loadStatus(): Promise<void> {
@@ -97,9 +114,12 @@ async function pull(): Promise<void> {
       }
     }
     storeCursor(result.cursor);
-    message.value = result.changes.length ? `已拉取 ${result.changes.length} 篇笔记` : '远端已是最新';
+    markSynced();
+    const parts = [`已拉取 ${result.changes.length} 篇笔记`];
+    if (result.conflicts > 0) parts.push(`生成 ${result.conflicts} 份冲突副本（标题带「冲突副本」标记）`);
+    message.value = parts.join('；');
   } catch (error) {
-    message.value = `拉取失败：${errorText(error)}`;
+    markFailed(error, '拉取');
   } finally {
     syncing.value = false;
   }
@@ -140,9 +160,16 @@ async function flushPush(): Promise<void> {
   try {
     const result = await api.pushNotes(changes);
     storeCursor(result.cursor);
-    message.value = `已推送 ${result.applied} 篇笔记`;
+    markSynced();
+    const parts = [`已推送 ${result.applied} 篇笔记`];
+    if (result.rejected > 0) parts.push(`${result.rejected} 篇因远端较新被拒绝，正在重新拉取`);
+    message.value = parts.join('；');
+    if (result.rejected > 0) {
+      // 服务端版本更时尚未写入远端：本地改动保留，重拉后由用户决定，不丢数据
+      await pull();
+    }
   } catch (error) {
-    message.value = `推送失败：${errorText(error)}`;
+    markFailed(error, '推送');
     for (const [noteId, op] of queued) pending.set(noteId, op);
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(() => void flushPush(), 3000);
@@ -166,6 +193,8 @@ export function useSyncStore() {
     syncing,
     message,
     cursor,
+    health,
+    lastSyncAt,
     loggedIn,
     statusLabel,
     loadStatus,

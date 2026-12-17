@@ -38,6 +38,8 @@ const {
   password,
   syncing,
   message,
+  health,
+  lastSyncAt,
   loggedIn,
   statusLabel,
   loadStatus,
@@ -155,7 +157,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <span class="shortcut-hint">Ctrl/Cmd + S 保存</span>
         <div class="sync-area">
           <template v-if="loggedIn">
-            <span class="sync-status" :class="{ offline: statusLabel !== '远端已连接' && !syncing }">{{ statusLabel }}</span>
+            <span
+              class="sync-status"
+              :class="{ offline: health === 'idle', error: health === 'error' }"
+              :title="lastSyncAt ? `上次同步 ${new Date(lastSyncAt).toLocaleString('zh-CN')}` : '尚未同步'"
+            >{{ statusLabel }}</span>
             <button class="sync-btn" :disabled="syncing" @click="syncNow">同步</button>
             <button class="text-btn" @click="logout">退出</button>
           </template>
@@ -258,6 +264,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 .sync-area { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid #e5e7eb; }
 .sync-status { color: #059669; }
 .sync-status.offline { color: #9ca3af; }
+.sync-status.error { color: #dc2626; }
 .auth-input {
   width: 92px; height: 26px; border: 1px solid #d1d5db; border-radius: 5px;
   padding: 0 6px; font-size: 12px; outline: none;

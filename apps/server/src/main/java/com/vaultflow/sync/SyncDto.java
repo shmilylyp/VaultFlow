@@ -113,12 +113,16 @@ public class SyncDto {
     public static class PullResult {
         private String cursor = "0";
         private List<Change> changes = new ArrayList<>();
+        /** 本次拉取生成的冲突副本数量。 */
+        private int conflicts;
     }
 
     @Data
     public static class PushResult {
         private String cursor = "0";
         private int applied;
+        /** 因远端更新而被拒绝的变更数量（客户端应重新拉取）。 */
+        private int rejected;
     }
 
     @Data

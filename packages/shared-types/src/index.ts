@@ -90,12 +90,16 @@ export interface SyncStatus {
 export interface SyncPullResult {
   cursor: string;
   changes: SyncChange[];
+  /** 本次生成的冲突副本数量（第 4 周） */
+  conflicts: number;
 }
 
 /** 增量推送结果 */
 export interface SyncPushResult {
   cursor: string;
   applied: number;
+  /** 因服务端版本较新而被拒绝的变更数，需重新拉取（第 4 周） */
+  rejected: number;
 }
 
 /** 统一 API 响应包装 */
