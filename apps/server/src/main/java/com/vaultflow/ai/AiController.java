@@ -1,0 +1,96 @@
+package com.vaultflow.ai;
+
+import com.vaultflow.common.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.Data;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.Map;
+
+/** BYOK AI 配置与能力接口（第 6 周）。 */
+@RestController
+@RequestMapping("/api/ai")
+public class AiController {
+
+    private final AiService aiService;
+
+    public AiController(AiService aiService) {
+        this.aiService = aiService;
+    }
+
+    @GetMapping("/providers")
+    public ApiResponse<List<ProviderView>> providers(@AuthenticationPrincipal String userId) {
+        List<ProviderView> views = aiService.list(userId).stream().map(ProviderView::from).toList();
+        return ApiResponse.ok(views);
+    }
+
+    @PostMapping("/providers")
+    public ApiResponse<ProviderView> save(@AuthenticationPrincipal String userId,
+                                          @Valid @RequestBody SaveReq req) {
+        return ApiResponse.ok(ProviderView.from(aiService.save(userId, req.getCapability(), req.getBaseUrl(),
+                req.getApiKey(), req.getModelName(), Boolean.TRUE.equals(req.getIsDefault()))));
+    }
+
+    @DeleteMapping("/providers/{id}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal String userId, @PathVariable String id) {
+        aiService.delete(userId, id);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/ocr")
+    public ApiResponse<Map<String, String>> ocr(@AuthenticationPrincipal String userId,
+                                                @RequestPart("file") MultipartFile file) throws Exception {
+        return ApiResponse.ok(Map.of("markdown", aiService.ocr(file.getBytes(), file.getContentType(), userId)));
+    }
+
+    @PostMapping("/asr")
+    public ApiResponse<Map<String, String>> asr(@AuthenticationPrincipal String userId,
+                                                @RequestPart("file") MultipartFile file) throws Exception {
+        return ApiResponse.ok(Map.of("text", aiService.asr(file.getBytes(), file.getContentType(), userId)));
+    }
+
+    @PostMapping("/chat")
+    public ApiResponse<Map<String, String>> chat(@AuthenticationPrincipal String userId,
+                                                 @Valid @RequestBody ChatReq req) {
+        return ApiResponse.ok(Map.of("text", aiService.chat(req.getPrompt(), userId)));
+    }
+
+    /** 对外视图：永不返回密文与明文 Key。 */
+    @Data
+    public static class ProviderView {
+        private String id;
+        private String capability;
+        private String baseUrl;
+        private String modelName;
+        private boolean isDefault;
+        private boolean configured;
+
+        static ProviderView from(AiProviderConfig config) {
+            ProviderView view = new ProviderView();
+            view.setId(config.getId());
+            view.setCapability(config.getCapability());
+            view.setBaseUrl(config.getBaseUrl());
+            view.setModelName(config.getModelName());
+            view.setIsDefault(Boolean.TRUE.equals(config.getIsDefault()));
+            view.setConfigured(config.getEncryptedApiKey() != null && !config.getEncryptedApiKey().isBlank());
+            return view;
+        }
+    }
+
+    @Data
+    public static class SaveReq {
+        private String capability;
+        private String baseUrl;
+        private String apiKey;
+        private String modelName;
+        private Boolean isDefault;
+    }
+
+    @Data
+    public static class ChatReq {
+        private String prompt;
+    }
+}

@@ -1,4 +1,6 @@
 import type {
+  AiProviderSaveRequest,
+  AiProviderView,
   ApiResponse,
   LoginRequest,
   LoginResponse,
@@ -54,10 +56,11 @@ export class ApiClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = this.options.getToken?.() ?? this.token;
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...(init.headers as Record<string, string> | undefined),
-    };
+    // FormData 由运行时自动设置 multipart 边界，不能手动指定 Content-Type
+    const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
+    const headers: Record<string, string> = isForm
+      ? {}
+      : { 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const url = `${this.options.baseUrl}${path}`;
@@ -140,5 +143,30 @@ export class ApiClient {
       method: 'POST',
       body: JSON.stringify({ changes }),
     });
+  }
+
+  // ---- BYOK AI（第 6 周）----
+
+  listAiProviders(): Promise<AiProviderView[]> {
+    return this.request('/api/ai/providers');
+  }
+
+  saveAiProvider(data: AiProviderSaveRequest): Promise<AiProviderView> {
+    return this.request('/api/ai/providers', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  deleteAiProvider(id: string): Promise<void> {
+    return this.request(`/api/ai/providers/${id}`, { method: 'DELETE' });
+  }
+
+  aiChat(prompt: string): Promise<{ text: string }> {
+    return this.request('/api/ai/chat', { method: 'POST', body: JSON.stringify({ prompt }) });
+  }
+
+  /** 上传图片/音频并调用后端 OCR/ASR；file 为 Blob/File，filename 指定扩展名。 */
+  aiRecognize(kind: 'ocr' | 'asr', file: Blob, filename: string): Promise<{ markdown?: string; text?: string }> {
+    const form = new FormData();
+    form.append('file', file, filename);
+    return this.request(`/api/ai/${kind}`, { method: 'POST', body: form });
   }
 }

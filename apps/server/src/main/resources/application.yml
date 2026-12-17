@@ -12,10 +12,19 @@ spring:
     init:
       mode: always
       schema-locations: classpath:db/schema.sql
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+
+# BYOK 凭据加密主密钥：仅环境变量注入，仓库内只保留占位默认值
+app:
+  crypto:
+    key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
 
 # 同步网关：凭据全部由环境变量注入，仓库内不保存任何真实密钥
 sync:

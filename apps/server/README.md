@@ -37,5 +37,18 @@ Java 根包 `com.vaultflow`，同步适配器位于 `com.vaultflow.sync.adapter`
 
 远端以 `manifest.json` 记录递增 `revision`，客户端保存游标即可增量拉取；`S3SyncAdapter` 与 `GitHubSyncAdapter` 共用同一份清单协议。
 
+## BYOK AI（第 6 周）
+
+接口（均需 Bearer Token）：
+
+- `GET/POST/DELETE /api/ai/providers` 提供者配置列表/新增/删除（响应永不返回 Key 明文或密文）
+- `POST /api/ai/ocr` multipart `file` → `{markdown}`
+- `POST /api/ai/asr` multipart `file` → `{text}`
+- `POST /api/ai/chat` body `{prompt}` → `{text}`
+
+配置字段：`capability`(LLM/OCR/ASR)、`baseUrl`、`apiKey`、`modelName`、`isDefault`。
+API Key 经 AES-GCM 加密后落库，主密钥仅由环境变量 `APP_CRYPTO_KEY` 注入（默认值为占位符，生产必须替换）；调用时解密后注入适配器，不落日志。
+适配器 `com.vaultflow.ai.OpenAiCompatibleAdapter` 兼容 OpenAI / DeepSeek / Qwen 等。
+
 ## 后续
-第 4 周：同步冲突副本；第 6 周：AI 适配器；第 11 周：MCP Server。
+第 7 周：移动端拍照/录音采集；第 11 周：MCP Server。

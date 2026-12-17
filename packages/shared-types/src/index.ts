@@ -102,6 +102,25 @@ export interface SyncPushResult {
   rejected: number;
 }
 
+/** AI 提供者视图（第 6 周）：不含密文与明文 Key */
+export interface AiProviderView {
+  id: string;
+  capability: 'LLM' | 'OCR' | 'ASR';
+  baseUrl: string;
+  modelName: string;
+  isDefault: boolean;
+  configured: boolean;
+}
+
+/** 保存 BYOK 配置请求；apiKey 仅此一次明文传输，落库加密 */
+export interface AiProviderSaveRequest {
+  capability: 'LLM' | 'OCR' | 'ASR';
+  baseUrl: string;
+  apiKey: string;
+  modelName: string;
+  isDefault?: boolean;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;
