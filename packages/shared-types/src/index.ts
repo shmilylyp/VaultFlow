@@ -24,6 +24,14 @@ export interface Note {
   updatedAt: string;
 }
 
+/** 笔记目录（本地目录树，桌面端第 2 周引入） */
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: string;
+}
+
 /** 同步配置（对应 t_sync_config） */
 export interface SyncConfig {
   userId: string;

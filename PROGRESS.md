@@ -2,13 +2,13 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1 周（骨架搭建 + shared-types/api-client 初始化 + 建库建表 + JWT 鉴权）
-- 下一步：第 2 周（Tauri 2.0 + Vue 3 集成 Markdown 编辑器；笔记列表/目录树/标签/本地自动保存）
+- 已完成：第 1~2 周（骨架搭建 + JWT 鉴权；桌面端 Markdown 编辑器、笔记列表/目录树/标签/搜索/本地自动保存）
+- 下一步：第 3 周（SyncStorageAdapter 抽象 + S3 兼容存储与 GitHub API 同步 + 客户端增量拉取/推送）
 - 最后更新：2026-12-17
 
 ## 已完成清单
 - [x] 周期一 第 1 周：pnpm Monorepo、Spring Boot 3 骨架、shared-types、api-client、schema.sql、JWT 登录鉴权
-- [ ] 周期一 第 2 周
+- [x] 周期一 第 2 周：桌面端集成 Vditor Markdown 编辑器（分屏预览/代码高亮/快捷键）、笔记列表与搜索、无限层级目录树、标签筛选、localStorage 防抖自动保存（Ctrl/Cmd+S 立即保存）
 - [ ] 周期一 第 3 周
 - [ ] 周期一 第 4 周
 - [ ] 周期二 第 5~8 周

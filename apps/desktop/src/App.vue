@@ -1,62 +1,248 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { ApiClient } from '@workbench/api-client';
-import { renderBasic } from '@workbench/markdown-core';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import FolderTree from './components/FolderTree.vue';
+import NoteList from './components/NoteList.vue';
+import TagBar from './components/TagBar.vue';
+import MarkdownEditor from './components/MarkdownEditor.vue';
+import { useNoteStore } from './stores/notes';
 
-const api = new ApiClient({ baseUrl: 'http://localhost:8080' });
-const notes = ref<any[]>([]);
-const content = ref('# 欢迎\n\n本地优先的智能笔记工作台。');
-const status = ref('ready');
+const {
+  folders,
+  notes,
+  filteredNotes,
+  selectedNote,
+  selectedNoteId,
+  selectedFolderId,
+  selectedTag,
+  searchQuery,
+  saveState,
+  lastSavedAt,
+  tagCounts,
+  folderPaths,
+  selectNote,
+  createNote,
+  updateContent,
+  updateTitle,
+  setNoteFolder,
+  addTag,
+  removeTag,
+  deleteNote,
+  createFolder,
+  deleteFolder,
+  flush,
+} = useNoteStore();
 
-async function loadNotes() {
-  try {
-    status.value = 'loading';
-    const res: any = await (api as any).listNotes?.() ?? { items: [] };
-    notes.value = res.items ?? [];
-    status.value = 'ready';
-  } catch {
-    status.value = 'offline';
+const newTag = ref('');
+
+const saveLabel = computed(() => (saveState.value === 'saving' ? '保存中…' : '已保存到本地'));
+const savedAtLabel = computed(() => {
+  if (!lastSavedAt.value) return '';
+  return new Date(lastSavedAt.value).toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+});
+
+function ensureVisibleSelection(): void {
+  if (!filteredNotes.value.some((note) => note.id === selectedNoteId.value)) {
+    selectNote(filteredNotes.value[0]?.id ?? null);
   }
 }
-loadNotes();
+
+watch(filteredNotes, ensureVisibleSelection);
+
+function handleCreate(): void {
+  createNote();
+  ensureVisibleSelection();
+}
+
+function handleFolderSelect(id: string | null): void {
+  selectedFolderId.value = id;
+  selectedTag.value = null;
+  ensureVisibleSelection();
+}
+
+function handleTagSelect(name: string | null): void {
+  selectedTag.value = name;
+  ensureVisibleSelection();
+}
+
+function handleDelete(): void {
+  const note = selectedNote.value;
+  if (!note) return;
+  if (window.confirm(`删除「${note.title}」？该笔记将从列表移除。`)) deleteNote(note.id);
+}
+
+function handleFolderChange(event: Event): void {
+  const note = selectedNote.value;
+  if (!note) return;
+  setNoteFolder(note.id, (event.target as HTMLSelectElement).value || null);
+  ensureVisibleSelection();
+}
+
+function handleTitleInput(event: Event): void {
+  const note = selectedNote.value;
+  if (note) updateTitle(note.id, (event.target as HTMLInputElement).value);
+}
+
+function handleContent(value: string): void {
+  if (selectedNote.value) updateContent(selectedNote.value.id, value);
+}
+
+function handleAddTag(): void {
+  const note = selectedNote.value;
+  if (!note) return;
+  addTag(note.id, newTag.value);
+  newTag.value = '';
+}
+
+function onBeforeUnload(): void {
+  flush();
+}
+
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload));
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload));
 </script>
 
 <template>
-  <main>
-    <header>
-      <h1>笔记工作台</h1>
-      <span class="status">{{ status }}</span>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">📝 笔记工作台</div>
+      <div class="topbar-right">
+        <span class="save-status" :class="{ saving: saveState === 'saving' }">
+          <i class="status-dot" />
+          {{ saveLabel }}{{ savedAtLabel ? ` · ${savedAtLabel}` : '' }}
+        </span>
+        <span class="shortcut-hint">Ctrl/Cmd + S 保存</span>
+      </div>
     </header>
-    <section class="layout">
-      <aside>
-        <h3>笔记</h3>
-        <ul>
-          <li v-for="n in notes" :key="n.id">{{ n.title }}</li>
-          <li v-if="!notes.length" class="muted">暂无笔记（后端未连接时显示离线）</li>
-        </ul>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <FolderTree
+          :folders="folders"
+          :notes="notes"
+          :selected-folder-id="selectedFolderId"
+          @select="handleFolderSelect"
+          @create="createFolder"
+          @delete="deleteFolder"
+        />
+        <TagBar
+          :tags="tagCounts"
+          :selected-tag="selectedTag"
+          @select="handleTagSelect"
+        />
       </aside>
-      <article>
-        <textarea v-model="content" spellcheck="false" />
-        <div class="preview" v-html="renderBasic(content)" />
-      </article>
-    </section>
-  </main>
+
+      <NoteList
+        :notes="filteredNotes"
+        :selected-note-id="selectedNoteId"
+        :search-query="searchQuery"
+        :folder-paths="folderPaths"
+        @select="selectNote"
+        @create="handleCreate"
+        @update:search-query="searchQuery = $event"
+      />
+
+      <section class="editor-pane">
+        <template v-if="selectedNote">
+          <div class="editor-header">
+            <input
+              class="title-input"
+              :value="selectedNote.title"
+              placeholder="笔记标题"
+              @input="handleTitleInput"
+            />
+            <div class="editor-actions">
+              <select :value="selectedNote.folderId ?? ''" title="移动到目录" @change="handleFolderChange">
+                <option value="">未分类</option>
+                <option v-for="(path, id) in folderPaths" :key="id" :value="id">{{ path }}</option>
+              </select>
+              <button class="danger-btn" title="删除当前笔记" @click="handleDelete">删除</button>
+            </div>
+          </div>
+
+          <div class="tag-editor">
+            <span
+              v-for="tag in selectedNote.tags"
+              :key="tag"
+              class="editable-tag"
+              @click="removeTag(selectedNote.id, tag)"
+            >#{{ tag }} <span class="tag-remove">×</span></span>
+            <input
+              v-model="newTag"
+              class="tag-input"
+              placeholder="添加标签（回车确认）"
+              @keydown.enter.prevent="handleAddTag"
+            />
+          </div>
+
+          <MarkdownEditor
+            :note="selectedNote"
+            @update:content="handleContent"
+            @save="flush"
+          />
+        </template>
+        <div v-else class="empty-editor">
+          <p>还没有笔记，或者当前筛选条件下没有内容。</p>
+          <button class="primary-btn" @click="handleCreate">＋ 新建笔记</button>
+        </div>
+      </section>
+    </main>
+  </div>
 </template>
 
-<style>
-:root { font-family: -apple-system, 'Segoe UI', sans-serif; color: #1f2937; }
-body { margin: 0; }
-header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #e5e7eb; }
-header h1 { font-size: 18px; margin: 0; }
-.status { font-size: 12px; color: #6b7280; }
-.layout { display: flex; min-height: calc(100vh - 50px); }
-aside { width: 240px; border-right: 1px solid #e5e7eb; padding: 12px; }
-aside h3 { font-size: 14px; margin-top: 0; }
-aside ul { list-style: none; padding: 0; font-size: 13px; }
-aside li { padding: 6px 4px; }
-.muted { color: #9ca3af; }
-article { flex: 1; display: flex; }
-article textarea, .preview { flex: 1; padding: 16px; border: 0; font-size: 14px; line-height: 1.6; outline: none; }
-article textarea { resize: none; border-right: 1px solid #e5e7eb; }
-.preview { background: #fafafa; }
+<style scoped>
+.app-shell { display: flex; flex-direction: column; height: 100vh; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 48px; padding: 0 16px; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto;
+}
+.brand { font-weight: 700; font-size: 15px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; font-size: 12px; color: #6b7280; }
+.save-status { display: inline-flex; align-items: center; gap: 6px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+.save-status.saving .status-dot { background: #f59e0b; }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr); }
+.sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
+.editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.editor-header {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  border-bottom: 1px solid #f3f4f6; flex: 0 0 auto;
+}
+.title-input {
+  flex: 1; min-width: 0; border: 0; outline: none; font-size: 17px; font-weight: 600; color: #111827;
+}
+.editor-actions { display: flex; align-items: center; gap: 8px; }
+.editor-actions select {
+  max-width: 180px; height: 28px; border: 1px solid #d1d5db; border-radius: 5px;
+  background: #fff; color: #4b5563; font-size: 12px; padding: 0 6px;
+}
+.danger-btn {
+  height: 28px; border: 1px solid #fecaca; border-radius: 5px; background: #fff;
+  color: #dc2626; font-size: 12px; cursor: pointer; padding: 0 10px;
+}
+.danger-btn:hover { background: #fef2f2; }
+.tag-editor {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 6px 16px; border-bottom: 1px solid #f3f4f6; flex: 0 0 auto;
+}
+.editable-tag {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 10px;
+  background: #dbeafe; color: #1d4ed8; font-size: 11px; padding: 2px 8px; cursor: pointer;
+}
+.tag-remove { opacity: 0.55; }
+.tag-input {
+  flex: 1; min-width: 130px; max-width: 220px; height: 24px;
+  border: 0; outline: none; font-size: 12px; color: #4b5563;
+}
+.empty-editor {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; color: #9ca3af;
+}
+.primary-btn {
+  border: 0; border-radius: 6px; background: #2563eb; color: #fff;
+  padding: 7px 14px; font-size: 13px; cursor: pointer;
+}
+.primary-btn:hover { background: #1d4ed8; }
 </style>

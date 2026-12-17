@@ -11,3 +11,4 @@ target/
 .env
 .env.local
 apps/server/src/main/resources/application-local.yml
+apps/desktop/public/vditor/
