@@ -25,6 +25,14 @@ mybatis-plus:
 app:
   crypto:
     key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
+  # 第 15 周：限流防刷与分片上传
+  rate-limit:
+    enabled: ${APP_RATE_LIMIT_ENABLED:true}
+    auth: ${APP_RATE_AUTH:10}
+    ai: ${APP_RATE_AI:30}
+    write: ${APP_RATE_WRITE:120}
+  upload:
+    dir: ${APP_UPLOAD_DIR:${java.io.tmpdir}/vaultflow-uploads}
   # 第 12 周：Agent 工作流与双轨计费（官方托管凭据仅环境变量注入，仓库内只留占位）
   agent:
     weekly-cron: ${APP_WEEKLY_CRON:0 0 9 * * MON}

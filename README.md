@@ -51,6 +51,17 @@ pnpm dev
 
 后端见 `apps/server/README.md`。
 
+## Docker 一键部署（第 15 周）
+
+```bash
+cp .env.example .env
+# 必填：VF_CRYPTO_KEY / VF_JWT_SECRET 用随机串替换（openssl rand -hex 32）
+docker compose up -d --build
+```
+
+服务默认 `http://localhost:8080`，数据落在 `vaultflow-data` 卷（文件型 H2 + 上传分片目录）。
+安全配置：接口限流（`APP_RATE_*`）、JWT 鉴权、BYOK 密钥 AES-GCM 落库加密、凭据仅环境变量注入。
+
 ## 进度
 
 见 `PROGRESS.md`。路线图原文见 `DEVELOPMENT_PLAN.md`。

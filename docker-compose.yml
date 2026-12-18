@@ -1,0 +1,56 @@
+# VaultFlow 一键私有化部署（第 15 周）
+# 使用：cp .env.example .env && docker compose up -d --build
+services:
+  vaultflow-server:
+    build:
+      context: ./apps/server
+      dockerfile: Dockerfile
+    image: vaultflow-server:0.1.0
+    container_name: vaultflow-server
+    restart: unless-stopped
+    ports:
+      - "${VF_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:h2:file:/data/vaultflow/vaultflow;MODE=MySQL;AUTO_SERVER=TRUE"
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.h2.Driver"
+      SPRING_DATASOURCE_USERNAME: "sa"
+      SPRING_DATASOURCE_PASSWORD: "${VF_DB_PASSWORD:-}"
+      APP_CRYPTO_KEY: "${VF_CRYPTO_KEY:?请在 .env 设置 VF_CRYPTO_KEY}"
+      APP_JWT_SECRET: "${VF_JWT_SECRET:?请在 .env 设置 VF_JWT_SECRET}"
+      APP_HOSTED_ENABLED: "${VF_HOSTED_ENABLED:-false}"
+      APP_HOSTED_BASE_URL: "${VF_HOSTED_BASE_URL:-}"
+      APP_HOSTED_API_KEY: "${VF_HOSTED_API_KEY:-}"
+      APP_HOSTED_MODEL: "${VF_HOSTED_MODEL:-gpt-4o-mini}"
+      APP_DEFAULT_QUOTA: "${VF_DEFAULT_QUOTA:-1000000}"
+      APP_WEEKLY_CRON: "${VF_WEEKLY_CRON:-0 0 9 * * MON}"
+      APP_RATE_LIMIT_ENABLED: "${VF_RATE_LIMIT:-true}"
+      APP_UPLOAD_DIR: "/data/vaultflow/uploads"
+      SYNC_PROVIDER: "${VF_SYNC_PROVIDER:-NONE}"
+      SYNC_PATH_PREFIX: "${VF_SYNC_PATH_PREFIX:-notes}"
+      S3_ENDPOINT: "${VF_S3_ENDPOINT:-}"
+      S3_REGION: "${VF_S3_REGION:-us-east-1}"
+      S3_BUCKET: "${VF_S3_BUCKET:-}"
+      S3_ACCESS_KEY: "${VF_S3_ACCESS_KEY:-}"
+      S3_SECRET_KEY: "${VF_S3_SECRET_KEY:-}"
+      GITHUB_TOKEN: "${VF_GITHUB_TOKEN:-}"
+      GITHUB_REPO: "${VF_GITHUB_REPO:-}"
+      GITHUB_BRANCH: "${VF_GITHUB_BRANCH:-main}"
+      GITEE_TOKEN: "${VF_GITEE_TOKEN:-}"
+      GITEE_REPO: "${VF_GITEE_REPO:-}"
+      GITLAB_TOKEN: "${VF_GITLAB_TOKEN:-}"
+      GITLAB_PROJECT: "${VF_GITLAB_PROJECT:-}"
+      WEBDAV_URL: "${VF_WEBDAV_URL:-}"
+      WEBDAV_USERNAME: "${VF_WEBDAV_USERNAME:-}"
+      WEBDAV_PASSWORD: "${VF_WEBDAV_PASSWORD:-}"
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - vaultflow-data:/data/vaultflow
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/api/sync/status || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  vaultflow-data:

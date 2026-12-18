@@ -186,6 +186,43 @@ export class ApiClient {
     });
   }
 
+  // ---- 分片上传与限流说明（第 15 周）----
+
+  initUpload(filename: string, contentType: string, size: number, totalChunks: number): Promise<{
+    uploadId: string; totalChunks: number; received: unknown;
+  }> {
+    return this.request('/api/upload/init', {
+      method: 'POST',
+      body: JSON.stringify({ filename, contentType, size, totalChunks }),
+    });
+  }
+
+  /** 上传单个分片。桌面端传 Blob；小程序传本地路径走 fileUploader。 */
+  async uploadChunk(uploadId: string, index: number, chunk: Blob | string, filename = 'chunk.bin'): Promise<void> {
+    const path = `/api/upload/${uploadId}/chunk/${index}`;
+    if (typeof chunk === 'string') {
+      const uploader = this.options.fileUploader;
+      if (!uploader) throw new ApiError(-1, '当前环境不支持分片上传');
+      await uploader(path, chunk, filename);
+      return;
+    }
+    const form = new FormData();
+    form.append('file', chunk, filename);
+    await this.request(path, { method: 'POST', body: form });
+  }
+
+  completeUpload(uploadId: string): Promise<{ uploadId: string; finalPath: string }> {
+    return this.request(`/api/upload/${uploadId}/complete`, { method: 'POST' });
+  }
+
+  /** 合并完成后直接走 OCR/ASR，避免大文件一次性 multipart。 */
+  aiRecognizeUploaded(kind: 'ocr' | 'asr', uploadId: string): Promise<{ markdown?: string; text?: string }> {
+    return this.request(`/api/ai/${kind}/uploaded`, {
+      method: 'POST',
+      body: JSON.stringify({ uploadId }),
+    });
+  }
+
   // ---- 多平台发布草稿（第 14 周）----
 
   saveDraft(draft: { noteId?: string; platform: string; title: string; markdown: string; html: string }): Promise<PublishDraft> {

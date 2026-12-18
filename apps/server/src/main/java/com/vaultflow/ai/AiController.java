@@ -1,6 +1,7 @@
 package com.vaultflow.ai;
 
 import com.vaultflow.common.ApiResponse;
+import com.vaultflow.upload.UploadService;
 import jakarta.validation.Valid;
 import lombok.Data;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,9 +17,11 @@ import java.util.Map;
 public class AiController {
 
     private final AiService aiService;
+    private final UploadService uploadService;
 
-    public AiController(AiService aiService) {
+    public AiController(AiService aiService, UploadService uploadService) {
         this.aiService = aiService;
+        this.uploadService = uploadService;
     }
 
     @GetMapping("/providers")
@@ -50,6 +53,29 @@ public class AiController {
     public ApiResponse<Map<String, String>> asr(@AuthenticationPrincipal String userId,
                                                 @RequestPart("file") MultipartFile file) throws Exception {
         return ApiResponse.ok(Map.of("text", aiService.asr(file.getBytes(), file.getContentType(), userId)));
+    }
+
+    /** 第 15 周：大文件分片合并后直接走 OCR，避免一次性 multipart 体积限制。 */
+    @PostMapping("/ocr/uploaded")
+    public ApiResponse<Map<String, String>> ocrUploaded(@AuthenticationPrincipal String userId,
+                                                        @Valid @RequestBody UploadedReq req) throws Exception {
+        var session = uploadService.get(userId, req.getUploadId());
+        return ApiResponse.ok(Map.of("markdown",
+                aiService.ocr(uploadService.readMerged(userId, req.getUploadId()), session.getContentType(), userId)));
+    }
+
+    /** 第 15 周：大文件分片合并后直接走 ASR。 */
+    @PostMapping("/asr/uploaded")
+    public ApiResponse<Map<String, String>> asrUploaded(@AuthenticationPrincipal String userId,
+                                                        @Valid @RequestBody UploadedReq req) throws Exception {
+        var session = uploadService.get(userId, req.getUploadId());
+        return ApiResponse.ok(Map.of("text",
+                aiService.asr(uploadService.readMerged(userId, req.getUploadId()), session.getContentType(), userId)));
+    }
+
+    @Data
+    public static class UploadedReq {
+        private String uploadId;
     }
 
     @PostMapping("/chat")

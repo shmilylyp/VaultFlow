@@ -80,5 +80,11 @@ Cursor / Claude 等客户端配置示例：
 API Key 经 AES-GCM 加密后落库，主密钥仅由环境变量 `APP_CRYPTO_KEY` 注入（默认值为占位符，生产必须替换）；调用时解密后注入适配器，不落日志。
 适配器 `com.vaultflow.ai.OpenAiCompatibleAdapter` 兼容 OpenAI / DeepSeek / Qwen 等。
 
+## 安全与性能（第 15 周）
+
+- 接口限流：`APP_RATE_LIMIT_ENABLED` / `APP_RATE_AUTH` / `APP_RATE_AI` / `APP_RATE_WRITE`，进程内滑动窗口（60s），超限返回 HTTP 429。
+- 分片上传：`POST /api/upload/init` → `POST /api/upload/{uploadId}/chunk/{index}` → `POST /api/upload/{uploadId}/complete`；完成后可用 `POST /api/ai/{ocr|asr}/uploaded`（body `{uploadId}`）识别大文件。
+- 数据源支持环境变量覆盖（`SPRING_DATASOURCE_URL` 等），Docker Compose 用文件型 H2 落卷持久化。
+
 ## 路线图
-已完成第 1~11 周。后续：第 12 周 Agent 工作流与计费框架；第 13~16 周分享评论、多平台排版、Docker 部署与 v1.0 回归。
+已完成第 1~15 周。后续：第 16 周全链路回归测试与 v1.0 发版。

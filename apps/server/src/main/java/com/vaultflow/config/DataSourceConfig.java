@@ -1,5 +1,6 @@
 package com.vaultflow.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -10,19 +11,23 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import javax.sql.DataSource;
 
 /**
- * 第 1 周开发环境配置：H2 内存库，启动时自动建表。
- * 生产环境由 application-local 配置覆盖数据源与密钥（不入库、不入代码）。
+ * 开发环境默认 H2 内存库，启动时自动建表；Docker 生产用环境变量注入文件型 H2 或 MySQL。
+ * 第 15 周：数据源参数从环境变量读取，凭据不入库不入代码。
  */
 @Configuration
 public class DataSourceConfig {
 
     @Bean
-    public DataSource dataSource() {
+    public DataSource dataSource(
+            @Value("${spring.datasource.url:jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1}") String url,
+            @Value("${spring.datasource.driver-class-name:org.h2.Driver}") String driver,
+            @Value("${spring.datasource.username:sa}") String username,
+            @Value("${spring.datasource.password:}") String password) {
         DriverManagerDataSource ds = new DriverManagerDataSource();
-        ds.setDriverClassName("org.h2.Driver");
-        ds.setUrl("jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1");
-        ds.setUsername("sa");
-        ds.setPassword("");
+        ds.setDriverClassName(driver);
+        ds.setUrl(url);
+        ds.setUsername(username);
+        ds.setPassword(password);
         return ds;
     }
 

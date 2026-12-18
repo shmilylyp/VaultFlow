@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+**/dist
+**/target
+.git
+.workbuddy
+.env
+.env.local
+*.log
+apps/desktop/src-tauri/target
