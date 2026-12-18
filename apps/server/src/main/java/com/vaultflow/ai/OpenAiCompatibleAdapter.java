@@ -110,6 +110,68 @@ public class OpenAiCompatibleAdapter implements AiCapabilityAdapter {
         return content.isMissingNode() ? "" : content.asText();
     }
 
+    @Override
+    public String chatStream(String prompt, String systemPrompt, String model, String baseUrl,
+                             String apiKey, java.util.function.Consumer<String> onDelta) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("model", model);
+        body.put("stream", true);
+        ArrayNode messages = mapper.createArrayNode();
+        if (systemPrompt != null && !systemPrompt.isBlank()) {
+            ObjectNode system = mapper.createObjectNode();
+            system.put("role", "system");
+            system.put("content", systemPrompt);
+            messages.add(system);
+        }
+        ObjectNode message = mapper.createObjectNode();
+        message.put("role", "user");
+        message.put("content", prompt);
+        messages.add(message);
+        body.set("messages", messages);
+
+        HttpRequest request = HttpRequest.newBuilder(uri(baseUrl, "/chat/completions"))
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + apiKey)
+                .header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
+                .build();
+        StringBuilder full = new StringBuilder();
+        try {
+            HttpResponse<Void> response = http.send(request, lines -> {
+                java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(lines, StandardCharsets.UTF_8));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (!line.startsWith("data:")) continue;
+                    String data = line.substring(5).trim();
+                    if (data.isEmpty() || "[DONE]".equals(data)) continue;
+                    try {
+                        JsonNode chunk = mapper.readTree(data);
+                        JsonNode choices = chunk.path("choices");
+                        if (!choices.isArray() || choices.isEmpty()) continue;
+                        String delta = choices.get(0).path("delta").path("content").asText("");
+                        if (!delta.isEmpty()) {
+                            full.append(delta);
+                            if (onDelta != null) onDelta.accept(delta);
+                        }
+                    } catch (Exception ignored) {
+                        // 忽略无法解析的心跳/注释行
+                    }
+                }
+                return null;
+            });
+            if (response.statusCode() >= 400) {
+                throw new IllegalStateException("AI 流式接口返回 HTTP " + response.statusCode());
+            }
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("AI 流式调用失败", e);
+        }
+        return full.toString();
+    }
+
     private JsonNode postJson(String baseUrl, String path, String apiKey, ObjectNode body) {
         HttpRequest request = HttpRequest.newBuilder(uri(baseUrl, path))
                 .timeout(TIMEOUT)

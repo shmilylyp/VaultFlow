@@ -1,4 +1,5 @@
 import type {
+  AiChatStreamRequest,
   AiProviderSaveRequest,
   AiProviderView,
   ApiResponse,
@@ -21,6 +22,8 @@ export interface ApiClientOptions {
   fetcher?: (url: string, init: RequestInit) => Promise<{ status: number; json: () => Promise<unknown> }>;
   /** 小程序无 FormData/Blob，可注入基于 uni.uploadFile 的文件上传实现（第 7 周）。 */
   fileUploader?: (path: string, filePath: string, name: string) => Promise<{ status: number; json: () => Promise<unknown> }>;
+  /** 小程序无 fetch 流，可注入自定义 SSE 实现，返回原始事件文本（第 9 周）。 */
+  streamFetcher?: (path: string, body: unknown) => Promise<{ status: number; body: string }>;
 }
 
 export class ApiError extends Error {
@@ -204,4 +207,95 @@ export class ApiClient {
     form.append('file', file, filename);
     return this.request(path, { method: 'POST', body: form });
   }
+
+  /**
+   * 流式 AI 对话（第 9 周）：解析 SSE 的 delta 事件逐块回调，resolve 完整文本。
+   * 桌面端用原生 fetch；小程序注入 streamFetcher。
+   */
+  async aiChatStream(req: AiChatStreamRequest, onDelta: (text: string) => void): Promise<string> {
+    const path = '/api/ai/chat/stream';
+    const token = this.options.getToken?.() ?? this.token;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    const payload = JSON.stringify(req);
+    let rawText: string;
+
+    if (this.options.streamFetcher) {
+      const raw = await this.options.streamFetcher(path, req);
+      if (raw.status === 401) {
+        this.options.onUnauthorized?.();
+        throw new ApiError(401, '登录已过期');
+      }
+      if (raw.status < 200 || raw.status >= 300) throw new ApiError(raw.status, `HTTP ${raw.status}`);
+      rawText = raw.body;
+    } else {
+      let response: Response;
+      try {
+        response = await fetch(`${this.options.baseUrl}${path}`, {
+          method: 'POST', headers, body: payload,
+        });
+      } catch (e) {
+        throw new ApiError(-1, `网络错误: ${String(e)}`);
+      }
+      if (response.status === 401) {
+        this.options.onUnauthorized?.();
+        throw new ApiError(401, '登录已过期');
+      }
+      if (!response.ok) throw new ApiError(response.status, `HTTP ${response.status}`);
+      if (!response.body) throw new ApiError(-1, '当前环境不支持流式响应');
+      rawText = await readSse(response.body);
+    }
+
+    return parseSseDeltas(rawText, onDelta);
+  }
+}
+
+/** 从 ReadableStream 读取完整 SSE 文本。 */
+async function readSse(body: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  return text;
+}
+
+/** 解析 SSE data 帧：delta 增量回调，done 事件取完整文本。 */
+function parseSseDeltas(raw: string, onDelta: (text: string) => void): string {
+  const full = new StringBuilder();
+  for (const block of raw.split(/\r?\n\r?\n/)) {
+    let event = 'message';
+    let data = '';
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data += line.slice(5).trim();
+    }
+    if (!data) continue;
+    let value = data;
+    // 后端 delta 为纯文本；仅当数据本身是 JSON 字符串字面量时才解析
+    if (data.startsWith('"')) {
+      try { value = JSON.parse(data) as string; } catch { /* 保留原始字符串 */ }
+    }
+    if (event === 'delta') {
+      full.append(value);
+      onDelta(value);
+    } else if (event === 'error') {
+      throw new ApiError(-1, value);
+    }
+    // done 事件携带完整文本，但用 delta 累积值即可，避免重复
+  }
+  return full.toString();
+}
+
+/** 轻量字符串累加器，避免逐块 concat。 */
+class StringBuilder {
+  private parts: string[] = [];
+  append(value: string): void { this.parts.push(value); }
+  toString(): string { return this.parts.join(''); }
 }

@@ -4,6 +4,7 @@ import FolderTree from './components/FolderTree.vue';
 import NoteList from './components/NoteList.vue';
 import TagBar from './components/TagBar.vue';
 import MarkdownEditor from './components/MarkdownEditor.vue';
+import AiPanel from './components/AiPanel.vue';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 
@@ -56,6 +57,14 @@ const {
 
 const newTag = ref('');
 const syncSettingsOpen = ref(false);
+const aiPanelOpen = ref(true);
+
+function handleAiApply(text: string): void {
+  const note = selectedNote.value;
+  if (!note) return;
+  updateContent(note.id, `${note.contentMd}\n\n${text}`);
+  schedulePush(note.id);
+}
 
 function openSyncSettings(): void {
   syncSettingsOpen.value = !syncSettingsOpen.value;
@@ -173,6 +182,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :title="lastSyncAt ? `上次同步 ${new Date(lastSyncAt).toLocaleString('zh-CN')}` : '尚未同步'"
             >{{ statusLabel }}</span>
             <button class="sync-btn" :disabled="syncing" @click="syncNow">同步</button>
+            <button class="text-btn" @click="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '隐藏AI' : 'AI助手' }}</button>
             <button class="text-btn" @click="openSyncSettings">同步源</button>
             <button class="text-btn" @click="logout">退出</button>
           </template>
@@ -279,6 +289,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <button class="primary-btn" @click="handleCreate">＋ 新建笔记</button>
         </div>
       </section>
+
+      <AiPanel
+        v-if="aiPanelOpen && selectedNote"
+        :note-content="selectedNote.contentMd"
+        @apply="handleAiApply"
+      />
     </main>
   </div>
 </template>
@@ -325,7 +341,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 .active-tag { margin-left: 6px; padding: 1px 5px; background: #2563eb; color: #fff; border-radius: 8px; font-size: 10px; }
 .mini-btn { margin-right: 6px; padding: 2px 8px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; font-size: 11px; cursor: pointer; }
 .mini-btn:disabled { opacity: .45; cursor: default; }
-.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr); }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr) auto; }
 .sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
 .editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .editor-header {

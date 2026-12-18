@@ -11,6 +11,10 @@
     {
       "path": "pages/auth/index",
       "style": { "navigationBarTitleText": "登录同步" }
+    },
+    {
+      "path": "pages/ai/index",
+      "style": { "navigationBarTitleText": "AI 助手" }
     }
   ],
   "subPackages": [

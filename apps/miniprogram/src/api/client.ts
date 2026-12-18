@@ -37,12 +37,34 @@ function uniFileUploader(path: string, filePath: string, name: string): Promise<
   });
 }
 
+/** SSE 流式对话：小程序请求完成后一次性拿原始事件文本，由 SDK 解析 delta（第 9 周）。 */
+function uniStreamFetcher(path: string, body: unknown): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const token = uni.getStorageSync<string | null>(TOKEN_KEY) || '';
+    uni.request<string>({
+      url: `${DEFAULT_BASE_URL}${path}`,
+      method: 'POST',
+      data: body,
+      dataType: 'string',
+      responseType: 'text',
+      header: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      success: (res) => resolve({ status: res.statusCode, body: String(res.data ?? '') }),
+      fail: reject,
+    });
+  });
+}
+
 export const api = new ApiClient({
   baseUrl: DEFAULT_BASE_URL,
   getToken: () => uni.getStorageSync<string | null>(TOKEN_KEY) || null,
   onUnauthorized: () => uni.removeStorageSync(TOKEN_KEY),
   fetcher: uniFetcher,
   fileUploader: uniFileUploader,
+  streamFetcher: uniStreamFetcher,
 });
 
 export { TOKEN_KEY };

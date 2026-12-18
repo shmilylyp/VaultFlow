@@ -58,6 +58,33 @@ public class AiController {
         return ApiResponse.ok(Map.of("text", aiService.chat(req.getPrompt(), userId)));
     }
 
+    /** 第 9 周：流式对话 SSE。事件：delta（文本增量）/ done / error。 */
+    @PostMapping(value = "/chat/stream", produces = "text/event-stream")
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter chatStream(
+            @AuthenticationPrincipal String userId, @Valid @RequestBody StreamReq req) {
+        org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter =
+                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(120_000L);
+        new Thread(() -> {
+            try {
+                String full = aiService.chatStream(req.getPrompt(), req.getScene(), req.getProviderId(), userId,
+                        delta -> {
+                            try {
+                                emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event()
+                                        .name("delta").data(delta));
+                            } catch (Exception e) {
+                                throw new IllegalStateException("SSE 发送失败", e);
+                            }
+                        });
+                emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event()
+                        .name("done").data(full));
+                emitter.complete();
+            } catch (Exception e) {
+                emitter.completeWithError(e);
+            }
+        }, "vaultflow-ai-stream").start();
+        return emitter;
+    }
+
     /** 对外视图：永不返回密文与明文 Key。 */
     @Data
     public static class ProviderView {
@@ -92,5 +119,14 @@ public class AiController {
     @Data
     public static class ChatReq {
         private String prompt;
+    }
+
+    @Data
+    public static class StreamReq {
+        private String prompt;
+        /** SUMMARY / EXPAND / POLISH / TRANSLATE / 空（自由对话） */
+        private String scene;
+        /** 可选：指定某个 LLM 配置 id，未指定用默认模型 */
+        private String providerId;
     }
 }

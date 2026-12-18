@@ -14,6 +14,9 @@ interface UniRequestOptions<T> {
   method?: string;
   data?: unknown;
   header?: Record<string, string>;
+  /** 'json' 自动解析；'string'/'text' 返回原始文本（SSE 用） */
+  dataType?: string;
+  responseType?: 'text' | 'arraybuffer';
   success?: (res: { statusCode: number; data: T }) => void;
   fail?: (err: unknown) => void;
   complete?: () => void;

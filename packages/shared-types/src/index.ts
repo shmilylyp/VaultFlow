@@ -130,6 +130,17 @@ export interface AiProviderSaveRequest {
   isDefault?: boolean;
 }
 
+/** AI 对话场景（第 9 周）：不同场景注入不同 system prompt */
+export type AiChatScene = 'GENERAL' | 'SUMMARY' | 'EXPAND' | 'POLISH' | 'TRANSLATE';
+
+/** 流式对话请求 */
+export interface AiChatStreamRequest {
+  prompt: string;
+  scene?: AiChatScene;
+  /** 指定模型配置 id；空则用默认 LLM */
+  providerId?: string;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;

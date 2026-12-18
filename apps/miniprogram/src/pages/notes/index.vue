@@ -48,6 +48,10 @@ function openCapture(kind: 'photo' | 'voice'): void {
   uni.navigateTo({ url: `/pages/capture/${kind}` });
 }
 
+function openAi(): void {
+  uni.navigateTo({ url: '/pages/ai/index' });
+}
+
 /** 速记：Append 追加写入当天 Inbox 笔记，不覆盖已有内容（第 5 周）。 */
 async function appendQuickNote(): Promise<void> {
   const text = quickText.value.trim();
@@ -105,6 +109,7 @@ onPullDownRefresh(async () => {
       <view class="capture-bar">
         <button class="capture-btn" @click="openCapture('photo')">📷 拍照识别</button>
         <button class="capture-btn" @click="openCapture('voice')">🎙 语音转写</button>
+        <button class="capture-btn" @click="openAi">✨ AI 助手</button>
       </view>
 
       <view class="search-bar">

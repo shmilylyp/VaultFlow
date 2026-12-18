@@ -2,8 +2,8 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1~8 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包）
-- 下一步：第 9 周（Spring AI/LangChain4j 流式对话 SSE + 多模型按场景切换；桌面端与小程序 AI 对话）
+- 已完成：第 1~9 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手）
+- 下一步：第 10 周（全文检索 + 可选向量索引，笔记库 AI Q&A，回答附带来源笔记引用）
 - 最后更新：2026-12-18
 
 ## 已完成清单
@@ -15,7 +15,8 @@
 - [x] 周期二 第 6 周：com.vaultflow.ai（AiCapabilityAdapter/OpenAiCompatibleAdapter/AiService/AiController）；AES-GCM 加密 BYOK Key 落库，主密钥环境变量注入；OCR/ASR/LLM 接口与配置管理，响应不暴露密钥
 - [x] 周期二 第 7 周：小程序拍照识别（uni.chooseImage → OCR）与长语音转写（RecorderManager → ASR）页面，结果预览编辑后存入 Inbox/指定目录；api-sdk 支持注入式文件上传（uni.uploadFile），PC 端同步后可见新笔记
 - [x] 周期二 第 8 周：补齐 Gitee/GitLab/WebDAV 同步适配器与凭据环境变量注入；同步源列表/运行时切换/连通性测试接口与桌面设置面板；小程序采集页拆分包 + preload 优化首屏
-- [ ] 周期三 第 9~12 周
+- [x] 周期三 第 9 周：后端 SSE 流式对话（OpenAI 兼容流解析 + SseEmitter）/ 场景 system prompt（总结/扩写/润色/翻译）/ 按 providerId 切换模型；桌面端 AI 侧栏与小程序 AI 页，流式展示结果并可应用回笔记
+- [ ] 周期三 第 10~12 周
 - [ ] 周期四 第 13~16 周
 
 ## 推进规则（供定时任务遵守）
