@@ -6,6 +6,7 @@ import type {
   LoginResponse,
   Note,
   SyncChange,
+  SyncProviderInfo,
   SyncPullResult,
   SyncPushResult,
   SyncStatus,
@@ -134,6 +135,19 @@ export class ApiClient {
 
   syncTest(): Promise<boolean> {
     return this.request('/api/sync/test', { method: 'POST' });
+  }
+
+  /** 第 8 周：同步提供者列表 / 切换 / 指定 provider 连通性测试。 */
+  listSyncProviders(): Promise<SyncProviderInfo[]> {
+    return this.request('/api/sync/providers');
+  }
+
+  switchSyncProvider(type: string): Promise<SyncStatus> {
+    return this.request(`/api/sync/provider/${encodeURIComponent(type)}/switch`, { method: 'POST' });
+  }
+
+  testSyncProvider(type: string): Promise<boolean> {
+    return this.request(`/api/sync/provider/${encodeURIComponent(type)}/test`, { method: 'POST' });
   }
 
   pullNotes(cursor: string): Promise<SyncPullResult> {

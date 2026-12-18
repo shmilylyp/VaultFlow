@@ -132,4 +132,24 @@ public class SyncDto {
         private boolean connected;
         private String message;
     }
+
+    /** 同步提供者视图（第 8 周）：只暴露是否配置/连通，不含任何密钥。 */
+    @Data
+    public static class ProviderInfo {
+        private String type;
+        private boolean configured;
+        private boolean connected;
+        private boolean active;
+        private String message;
+
+        static ProviderInfo of(String type, boolean configured, boolean connected, boolean active, String message) {
+            ProviderInfo info = new ProviderInfo();
+            info.setType(type);
+            info.setConfigured(configured);
+            info.setConnected(connected);
+            info.setActive(active);
+            info.setMessage(message);
+            return info;
+        }
+    }
 }

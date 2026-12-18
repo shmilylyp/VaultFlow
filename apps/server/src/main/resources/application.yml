@@ -40,3 +40,17 @@ sync:
     token: ${GITHUB_TOKEN:}
     repo: ${GITHUB_REPO:}
     branch: ${GITHUB_BRANCH:main}
+  gitee:
+    token: ${GITEE_TOKEN:}
+    repo: ${GITEE_REPO:}
+    branch: ${GITEE_BRANCH:master}
+    api-root: ${GITEE_API_ROOT:https://gitee.com/api/v5}
+  gitlab:
+    token: ${GITLAB_TOKEN:}
+    project: ${GITLAB_PROJECT:}
+    branch: ${GITLAB_BRANCH:main}
+    api-root: ${GITLAB_API_ROOT:https://gitlab.com/api/v4}
+  webdav:
+    url: ${WEBDAV_URL:}
+    username: ${WEBDAV_USERNAME:}
+    password: ${WEBDAV_PASSWORD:}

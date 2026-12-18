@@ -28,6 +28,22 @@ public class SyncController {
         return ApiResponse.ok(syncService.testConnection());
     }
 
+    /** 第 8 周：同步提供者列表 / 切换 / 指定 provider 连通性测试。 */
+    @GetMapping("/providers")
+    public ApiResponse<java.util.List<SyncDto.ProviderInfo>> providers() {
+        return ApiResponse.ok(syncService.listProviders());
+    }
+
+    @PostMapping("/provider/{type}/switch")
+    public ApiResponse<SyncDto.Status> switchProvider(@PathVariable String type) {
+        return ApiResponse.ok(syncService.switchProvider(type));
+    }
+
+    @PostMapping("/provider/{type}/test")
+    public ApiResponse<Boolean> testProvider(@PathVariable String type) {
+        return ApiResponse.ok(syncService.testProvider(type));
+    }
+
     @GetMapping("/pull")
     public ApiResponse<SyncDto.PullResult> pull(@AuthenticationPrincipal String userId,
                                                 @RequestParam(required = false) String cursor) {

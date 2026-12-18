@@ -11,16 +11,20 @@
     {
       "path": "pages/auth/index",
       "style": { "navigationBarTitleText": "登录同步" }
-    },
-    {
-      "path": "pages/capture/photo",
-      "style": { "navigationBarTitleText": "拍照识别" }
-    },
-    {
-      "path": "pages/capture/voice",
-      "style": { "navigationBarTitleText": "语音转写" }
     }
   ],
+  "subPackages": [
+    {
+      "root": "pages/capture",
+      "pages": [
+        { "path": "photo", "style": { "navigationBarTitleText": "拍照识别" } },
+        { "path": "voice", "style": { "navigationBarTitleText": "语音转写" } }
+      ]
+    }
+  ],
+  "preloadRule": {
+    "pages/notes/index": { "network": "all", "packages": ["pages/capture"] }
+  },
   "globalStyle": {
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",

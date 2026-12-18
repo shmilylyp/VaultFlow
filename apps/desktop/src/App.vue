@@ -42,7 +42,11 @@ const {
   lastSyncAt,
   loggedIn,
   statusLabel,
+  providers,
   loadStatus,
+  loadProviders,
+  switchProvider,
+  testProvider,
   login,
   logout,
   pull,
@@ -51,6 +55,12 @@ const {
 } = useSyncStore();
 
 const newTag = ref('');
+const syncSettingsOpen = ref(false);
+
+function openSyncSettings(): void {
+  syncSettingsOpen.value = !syncSettingsOpen.value;
+  if (syncSettingsOpen.value) void loadProviders();
+}
 
 const saveLabel = computed(() => (saveState.value === 'saving' ? '保存中…' : '已保存到本地'));
 const savedAtLabel = computed(() => {
@@ -163,6 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               :title="lastSyncAt ? `上次同步 ${new Date(lastSyncAt).toLocaleString('zh-CN')}` : '尚未同步'"
             >{{ statusLabel }}</span>
             <button class="sync-btn" :disabled="syncing" @click="syncNow">同步</button>
+            <button class="text-btn" @click="openSyncSettings">同步源</button>
             <button class="text-btn" @click="logout">退出</button>
           </template>
           <template v-else>
@@ -174,6 +185,28 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </div>
     </header>
     <div v-if="message" class="notice" @click="message = ''">{{ message }}</div>
+
+    <div v-if="syncSettingsOpen" class="sync-settings">
+      <div class="settings-head">
+        <strong>同步源设置</strong>
+        <button class="text-btn" @click="syncSettingsOpen = false">关闭</button>
+      </div>
+      <p class="settings-hint">凭据由服务端环境变量注入；此处仅切换当前生效的同步源（重启后恢复默认）。</p>
+      <table class="provider-table">
+        <thead><tr><th>提供者</th><th>状态</th><th>连通</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="item in providers" :key="item.type" :class="{ active: item.active }">
+            <td>{{ item.type }}<span v-if="item.active" class="active-tag">当前</span></td>
+            <td>{{ item.configured ? '已配置' : '未配置' }}</td>
+            <td>{{ item.connected ? '✓' : '—' }}</td>
+            <td>
+              <button class="mini-btn" :disabled="!item.configured || item.active" @click="switchProvider(item.type)">切换</button>
+              <button class="mini-btn" :disabled="!item.configured" @click="testProvider(item.type)">测试</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <main class="workspace">
       <aside class="sidebar">
@@ -279,6 +312,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   flex: 0 0 auto; padding: 5px 16px; background: #eff6ff; color: #1d4ed8;
   font-size: 12px; cursor: pointer; border-bottom: 1px solid #dbeafe;
 }
+.sync-settings {
+  flex: 0 0 auto; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 2px 6px rgba(0,0,0,.06);
+}
+.settings-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.settings-hint { margin: 6px 0 10px; color: #9ca3af; font-size: 11px; }
+.provider-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.provider-table th { text-align: left; color: #6b7280; font-weight: 500; padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
+.provider-table td { padding: 5px 8px; border-bottom: 1px solid #f3f4f6; }
+.provider-table tr.active { background: #eff6ff; }
+.active-tag { margin-left: 6px; padding: 1px 5px; background: #2563eb; color: #fff; border-radius: 8px; font-size: 10px; }
+.mini-btn { margin-right: 6px; padding: 2px 8px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; font-size: 11px; cursor: pointer; }
+.mini-btn:disabled { opacity: .45; cursor: default; }
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr); }
 .sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
 .editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

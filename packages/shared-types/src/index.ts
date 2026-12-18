@@ -86,6 +86,15 @@ export interface SyncStatus {
   message: string;
 }
 
+/** 同步提供者视图（第 8 周）：不含任何密钥 */
+export interface SyncProviderInfo {
+  type: string;
+  configured: boolean;
+  connected: boolean;
+  active: boolean;
+  message: string;
+}
+
 /** 增量拉取结果 */
 export interface SyncPullResult {
   cursor: string;

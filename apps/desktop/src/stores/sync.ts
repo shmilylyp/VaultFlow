@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { SyncChange, SyncStatus } from '@vaultflow/shared-types';
+import type { SyncChange, SyncProviderInfo, SyncStatus } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 
 /**
@@ -17,6 +17,8 @@ const username = ref<string>(localStorage.getItem('workbench.username.v1') ?? ''
 const password = ref('');
 const cursor = ref<string>(localStorage.getItem(CURSOR_KEY) ?? '0');
 const status = ref<SyncStatus | null>(null);
+/** 第 8 周：全部同步提供者及配置/连通状态 */
+const providers = ref<SyncProviderInfo[]>([]);
 const syncing = ref(false);
 const message = ref('');
 /** 同步健康度：idle / ok / error，供状态指示器着色（第 4 周） */
@@ -72,6 +74,37 @@ async function loadStatus(): Promise<void> {
     status.value = await api.syncStatus();
   } catch (error) {
     message.value = `状态获取失败：${errorText(error)}`;
+  }
+}
+
+/** 加载同步提供者列表（设置面板展示各 provider 配置与连通状态）。 */
+async function loadProviders(): Promise<void> {
+  try {
+    providers.value = await api.listSyncProviders();
+  } catch (error) {
+    message.value = `提供者列表获取失败：${errorText(error)}`;
+  }
+}
+
+/** 切换当前生效的同步提供者（仅服务端内存态）。 */
+async function switchProvider(type: string): Promise<void> {
+  try {
+    status.value = await api.switchSyncProvider(type);
+    message.value = `已切换同步源为 ${type}`;
+    await loadProviders();
+  } catch (error) {
+    message.value = `切换失败：${errorText(error)}`;
+  }
+}
+
+/** 对指定 provider 做连通性测试。 */
+async function testProvider(type: string): Promise<void> {
+  try {
+    const ok = await api.testSyncProvider(type);
+    message.value = `${type} ${ok ? '连接正常' : '连接失败'}`;
+    await loadProviders();
+  } catch (error) {
+    message.value = `${type} 测试失败：${errorText(error)}`;
   }
 }
 
@@ -190,6 +223,7 @@ export function useSyncStore() {
     username,
     password,
     status,
+    providers,
     syncing,
     message,
     cursor,
@@ -198,6 +232,9 @@ export function useSyncStore() {
     loggedIn,
     statusLabel,
     loadStatus,
+    loadProviders,
+    switchProvider,
+    testProvider,
     login,
     logout,
     pull,

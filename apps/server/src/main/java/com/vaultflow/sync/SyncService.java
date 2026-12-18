@@ -87,13 +87,60 @@ public class SyncService {
         return result;
     }
 
+    private static final List<String> PROVIDER_TYPES = List.of("GITHUB", "GITEE", "GITLAB", "S3", "WEBDAV");
+
+    /** 列出全部同步提供者及当前配置/连通状态，供设置页展示（第 8 周）。 */
+    public List<SyncDto.ProviderInfo> listProviders() {
+        List<SyncDto.ProviderInfo> infos = new java.util.ArrayList<>();
+        for (String type : PROVIDER_TYPES) {
+            boolean configured = properties.isConfigured(type);
+            boolean connected = false;
+            String message = configured ? "已配置" : "未配置凭据";
+            if (configured) {
+                try {
+                    connected = adapterFor(type).testConnection();
+                    message = connected ? "连接正常" : "连接失败";
+                } catch (Exception e) {
+                    message = "连接失败：" + e.getMessage();
+                }
+            }
+            infos.add(SyncDto.ProviderInfo.of(type, configured, connected,
+                    type.equalsIgnoreCase(properties.getProvider()), message));
+        }
+        return infos;
+    }
+
+    /** 切换当前 provider（仅内存态，重启后回到环境变量值）。 */
+    public SyncDto.Status switchProvider(String type) {
+        if (type == null || PROVIDER_TYPES.stream().noneMatch(t -> t.equalsIgnoreCase(type))) {
+            throw new IllegalArgumentException("未知同步提供者: " + type);
+        }
+        if (!properties.isConfigured(type)) {
+            throw new IllegalArgumentException("该提供者未配置凭据，请设置对应环境变量");
+        }
+        properties.setProvider(type.toUpperCase(java.util.Locale.ROOT));
+        return status();
+    }
+
+    /** 对指定 provider 做连通性测试，不改变当前生效配置。 */
+    public boolean testProvider(String type) {
+        if (!properties.isConfigured(type)) {
+            throw new IllegalArgumentException("该提供者未配置凭据");
+        }
+        return adapterFor(type).testConnection();
+    }
+
     private SyncStorageAdapter adapter() {
         if (!properties.isConfigured()) {
             throw new IllegalArgumentException("同步未配置：请设置 SYNC_PROVIDER 及对应凭据");
         }
+        return adapterFor(properties.getProvider());
+    }
+
+    private SyncStorageAdapter adapterFor(String type) {
         return adapters.stream()
-                .filter(adapter -> adapter.providerType().equalsIgnoreCase(properties.getProvider()))
+                .filter(adapter -> adapter.providerType().equalsIgnoreCase(type))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("未找到同步适配器: " + properties.getProvider()));
+                .orElseThrow(() -> new IllegalArgumentException("未找到同步适配器: " + type));
     }
 }
