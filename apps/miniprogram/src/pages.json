@@ -24,6 +24,12 @@
         { "path": "photo", "style": { "navigationBarTitleText": "拍照识别" } },
         { "path": "voice", "style": { "navigationBarTitleText": "语音转写" } }
       ]
+    },
+    {
+      "root": "pages/share",
+      "pages": [
+        { "path": "detail", "style": { "navigationBarTitleText": "分享阅读" } }
+      ]
     }
   ],
   "preloadRule": {

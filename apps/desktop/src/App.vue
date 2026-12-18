@@ -5,8 +5,15 @@ import NoteList from './components/NoteList.vue';
 import TagBar from './components/TagBar.vue';
 import MarkdownEditor from './components/MarkdownEditor.vue';
 import AiPanel from './components/AiPanel.vue';
+import { ApiClient } from '@vaultflow/api-sdk';
+import type { ShareLink } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
+
+const shareApi = new ApiClient({
+  baseUrl: 'http://localhost:8080',
+  getToken: () => localStorage.getItem('workbench.token.v1'),
+});
 
 const {
   folders,
@@ -58,6 +65,41 @@ const {
 const newTag = ref('');
 const syncSettingsOpen = ref(false);
 const aiPanelOpen = ref(true);
+
+// 第 13 周：分享弹窗
+const shareOpen = ref(false);
+const shares = ref<ShareLink[]>([]);
+const shareType = ref<'PUBLIC' | 'PASSWORD'>('PUBLIC');
+const sharePassword = ref('');
+const shareLink = ref('');
+
+function openShare(): void {
+  shareOpen.value = !shareOpen.value;
+  shareLink.value = '';
+  if (shareOpen.value) void shareApi.listShares().then((list) => { shares.value = list; }).catch(() => { /* 未登录不阻塞 */ });
+}
+
+async function createShare(): Promise<void> {
+  const note = selectedNote.value;
+  if (!note) return;
+  try {
+    const s = await shareApi.createShare(note.id, shareType.value, shareType.value === 'PASSWORD' ? sharePassword.value : undefined);
+    shareLink.value = `http://localhost:8080/s/${s.shareId}`;
+    sharePassword.value = '';
+    shares.value = await shareApi.listShares();
+  } catch (e) {
+    message.value = `分享失败：${String(e)}`;
+  }
+}
+
+async function revokeShare(shareId: string): Promise<void> {
+  await shareApi.revokeShare(shareId);
+  shares.value = await shareApi.listShares();
+}
+
+function copyShareLink(): void {
+  if (navigator.clipboard?.writeText && shareLink.value) void navigator.clipboard.writeText(shareLink.value);
+}
 
 function handleAiApply(text: string): void {
   const note = selectedNote.value;
@@ -225,6 +267,27 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </table>
     </div>
 
+    <div v-if="shareOpen" class="sync-settings">
+      <div class="settings-head">
+        <strong>分享当前笔记</strong>
+        <button class="text-btn" @click="shareOpen = false">关闭</button>
+      </div>
+      <p class="settings-hint">生成只读链接，可在外网或微信群打开；密码保护需读者输入密码。</p>
+      <div class="share-create">
+        <select v-model="shareType">
+          <option value="PUBLIC">公开只读</option>
+          <option value="PASSWORD">密码保护</option>
+        </select>
+        <input v-if="shareType === 'PASSWORD'" v-model="sharePassword" type="password" placeholder="访问密码" />
+        <button class="mini-btn" @click="createShare">生成链接</button>
+      </div>
+      <div v-if="shareLink" class="share-link" @click="copyShareLink">{{ shareLink }}（点击复制）</div>
+      <div v-for="s in shares" :key="s.shareId" class="share-item">
+        <span>{{ s.accessType }} · {{ s.noteId.slice(0, 8) }}</span>
+        <button class="mini-btn" @click="revokeShare(s.shareId)">撤销</button>
+      </div>
+    </div>
+
     <main class="workspace">
       <aside class="sidebar">
         <FolderTree
@@ -266,6 +329,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 <option value="">未分类</option>
                 <option v-for="(path, id) in folderPaths" :key="id" :value="id">{{ path }}</option>
               </select>
+              <button class="text-btn" title="分享笔记" @click="openShare">分享</button>
               <button class="danger-btn" title="删除当前笔记" @click="handleDelete">删除</button>
             </div>
           </div>
@@ -350,6 +414,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 .active-tag { margin-left: 6px; padding: 1px 5px; background: #2563eb; color: #fff; border-radius: 8px; font-size: 10px; }
 .mini-btn { margin-right: 6px; padding: 2px 8px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; font-size: 11px; cursor: pointer; }
 .mini-btn:disabled { opacity: .45; cursor: default; }
+.share-create { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.share-create select, .share-create input { padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px; }
+.share-link { margin-top: 8px; padding: 6px 8px; background: #eff6ff; color: #1d4ed8; border-radius: 6px; font-size: 12px; cursor: pointer; word-break: break-all; }
+.share-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 11px; color: #6b7280; border-bottom: 1px solid #f3f4f6; }
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px 290px minmax(0, 1fr) auto; }
 .sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
 .editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

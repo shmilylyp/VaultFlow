@@ -2,8 +2,8 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1~12 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答；内置 MCP Server 五工具 + JWT 鉴权；Agent 工作流配置/自动打标签/定时周报、API 调用日志、BYOK/官方托管双轨计费框架）
-- 下一步：第 13 周（公开分享系统：只读/密码保护分享链接 + Web/小程序分享卡片；t_comment 划词/底部评论区与消息通知）
+- 已完成：第 1~13 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答；内置 MCP Server 五工具 + JWT 鉴权；Agent 工作流配置/自动打标签/定时周报、API 调用日志、BYOK/官方托管双轨计费框架；公开分享链接/密码保护/Web+小程序阅读页/楼中楼评论与通知）
+- 下一步：第 14 周（markdown-core 多平台排版引擎：公众号/知乎/掘金/CSDN 样式 HTML + 一键复制/草稿推送）
 - 最后更新：2026-12-18
 
 ## 已完成清单
@@ -19,7 +19,8 @@
 - [x] 周期三 第 10 周：KnowledgeService 全文检索（DB LIKE 粗筛 + 词频/标题加权轻量向量式重排 + 上下文片段）与 Q&A（编号来源注入 prompt）；/api/knowledge/search 与 /api/knowledge/ask；桌面端与小程序 AI 面板新增知识库问答模式，答案 [n] 来源可点击跳转笔记
 - [x] 周期三 第 11 周：内置 MCP Server（POST /mcp，JSON-RPC 2.0 Streamable HTTP 风格 + Bearer JWT 鉴权），initialize/ping/tools/list/tools/call；五工具 search_notes/read_note/create_note/append_daily_note/list_tags 仅访问本人笔记；桌面端一键复制 MCP 客户端配置；server README 补接入说明
 - [x] 周期三 第 12 周：Agent 配置 CRUD（自定义 System Prompt/场景/自动打标签/定时周报 cron + @EnableScheduling 周一 09:00 调度）；t_api_call_log 调用日志与 tokens/latency 审计；BYOK/HOSTED 双轨计费（AUTO 按是否配置 BYOK 自动选轨，HOSTED 按量扣额度，官方凭据仅环境变量注入）；桌面 AI 面板「Agent/计费」页与小程序计费视图
-- [ ] 周期四 第 13~16 周
+- [x] 周期四 第 13 周：公开分享（PUBLIC/PASSWORD + 过期），后端内联 Web 只读页 `/s/{shareId}`（密码解锁/评论/楼中楼 JS）；小程序分享卡片页支持 rich-text 阅读与评论/回复；t_notification 通知分享者与楼中楼被回复者，未读计数；桌面端分享弹窗生成/复制/撤销链接；公开接口 permitAll
+- [ ] 周期四 第 14~16 周
 
 ## 推进规则（供定时任务遵守）
 1. 按 AI 效率推进：每次运行连续实现 2~4 个周次（目标 4 个），允许跨周期，不跳周。

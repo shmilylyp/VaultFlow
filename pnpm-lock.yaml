@@ -51,6 +51,9 @@ importers:
       '@vaultflow/api-sdk':
         specifier: workspace:*
         version: link:../../packages/api-sdk
+      '@vaultflow/markdown-core':
+        specifier: workspace:*
+        version: link:../../packages/markdown-core
       '@vaultflow/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types

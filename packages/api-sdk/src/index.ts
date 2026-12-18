@@ -11,6 +11,10 @@ import type {
   KnowledgeHit,
   LoginResponse,
   Note,
+  NotificationView,
+  ShareComment,
+  ShareLink,
+  SharedNoteView,
   SyncChange,
   SyncProviderInfo,
   SyncPullResult,
@@ -179,6 +183,48 @@ export class ApiClient {
     return this.request('/api/knowledge/ask', {
       method: 'POST', body: JSON.stringify({ question, topK }),
     });
+  }
+
+  // ---- 公开分享与评论（第 13 周）----
+
+  listShares(): Promise<ShareLink[]> {
+    return this.request('/api/share/mine');
+  }
+
+  createShare(noteId: string, accessType: 'PUBLIC' | 'PASSWORD', password?: string, expireDays?: number): Promise<ShareLink> {
+    return this.request('/api/share', {
+      method: 'POST',
+      body: JSON.stringify({ noteId, accessType, password, expireDays }),
+    });
+  }
+
+  revokeShare(shareId: string): Promise<void> {
+    return this.request(`/api/share/${shareId}`, { method: 'DELETE' });
+  }
+
+  /** 公开只读访问，无需登录；密码分享需传 password。 */
+  viewShare(shareId: string, password?: string): Promise<SharedNoteView> {
+    const query = password ? `?password=${encodeURIComponent(password)}` : '';
+    return this.request(`/api/share/view/${shareId}${query}`);
+  }
+
+  listComments(shareId: string): Promise<ShareComment[]> {
+    return this.request(`/api/share/${shareId}/comments`);
+  }
+
+  postComment(shareId: string, content: string, parentId?: string): Promise<ShareComment> {
+    return this.request(`/api/share/${shareId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content, parentId }),
+    });
+  }
+
+  notifications(unreadOnly = false): Promise<{ items: NotificationView[]; unread: number }> {
+    return this.request(`/api/share/notifications?unreadOnly=${unreadOnly}`);
+  }
+
+  markNotificationRead(id: string): Promise<void> {
+    return this.request(`/api/share/notifications/${id}/read`, { method: 'POST' });
   }
 
   // ---- Agent 工作流与双轨计费（第 12 周）----

@@ -49,10 +49,12 @@ CREATE TABLE IF NOT EXISTS t_ai_provider_config (
 
 CREATE TABLE IF NOT EXISTS t_share_page (
   share_id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
   note_id VARCHAR(36) NOT NULL,
   access_type VARCHAR(16) NOT NULL DEFAULT 'PUBLIC',
   password_hash VARCHAR(255),
-  expire_at TIMESTAMP
+  expire_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS t_comment (
@@ -63,6 +65,18 @@ CREATE TABLE IF NOT EXISTS t_comment (
   content CLOB,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 第 13 周：消息通知（分享评论 / 楼中楼回复）
+CREATE TABLE IF NOT EXISTS t_notification (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  type VARCHAR(24) NOT NULL,
+  content VARCHAR(512),
+  ref_id VARCHAR(36),
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_notify_user ON t_notification(user_id, is_read);
 
 -- 第 12 周：AI Agent 工作流配置（自定义 System Prompt / 自动打标签 / 定时周报）
 CREATE TABLE IF NOT EXISTS t_agent_config (

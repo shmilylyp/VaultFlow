@@ -191,6 +191,47 @@ export interface ApiCallLog {
   createdAt: string;
 }
 
+/** 分享链接视图（第 13 周） */
+export interface ShareLink {
+  shareId: string;
+  userId: string;
+  noteId: string;
+  accessType: 'PUBLIC' | 'PASSWORD';
+  expireAt: string | null;
+  createdAt?: string;
+}
+
+/** 公开分享的只读笔记（第 13 周） */
+export interface SharedNoteView {
+  title: string;
+  contentMd: string;
+  updatedAt: string;
+  accessType: 'PUBLIC' | 'PASSWORD';
+  passwordProtected: boolean;
+}
+
+/** 评论（第 13 周，支持楼中楼）：复用上方 Comment 结构 */
+export interface ShareComment {
+  id: string;
+  shareId: string;
+  parentId: string | null;
+  userId: string | null;
+  content: string;
+  author: string;
+  createdAt: string;
+}
+
+/** 通知（第 13 周） */
+export interface NotificationView {
+  id: string;
+  userId: string;
+  type: 'COMMENT' | 'REPLY';
+  content: string;
+  refId: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;
