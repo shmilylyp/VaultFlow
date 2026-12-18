@@ -2,8 +2,8 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1~10 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答）
-- 下一步：第 11 周（内置 MCP Server：search_notes/read_note/create_note/append_daily_note/list_tags + Token 鉴权）
+- 已完成：第 1~11 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答；内置 MCP Server 五工具 + JWT 鉴权）
+- 下一步：第 12 周（AI Agent 工作流配置、API 调用日志与 BYOK/官方托管双轨计费框架）
 - 最后更新：2026-12-18
 
 ## 已完成清单
@@ -17,7 +17,8 @@
 - [x] 周期二 第 8 周：补齐 Gitee/GitLab/WebDAV 同步适配器与凭据环境变量注入；同步源列表/运行时切换/连通性测试接口与桌面设置面板；小程序采集页拆分包 + preload 优化首屏
 - [x] 周期三 第 9 周：后端 SSE 流式对话（OpenAI 兼容流解析 + SseEmitter）/ 场景 system prompt（总结/扩写/润色/翻译）/ 按 providerId 切换模型；桌面端 AI 侧栏与小程序 AI 页，流式展示结果并可应用回笔记
 - [x] 周期三 第 10 周：KnowledgeService 全文检索（DB LIKE 粗筛 + 词频/标题加权轻量向量式重排 + 上下文片段）与 Q&A（编号来源注入 prompt）；/api/knowledge/search 与 /api/knowledge/ask；桌面端与小程序 AI 面板新增知识库问答模式，答案 [n] 来源可点击跳转笔记
-- [ ] 周期三 第 11~12 周
+- [x] 周期三 第 11 周：内置 MCP Server（POST /mcp，JSON-RPC 2.0 Streamable HTTP 风格 + Bearer JWT 鉴权），initialize/ping/tools/list/tools/call；五工具 search_notes/read_note/create_note/append_daily_note/list_tags 仅访问本人笔记；桌面端一键复制 MCP 客户端配置；server README 补接入说明
+- [ ] 周期三 第 12 周
 - [ ] 周期四 第 13~16 周
 
 ## 推进规则（供定时任务遵守）

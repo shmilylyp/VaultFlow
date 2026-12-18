@@ -15,8 +15,19 @@ const props = defineProps<{
 const {
   input, output, streaming, error, scene, providers, selectedProviderId,
   askResult, asking,
-  loadProviders, chat, ask, runScene,
+  loadProviders, chat, ask, runScene, mcpConfig,
 } = useAiStore();
+
+function copyMcpConfig(): void {
+  const config = mcpConfig();
+  if (navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(config).then(() => {
+      error.value = 'MCP 配置已复制到剪贴板';
+    });
+  } else {
+    error.value = config;
+  }
+}
 
 const scenes: Array<{ key: AiChatScene; label: string }> = [
   { key: 'GENERAL', label: '对话' },
@@ -107,6 +118,7 @@ function apply(): void {
       />
       <button class="ai-send" :disabled="streaming || asking || !localInput.trim()" @click="send">发送</button>
       <button v-if="mode === 'chat'" class="ai-apply" :disabled="!output || streaming" @click="apply">应用到笔记</button>
+      <button class="ai-apply" @click="copyMcpConfig">复制 MCP 配置</button>
     </div>
   </aside>
 </template>

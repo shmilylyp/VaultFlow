@@ -51,6 +51,19 @@ async function chat(text: string): Promise<void> {
   }
 }
 
+/** 生成 MCP 客户端配置（第 11 周）：用当前 JWT 作为 Bearer Token。 */
+function mcpConfig(): string {
+  const token = localStorage.getItem(TOKEN_KEY) ?? '';
+  return JSON.stringify({
+    mcpServers: {
+      vaultflow: {
+        url: `${DEFAULT_BASE_URL}/mcp`,
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    },
+  }, null, 2);
+}
+
 /** 基于个人笔记库问答，答案附来源引用（第 10 周）。 */
 async function ask(question: string): Promise<void> {
   const q = question.trim();
@@ -77,6 +90,6 @@ export function useAiStore() {
   return {
     input, output, streaming, error, scene, providers, selectedProviderId,
     askResult, asking,
-    loadProviders, chat, ask, runScene,
+    loadProviders, chat, ask, runScene, mcpConfig,
   };
 }
