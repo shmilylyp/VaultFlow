@@ -141,6 +141,20 @@ export interface AiChatStreamRequest {
   providerId?: string;
 }
 
+/** 知识库检索命中项（第 10 周） */
+export interface KnowledgeHit {
+  noteId: string;
+  title: string;
+  excerpt: string;
+  score: number;
+}
+
+/** 知识库问答结果：answer 中的 [n] 对应 sources[n-1] */
+export interface KnowledgeAskResult {
+  answer: string;
+  sources: KnowledgeHit[];
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;

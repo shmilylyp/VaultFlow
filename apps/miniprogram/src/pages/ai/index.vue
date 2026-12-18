@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import type { AiChatScene, AiProviderView } from '@vaultflow/shared-types';
+import type { AiChatScene, AiProviderView, KnowledgeAskResult } from '@vaultflow/shared-types';
 import { api } from '../../api/client';
 import { useSessionStore } from '../../stores/session';
 
@@ -14,9 +14,11 @@ const scenes: Array<{ key: AiChatScene; label: string }> = [
   { key: 'POLISH', label: '润色' },
   { key: 'TRANSLATE', label: '翻译' },
 ];
+const mode = ref<'chat' | 'ask'>('chat');
 const scene = ref<AiChatScene>('GENERAL');
 const input = ref('');
 const output = ref('');
+const askResult = ref<KnowledgeAskResult | null>(null);
 const busy = ref(false);
 const error = ref('');
 const providers = ref<AiProviderView[]>([]);
@@ -34,27 +36,36 @@ function openAuth(): void {
   uni.navigateTo({ url: '/pages/auth/index' });
 }
 
-async function ask(): Promise<void> {
+async function submit(): Promise<void> {
   const prompt = input.value.trim();
   if (!prompt || busy.value) return;
   input.value = '';
   output.value = '';
+  askResult.value = null;
   error.value = '';
   busy.value = true;
-  uni.showLoading({ title: '生成中…' });
+  uni.showLoading({ title: mode.value === 'ask' ? '检索中…' : '生成中…' });
   try {
-    const provider = providers.value[providerIndex.value - 1];
-    await api.aiChatStream({
-      prompt,
-      scene: scene.value,
-      providerId: provider?.id,
-    }, (delta) => { output.value += delta; });
+    if (mode.value === 'ask') {
+      askResult.value = await api.askKnowledge(prompt);
+    } else {
+      const provider = providers.value[providerIndex.value - 1];
+      await api.aiChatStream({
+        prompt,
+        scene: scene.value,
+        providerId: provider?.id,
+      }, (delta) => { output.value += delta; });
+    }
   } catch (e) {
     error.value = `AI 请求失败：${String(e)}`;
   } finally {
     uni.hideLoading();
     busy.value = false;
   }
+}
+
+function openSource(noteId: string): void {
+  uni.navigateTo({ url: `/pages/notes/detail?id=${encodeURIComponent(noteId)}` });
 }
 
 function onProviderChange(event: { detail: { value: number | string } }): void {
@@ -70,7 +81,12 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
     </view>
 
     <view v-else>
-      <view class="section">
+      <view class="mode-row">
+        <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话 / 写作</button>
+        <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库问答</button>
+      </view>
+
+      <view v-if="mode === 'chat'" class="section">
         <text class="label">场景</text>
         <view class="scene-row">
           <button
@@ -86,16 +102,34 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
           <view class="picker">{{ providerLabels[providerIndex] }}</view>
         </picker>
       </view>
+      <view v-else class="section">
+        <text class="label">基于整库笔记检索作答，答案 [n] 对应下方来源</text>
+      </view>
 
       <view v-if="error" class="error-tip">{{ error }}</view>
 
-      <view class="ai-output" :class="{ empty: !output }">
-        {{ output || (busy ? '生成中…' : '输入问题，AI 将流式生成回答') }}
+      <view class="ai-output" :class="{ empty: !output && !askResult }">
+        <block v-if="askResult">
+          <text>{{ askResult.answer }}</text>
+          <view class="sources">
+            <view
+              v-for="(src, i) in askResult.sources"
+              :key="src.noteId"
+              class="source-item"
+              @click="openSource(src.noteId)"
+            >
+              <text class="source-index">[{{ i + 1 }}]</text>
+              <text class="source-title">{{ src.title }}</text>
+              <text class="source-excerpt">{{ src.excerpt }}</text>
+            </view>
+          </view>
+        </block>
+        <text v-else>{{ output || (busy ? '生成中…' : '输入问题，AI 将生成回答') }}</text>
       </view>
 
       <view class="input-row">
-        <textarea v-model="input" class="ai-input" placeholder="向 AI 提问…" :auto-height="true" />
-        <button class="primary" :disabled="busy || !input.trim()" @click="ask">发送</button>
+        <textarea v-model="input" class="ai-input" placeholder="输入问题…" :auto-height="true" />
+        <button class="primary" :disabled="busy || !input.trim()" @click="submit">发送</button>
       </view>
     </view>
   </view>
@@ -105,15 +139,23 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
 .page { padding: 16px; min-height: 100vh; box-sizing: border-box; }
 .gate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 120px; }
 .gate-title { font-size: 16px; }
+.mode-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.mode-btn { flex: 1; margin: 0; background: #fff; color: var(--vf-text); border-radius: 8px; font-size: 12px; }
+.mode-btn.active { background: #1f2937; color: #fff; }
 .section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .label { font-size: 12px; color: var(--vf-muted); }
 .scene-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .scene-btn { padding: 4px 12px; margin: 0; background: #fff; color: var(--vf-text); border-radius: 14px; font-size: 12px; }
 .scene-btn.active { background: var(--vf-primary); color: #fff; }
 .picker { height: 38px; padding: 0 12px; background: #fff; border-radius: 8px; font-size: 13px; line-height: 38px; }
-.ai-output { min-height: 200px; padding: 12px; margin-bottom: 12px; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.ai-output { min-height: 180px; padding: 12px; margin-bottom: 12px; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
 .ai-output.empty { color: var(--vf-muted); }
 .error-tip { padding: 10px; margin-bottom: 10px; color: #dc2626; background: #fef2f2; border-radius: 8px; font-size: 12px; }
+.sources { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.source-item { padding: 8px; background: var(--vf-bg); border-radius: 6px; }
+.source-index { color: var(--vf-primary); font-weight: 600; margin-right: 4px; }
+.source-title { font-weight: 600; }
+.source-excerpt { display: block; color: var(--vf-muted); font-size: 11px; margin-top: 2px; }
 .input-row { display: flex; flex-direction: column; gap: 8px; }
 .ai-input { width: 100%; min-height: 70px; padding: 10px; box-sizing: border-box; background: #fff; border-radius: 8px; font-size: 14px; }
 .primary { background: var(--vf-primary); color: #fff; border-radius: 8px; font-size: 14px; }

@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { AiChatScene, AiProviderView } from '@vaultflow/shared-types';
+import type { AiChatScene, AiProviderView, KnowledgeAskResult } from '@vaultflow/shared-types';
 
 /** 桌面端 AI 助手（第 9 周）：场景化流式对话，模型可按 provider 切换。 */
 const TOKEN_KEY = 'workbench.token.v1';
@@ -18,6 +18,9 @@ const error = ref('');
 const scene = ref<AiChatScene>('GENERAL');
 const providers = ref<AiProviderView[]>([]);
 const selectedProviderId = ref('');
+/** 第 10 周：知识库问答结果（含来源引用） */
+const askResult = ref<KnowledgeAskResult | null>(null);
+const asking = ref(false);
 
 async function loadProviders(): Promise<void> {
   try {
@@ -48,6 +51,22 @@ async function chat(text: string): Promise<void> {
   }
 }
 
+/** 基于个人笔记库问答，答案附来源引用（第 10 周）。 */
+async function ask(question: string): Promise<void> {
+  const q = question.trim();
+  if (!q || asking.value) return;
+  asking.value = true;
+  error.value = '';
+  askResult.value = null;
+  try {
+    askResult.value = await api.askKnowledge(q);
+  } catch (e) {
+    error.value = `问答失败：${e instanceof ApiError ? e.message : String(e)}`;
+  } finally {
+    asking.value = false;
+  }
+}
+
 /** 以当前选中笔记为输入，按场景执行总结/扩写/润色/翻译。 */
 function runScene(targetScene: AiChatScene, noteContent: string): Promise<void> {
   scene.value = targetScene;
@@ -57,6 +76,7 @@ function runScene(targetScene: AiChatScene, noteContent: string): Promise<void> 
 export function useAiStore() {
   return {
     input, output, streaming, error, scene, providers, selectedProviderId,
-    loadProviders, chat, runScene,
+    askResult, asking,
+    loadProviders, chat, ask, runScene,
   };
 }

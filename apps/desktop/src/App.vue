@@ -66,6 +66,13 @@ function handleAiApply(text: string): void {
   schedulePush(note.id);
 }
 
+function handleOpenNoteFromAi(id: string): void {
+  selectedFolderId.value = null;
+  selectedTag.value = null;
+  searchQuery.value = '';
+  selectNote(id);
+}
+
 function openSyncSettings(): void {
   syncSettingsOpen.value = !syncSettingsOpen.value;
   if (syncSettingsOpen.value) void loadProviders();
@@ -294,6 +301,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         v-if="aiPanelOpen && selectedNote"
         :note-content="selectedNote.contentMd"
         @apply="handleAiApply"
+        @open-note="handleOpenNoteFromAi"
       />
     </main>
   </div>

@@ -4,6 +4,8 @@ import type {
   AiProviderView,
   ApiResponse,
   LoginRequest,
+  KnowledgeAskResult,
+  KnowledgeHit,
   LoginResponse,
   Note,
   SyncChange,
@@ -161,6 +163,18 @@ export class ApiClient {
     return this.request('/api/sync/push', {
       method: 'POST',
       body: JSON.stringify({ changes }),
+    });
+  }
+
+  // ---- 知识库（第 10 周）----
+
+  searchKnowledge(query: string, topK = 5): Promise<KnowledgeHit[]> {
+    return this.request(`/api/knowledge/search?q=${encodeURIComponent(query)}&topK=${topK}`);
+  }
+
+  askKnowledge(question: string, topK = 5): Promise<KnowledgeAskResult> {
+    return this.request('/api/knowledge/ask', {
+      method: 'POST', body: JSON.stringify({ question, topK }),
     });
   }
 

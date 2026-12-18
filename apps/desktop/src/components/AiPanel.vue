@@ -5,6 +5,7 @@ import { useAiStore } from '../stores/ai';
 
 const emit = defineEmits<{
   (e: 'apply', text: string): void;
+  (e: 'open-note', id: string): void;
 }>();
 
 const props = defineProps<{
@@ -13,7 +14,8 @@ const props = defineProps<{
 
 const {
   input, output, streaming, error, scene, providers, selectedProviderId,
-  loadProviders, chat, runScene,
+  askResult, asking,
+  loadProviders, chat, ask, runScene,
 } = useAiStore();
 
 const scenes: Array<{ key: AiChatScene; label: string }> = [
@@ -24,6 +26,7 @@ const scenes: Array<{ key: AiChatScene; label: string }> = [
   { key: 'TRANSLATE', label: '翻译' },
 ];
 const localInput = ref('');
+const mode = ref<'chat' | 'ask'>('chat');
 
 onMounted(() => { void loadProviders(); });
 
@@ -31,7 +34,8 @@ function send(): void {
   const text = localInput.value.trim();
   if (!text) return;
   localInput.value = '';
-  void chat(text);
+  if (mode.value === 'ask') void ask(text);
+  else void chat(text);
 }
 
 function apply(): void {
@@ -49,6 +53,12 @@ function apply(): void {
       </select>
     </div>
 
+    <div class="mode-row">
+      <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话 / 写作</button>
+      <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库问答</button>
+    </div>
+
+    <template v-if="mode === 'chat'">
     <div class="scene-row">
       <button
         v-for="item in scenes"
@@ -64,18 +74,39 @@ function apply(): void {
     <div class="ai-output" :class="{ empty: !output }">
       {{ output || (streaming ? '生成中…' : '结果将在这里流式显示') }}
     </div>
+    </template>
+
+    <template v-else>
+      <p class="scene-hint">基于整库笔记检索后作答，答案中的 [n] 对应下方来源。</p>
+      <div class="ai-output" :class="{ empty: !askResult }">
+        {{ askResult ? askResult.answer : (asking ? '检索并生成中…' : '向笔记库提问，例如「我上周记录了哪些待办？」') }}
+      </div>
+      <div v-if="askResult && askResult.sources.length" class="sources">
+        <div
+          v-for="(src, i) in askResult.sources"
+          :key="src.noteId"
+          class="source-item"
+          @click="emit('open-note', src.noteId)"
+        >
+          <span class="source-index">[{{ i + 1 }}]</span>
+          <span class="source-title">{{ src.title }}</span>
+          <span class="source-excerpt">{{ src.excerpt }}</span>
+        </div>
+      </div>
+    </template>
+
     <div v-if="error" class="ai-error">{{ error }}</div>
 
     <div class="ai-input-row">
       <textarea
         v-model="localInput"
         class="ai-input"
-        placeholder="向 AI 提问…"
-        :disabled="streaming"
+        :placeholder="mode === 'ask' ? '向笔记库提问…' : '向 AI 提问…'"
+        :disabled="streaming || asking"
         @keydown.enter.exact.prevent="send"
       />
-      <button class="ai-send" :disabled="streaming || !localInput.trim()" @click="send">发送</button>
-      <button class="ai-apply" :disabled="!output || streaming" @click="apply">应用到笔记</button>
+      <button class="ai-send" :disabled="streaming || asking || !localInput.trim()" @click="send">发送</button>
+      <button v-if="mode === 'chat'" class="ai-apply" :disabled="!output || streaming" @click="apply">应用到笔记</button>
     </div>
   </aside>
 </template>
@@ -84,6 +115,9 @@ function apply(): void {
 .ai-panel { width: 300px; min-width: 300px; display: flex; flex-direction: column; border-left: 1px solid #e5e7eb; background: #fafafa; padding: 12px; box-sizing: border-box; }
 .ai-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 10px; }
 .ai-model { max-width: 150px; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 11px; background: #fff; }
+.mode-row { display: flex; gap: 5px; margin-bottom: 10px; }
+.mode-btn { flex: 1; padding: 5px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; font-size: 11px; cursor: pointer; }
+.mode-btn.active { background: #1f2937; color: #fff; border-color: #1f2937; }
 .scene-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .scene-btn { padding: 3px 10px; border: 1px solid #d1d5db; background: #fff; border-radius: 12px; font-size: 11px; cursor: pointer; }
 .scene-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
@@ -92,6 +126,12 @@ function apply(): void {
 .ai-output { flex: 1; min-height: 120px; overflow-y: auto; padding: 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
 .ai-output.empty { color: #9ca3af; font-style: italic; }
 .ai-error { margin-top: 6px; padding: 6px; background: #fef2f2; color: #dc2626; border-radius: 6px; font-size: 11px; }
+.sources { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 140px; overflow-y: auto; }
+.source-item { padding: 6px 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1.5; }
+.source-item:hover { border-color: #2563eb; }
+.source-index { color: #2563eb; font-weight: 600; margin-right: 4px; }
+.source-title { font-weight: 600; }
+.source-excerpt { display: block; color: #6b7280; margin-top: 2px; }
 .ai-input-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ai-input { width: 100%; min-height: 56px; padding: 8px; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; resize: vertical; }
 .ai-send, .ai-apply { flex: 1; padding: 5px; border: 0; border-radius: 6px; font-size: 12px; cursor: pointer; }
