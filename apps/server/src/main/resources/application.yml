@@ -25,6 +25,15 @@ mybatis-plus:
 app:
   crypto:
     key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
+  # 第 12 周：Agent 工作流与双轨计费（官方托管凭据仅环境变量注入，仓库内只留占位）
+  agent:
+    weekly-cron: ${APP_WEEKLY_CRON:0 0 9 * * MON}
+  billing:
+    hosted-enabled: ${APP_HOSTED_ENABLED:false}
+    default-quota: ${APP_DEFAULT_QUOTA:1000000}
+    hosted-base-url: ${APP_HOSTED_BASE_URL:}
+    hosted-api-key: ${APP_HOSTED_API_KEY:}
+    hosted-model: ${APP_HOSTED_MODEL:gpt-4o-mini}
 
 # 同步网关：凭据全部由环境变量注入，仓库内不保存任何真实密钥
 sync:

@@ -63,3 +63,44 @@ CREATE TABLE IF NOT EXISTS t_comment (
   content CLOB,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 第 12 周：AI Agent 工作流配置（自定义 System Prompt / 自动打标签 / 定时周报）
+CREATE TABLE IF NOT EXISTS t_agent_config (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  system_prompt CLOB,
+  scene VARCHAR(32),
+  auto_tag BOOLEAN NOT NULL DEFAULT FALSE,
+  weekly_report BOOLEAN NOT NULL DEFAULT FALSE,
+  weekly_cron VARCHAR(64),
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_agent_user ON t_agent_config(user_id);
+
+-- 第 12 周：API 调用日志（BYOK / 官方托管统一审计）
+CREATE TABLE IF NOT EXISTS t_api_call_log (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  capability VARCHAR(16) NOT NULL,
+  billing_mode VARCHAR(16),
+  model VARCHAR(128),
+  tokens_in INT NOT NULL DEFAULT 0,
+  tokens_out INT NOT NULL DEFAULT 0,
+  latency_ms BIGINT NOT NULL DEFAULT 0,
+  success BOOLEAN NOT NULL DEFAULT TRUE,
+  error_msg VARCHAR(512),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_apilog_user ON t_api_call_log(user_id, created_at);
+
+-- 第 12 周：双轨计费账户（BYOK 不扣减；HOSTED 按 tokens 扣减额度）
+CREATE TABLE IF NOT EXISTS t_billing_account (
+  user_id VARCHAR(36) PRIMARY KEY,
+  mode VARCHAR(16) NOT NULL DEFAULT 'AUTO',
+  quota_used BIGINT NOT NULL DEFAULT 0,
+  quota_total BIGINT NOT NULL DEFAULT 1000000,
+  quota_reset_at TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

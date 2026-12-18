@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import type { AiChatScene } from '@vaultflow/shared-types';
+import type { AgentConfig, AiChatScene } from '@vaultflow/shared-types';
 import { useAiStore } from '../stores/ai';
 
 const emit = defineEmits<{
@@ -10,12 +10,15 @@ const emit = defineEmits<{
 
 const props = defineProps<{
   noteContent: string;
+  noteId: string;
 }>();
 
 const {
   input, output, streaming, error, scene, providers, selectedProviderId,
-  askResult, asking,
+  askResult, asking, agents, billing, callLogs, agentBusy,
   loadProviders, chat, ask, runScene, mcpConfig,
+  loadAgents, loadBilling, loadCallLogs, saveAgent, deleteAgent, changeBillingMode,
+  runAutoTag, runWeeklyReport,
 } = useAiStore();
 
 function copyMcpConfig(): void {
@@ -37,9 +40,38 @@ const scenes: Array<{ key: AiChatScene; label: string }> = [
   { key: 'TRANSLATE', label: '翻译' },
 ];
 const localInput = ref('');
-const mode = ref<'chat' | 'ask'>('chat');
+const mode = ref<'chat' | 'ask' | 'agent'>('chat');
+
+// 第 12 周 Agent 编辑草稿
+const agentDraft = ref<AgentConfig>({
+  name: '', systemPrompt: '', scene: 'GENERAL', autoTag: false, weeklyReport: false, weeklyCron: '0 0 9 * * MON', enabled: true,
+});
+const billingModes: Array<'AUTO' | 'BYOK' | 'HOSTED'> = ['AUTO', 'BYOK', 'HOSTED'];
 
 onMounted(() => { void loadProviders(); });
+
+function openAgent(): void {
+  mode.value = 'agent';
+  void loadAgents();
+  void loadBilling();
+  void loadCallLogs();
+}
+
+function editAgent(config: AgentConfig): void {
+  agentDraft.value = { ...config };
+}
+
+function submitAgent(): void {
+  if (!agentDraft.value.name?.trim()) return;
+  void saveAgent({ ...agentDraft.value });
+  agentDraft.value = { name: '', systemPrompt: '', scene: 'GENERAL', autoTag: false, weeklyReport: false, weeklyCron: '0 0 9 * * MON', enabled: true };
+}
+
+function handleAutoTag(): void {
+  void runAutoTag(props.noteId).then((tags) => {
+    if (tags.length) error.value = `已自动打标签：${tags.join('、')}`;
+  });
+}
 
 function send(): void {
   const text = localInput.value.trim();
@@ -67,6 +99,7 @@ function apply(): void {
     <div class="mode-row">
       <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话 / 写作</button>
       <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库问答</button>
+      <button class="mode-btn" :class="{ active: mode === 'agent' }" @click="openAgent">Agent/计费</button>
     </div>
 
     <template v-if="mode === 'chat'">
@@ -87,7 +120,7 @@ function apply(): void {
     </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="mode === 'ask'">
       <p class="scene-hint">基于整库笔记检索后作答，答案中的 [n] 对应下方来源。</p>
       <div class="ai-output" :class="{ empty: !askResult }">
         {{ askResult ? askResult.answer : (asking ? '检索并生成中…' : '向笔记库提问，例如「我上周记录了哪些待办？」') }}
@@ -106,9 +139,56 @@ function apply(): void {
       </div>
     </template>
 
+    <template v-else-if="mode === 'agent'">
+      <p class="scene-hint">自定义 Agent 指令可复用于 MCP 与外部 Agent；HOSTED 模式按用量扣减额度。</p>
+      <div class="billing-box">
+        <div class="billing-row">
+          <span>计费模式</span>
+          <select :value="billing?.mode || 'AUTO'" class="ai-model" @change="changeBillingMode(($event.target as HTMLSelectElement).value as 'AUTO' | 'BYOK' | 'HOSTED')">
+            <option v-for="m in billingModes" :key="m" :value="m">{{ m }}</option>
+          </select>
+        </div>
+        <div class="billing-row">实际轨道：<strong>{{ billing?.effectiveMode || '-' }}</strong></div>
+        <div class="billing-row">额度：<strong>{{ billing?.quotaUsed ?? 0 }} / {{ billing?.quotaTotal ?? 0 }}</strong> tokens</div>
+        <div class="billing-row">官方托管：{{ billing?.hostedEnabled ? '已启用' : '未启用' }}</div>
+      </div>
+      <div class="agent-actions">
+        <button class="scene-btn" :disabled="agentBusy" @click="runWeeklyReport">生成周报</button>
+        <button class="scene-btn" @click="handleAutoTag">自动打标签</button>
+      </div>
+      <div class="agent-list">
+        <div v-for="a in agents" :key="a.id || a.name" class="agent-item" @click="editAgent(a)">
+          <span class="agent-name">{{ a.name }}</span>
+          <span class="agent-flags">{{ a.autoTag ? '自动标签 ' : '' }}{{ a.weeklyReport ? '周报' : '' }}</span>
+          <button class="agent-del" @click.stop="deleteAgent(a.id!)">删</button>
+        </div>
+        <div v-if="!agents.length" class="agent-empty">暂无自定义 Agent</div>
+      </div>
+      <div class="agent-form">
+        <input v-model="agentDraft.name" class="ai-input" placeholder="Agent 名称" />
+        <textarea v-model="agentDraft.systemPrompt" class="ai-input" placeholder="自定义 System Prompt…" />
+        <div class="agent-form-row">
+          <label><input v-model="agentDraft.autoTag" type="checkbox" />自动打标签</label>
+          <label><input v-model="agentDraft.weeklyReport" type="checkbox" />定时周报</label>
+        </div>
+        <button class="ai-send" :disabled="agentBusy || !agentDraft.name?.trim()" @click="submitAgent">保存 Agent</button>
+      </div>
+      <div class="log-box">
+        <strong>最近调用</strong>
+        <div v-for="log in callLogs" :key="log.id" class="log-item">
+          <span>{{ log.capability }}</span>
+          <span>{{ log.billingMode }}</span>
+          <span>{{ log.tokensIn + '+' + log.tokensOut }}</span>
+          <span>{{ log.latencyMs }}ms</span>
+          <span :class="log.success ? 'log-ok' : 'log-fail'">{{ log.success ? '成功' : '失败' }}</span>
+        </div>
+        <div v-if="!callLogs.length" class="agent-empty">暂无调用记录</div>
+      </div>
+    </template>
+
     <div v-if="error" class="ai-error">{{ error }}</div>
 
-    <div class="ai-input-row">
+    <div v-if="mode !== 'agent'" class="ai-input-row">
       <textarea
         v-model="localInput"
         class="ai-input"
@@ -150,4 +230,22 @@ function apply(): void {
 .ai-send { background: #2563eb; color: #fff; }
 .ai-apply { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
 .ai-send:disabled, .ai-apply:disabled { opacity: .5; cursor: default; }
+/* 第 12 周 Agent / 计费 / 日志 */
+.billing-box { padding: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 11px; display: flex; flex-direction: column; gap: 5px; }
+.billing-row { display: flex; align-items: center; justify-content: space-between; }
+.agent-actions { display: flex; gap: 5px; margin: 8px 0; }
+.agent-actions .scene-btn { flex: 1; text-align: center; }
+.agent-list { display: flex; flex-direction: column; gap: 4px; max-height: 100px; overflow-y: auto; }
+.agent-item { display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 11px; cursor: pointer; }
+.agent-name { flex: 1; font-weight: 600; }
+.agent-flags { color: #6b7280; font-size: 10px; }
+.agent-del { border: 0; background: transparent; color: #dc2626; cursor: pointer; font-size: 11px; }
+.agent-empty { font-size: 10px; color: #9ca3af; padding: 4px; }
+.agent-form { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.agent-form .ai-input { min-height: 34px; }
+.agent-form-row { display: flex; gap: 12px; font-size: 11px; color: #374151; }
+.log-box { margin-top: 8px; padding: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 10px; max-height: 110px; overflow-y: auto; }
+.log-item { display: grid; grid-template-columns: 40px 52px 1fr 50px 34px; gap: 3px; padding-top: 3px; border-top: 1px solid #f3f4f6; }
+.log-ok { color: #059669; }
+.log-fail { color: #dc2626; }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import type { AiChatScene, AiProviderView, KnowledgeAskResult } from '@vaultflow/shared-types';
+import type { AiChatScene, AiProviderView, BillingView, KnowledgeAskResult } from '@vaultflow/shared-types';
 import { api } from '../../api/client';
 import { useSessionStore } from '../../stores/session';
 
@@ -24,12 +24,15 @@ const error = ref('');
 const providers = ref<AiProviderView[]>([]);
 const providerIndex = ref(0);
 const providerLabels = computed(() => ['默认模型', ...providers.value.map((p) => p.modelName)]);
+/** 第 12 周：双轨计费视图 */
+const billing = ref<BillingView | null>(null);
 
 onLoad(() => {
   if (!loggedIn.value) return;
   void api.listAiProviders().then((list) => {
     providers.value = list.filter((p) => p.capability === 'LLM');
   }).catch(() => { /* 模型列表失败不阻塞对话 */ });
+  void api.billing().then((v) => { billing.value = v; }).catch(() => { /* 计费信息失败不阻塞 */ });
 });
 
 function openAuth(): void {
@@ -106,6 +109,10 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
         <text class="label">基于整库笔记检索作答，答案 [n] 对应下方来源</text>
       </view>
 
+      <view v-if="billing" class="billing-box">
+        <text class="billing-line">计费：{{ billing.effectiveMode }} · 额度 {{ billing.quotaUsed }} / {{ billing.quotaTotal }}</text>
+      </view>
+
       <view v-if="error" class="error-tip">{{ error }}</view>
 
       <view class="ai-output" :class="{ empty: !output && !askResult }">
@@ -151,6 +158,8 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
 .ai-output { min-height: 180px; padding: 12px; margin-bottom: 12px; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
 .ai-output.empty { color: var(--vf-muted); }
 .error-tip { padding: 10px; margin-bottom: 10px; color: #dc2626; background: #fef2f2; border-radius: 8px; font-size: 12px; }
+.billing-box { padding: 8px 10px; margin-bottom: 10px; background: #eff6ff; border-radius: 8px; }
+.billing-line { font-size: 11px; color: #1d4ed8; }
 .sources { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .source-item { padding: 8px; background: var(--vf-bg); border-radius: 6px; }
 .source-index { color: var(--vf-primary); font-weight: 600; margin-right: 4px; }

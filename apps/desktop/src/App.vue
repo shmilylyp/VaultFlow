@@ -300,6 +300,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <AiPanel
         v-if="aiPanelOpen && selectedNote"
         :note-content="selectedNote.contentMd"
+        :note-id="selectedNote.id"
         @apply="handleAiApply"
         @open-note="handleOpenNoteFromAi"
       />

@@ -1,6 +1,9 @@
 import type {
+  AgentConfig,
   AiChatStreamRequest,
   AiProviderSaveRequest,
+  ApiCallLog,
+  BillingView,
   AiProviderView,
   ApiResponse,
   LoginRequest,
@@ -176,6 +179,40 @@ export class ApiClient {
     return this.request('/api/knowledge/ask', {
       method: 'POST', body: JSON.stringify({ question, topK }),
     });
+  }
+
+  // ---- Agent 工作流与双轨计费（第 12 周）----
+
+  listAgentConfigs(): Promise<AgentConfig[]> {
+    return this.request('/api/agent/configs');
+  }
+
+  saveAgentConfig(config: AgentConfig): Promise<AgentConfig> {
+    return this.request('/api/agent/configs', { method: 'POST', body: JSON.stringify(config) });
+  }
+
+  deleteAgentConfig(id: string): Promise<void> {
+    return this.request(`/api/agent/configs/${id}`, { method: 'DELETE' });
+  }
+
+  autoTag(noteId: string): Promise<{ tags: string[] }> {
+    return this.request('/api/agent/auto-tag', { method: 'POST', body: JSON.stringify({ noteId }) });
+  }
+
+  generateWeeklyReport(): Promise<{ noteId: string; title: string }> {
+    return this.request('/api/agent/weekly-report', { method: 'POST' });
+  }
+
+  billing(): Promise<BillingView> {
+    return this.request('/api/agent/billing');
+  }
+
+  setBillingMode(mode: 'AUTO' | 'BYOK' | 'HOSTED'): Promise<BillingView> {
+    return this.request('/api/agent/billing/mode', { method: 'POST', body: JSON.stringify({ mode }) });
+  }
+
+  callLogs(page = 1, size = 20): Promise<{ records: ApiCallLog[]; total: number }> {
+    return this.request(`/api/agent/call-logs?page=${page}&size=${size}`);
   }
 
   // ---- BYOK AI（第 6 周）----

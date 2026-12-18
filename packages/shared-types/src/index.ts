@@ -155,6 +155,42 @@ export interface KnowledgeAskResult {
   sources: KnowledgeHit[];
 }
 
+/** Agent 工作流配置（第 12 周，对应 t_agent_config） */
+export interface AgentConfig {
+  id?: string;
+  name: string;
+  systemPrompt: string;
+  scene?: string;
+  autoTag: boolean;
+  weeklyReport: boolean;
+  weeklyCron?: string;
+  enabled: boolean;
+  createdAt?: string;
+}
+
+/** 双轨计费视图（第 12 周） */
+export interface BillingView {
+  mode: 'AUTO' | 'BYOK' | 'HOSTED';
+  effectiveMode: 'BYOK' | 'HOSTED';
+  quotaUsed: number;
+  quotaTotal: number;
+  hostedEnabled: boolean;
+}
+
+/** AI API 调用日志（第 12 周） */
+export interface ApiCallLog {
+  id: string;
+  capability: string;
+  billingMode: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  latencyMs: number;
+  success: boolean;
+  errorMsg: string | null;
+  createdAt: string;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;
