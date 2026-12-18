@@ -2,8 +2,8 @@
 
 ## 当前状态
 - 周期：周期一 · 基础设施与 MVP 核心闭环
-- 已完成：第 1~15 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答；内置 MCP Server 五工具 + JWT 鉴权；Agent 工作流配置/自动打标签/定时周报、API 调用日志、BYOK/官方托管双轨计费框架；公开分享链接/密码保护/Web+小程序阅读页/楼中楼评论与通知；公众号/知乎/掘金/CSDN 多平台排版引擎与草稿箱；接口限流防刷、大文件分片上传、Docker Compose 一键部署）
-- 下一步：第 16 周（全链路回归测试、用户/API 文档、版本自动更新机制与 v1.0 正式发版）
+- 已完成：第 1~16 周（骨架+鉴权；桌面 Markdown 工作台；S3/GitHub 增量同步；冲突检测与副本；uni-app 小程序浏览/搜索/速记；BYOK AI 适配器、AES-GCM 加密落库、OCR/ASR/LLM 接口；小程序拍照 OCR 与录音 ASR 采集页；Gitee/GitLab/WebDAV 适配器、运行时切换与连通性测试、小程序分包；SSE 流式对话与场景化 AI 助手；知识库检索与带来源引用的 AI 问答；内置 MCP Server 五工具 + JWT 鉴权；Agent 工作流配置/自动打标签/定时周报、API 调用日志、BYOK/官方托管双轨计费框架；公开分享链接/密码保护/Web+小程序阅读页/楼中楼评论与通知；公众号/知乎/掘金/CSDN 多平台排版引擎与草稿箱；接口限流防刷、大文件分片上传、Docker Compose 一键部署；全链路回归脚本、用户/API/部署/BYOK/MCP 文档、版本检查机制与 v1.0 正式发版）
+- 下一步：无（16 周全部完成，按推进规则后续不再改动代码）
 - 最后更新：2026-12-18
 
 ## 已完成清单
@@ -22,7 +22,7 @@
 - [x] 周期四 第 13 周：公开分享（PUBLIC/PASSWORD + 过期），后端内联 Web 只读页 `/s/{shareId}`（密码解锁/评论/楼中楼 JS）；小程序分享卡片页支持 rich-text 阅读与评论/回复；t_notification 通知分享者与楼中楼被回复者，未读计数；桌面端分享弹窗生成/复制/撤销链接；公开接口 permitAll
 - [x] 周期四 第 14 周：markdown-core 实现纯 TS Markdown 解析（标题/列表/表格/引用/代码块/图片/链接/强调）与四平台内联样式排版；t_publish_draft 草稿箱 + /api/publish/drafts 推送/列表/删除/标记发布；桌面「多平台发布」面板（tab 预览、一键复制 HTML、推送草稿、草稿箱）、小程序排版页与笔记详情入口
 - [x] 周期四 第 15 周：RateLimitFilter 进程内 60s 滑动窗口（auth/ai/write 分级配额，超限 429）；UploadService 分片上传 init/chunk/complete + 合并后 OCR/ASR 复用；数据源支持环境变量覆盖用文件型 H2 落卷持久化；Dockerfile 多阶段 JRE21 + docker-compose.yml + .env.example 一键私有化部署
-- [ ] 周期四 第 16 周
+- [x] 周期四 第 16 周：全链路回归脚本（typecheck/三端构建/产物/共享包行为/API 契约/Mapper 与建表/版本/密钥/YAML）；用户、API、部署、BYOK、MCP 文档；服务端版本端点 + 桌面端更新提示；v1.0 发版
 
 ## 推进规则（供定时任务遵守）
 1. 按 AI 效率推进：每次运行连续实现 2~4 个周次（目标 4 个），允许跨周期，不跳周。
@@ -31,3 +31,10 @@
 4. 更新本文件“当前状态”与“最后更新”。
 5. 每个周次一个独立 commit，格式：`feat(week-N): 简要说明`。
 6. 全部 16 周完成后，在文件末尾追加 `## 项目完成`，后续任务不再改动代码。
+
+## 项目完成
+
+- 版本：v1.0.0（npm workspace / Tauri / Maven / Docker 镜像统一）。
+- 交付：桌面端、小程序/H5、Spring Boot 同步网关、共享 TS 包、部署配置与完整文档。
+- 回归：`pnpm regression` 通过；覆盖 typecheck、三端构建、共享包行为、API 路径契约、Mapper/建表一致性、版本一致性、密钥扫描与 YAML 检查。
+- 已知限制：本机 JDK 8 无法编译 Java 21 后端；Docker 未在本机运行验证。

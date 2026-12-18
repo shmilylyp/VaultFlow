@@ -7,7 +7,7 @@ import MarkdownEditor from './components/MarkdownEditor.vue';
 import AiPanel from './components/AiPanel.vue';
 import PublishPanel from './components/PublishPanel.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
-import type { ShareLink } from '@vaultflow/shared-types';
+import type { ShareLink, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 
@@ -67,6 +67,11 @@ const newTag = ref('');
 const syncSettingsOpen = ref(false);
 const aiPanelOpen = ref(true);
 const publishPanelOpen = ref(false);
+
+// 第 16 周：启动检查服务端版本，离线时静默跳过
+const localVersion = __VAULTFLOW_VERSION__;
+const updateInfo = ref<VersionInfo | null>(null);
+const updateDismissed = ref(false);
 
 // 第 13 周：分享弹窗
 const shareOpen = ref(false);
@@ -203,6 +208,35 @@ function handleRemoveTag(tag: string): void {
   schedulePush(note.id);
 }
 
+function isNewerVersion(remote: string, local: string): boolean {
+  const parts = (v: string) => v.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const a = parts(remote);
+  const b = parts(local);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) > (b[i] ?? 0)) return true;
+    if ((a[i] ?? 0) < (b[i] ?? 0)) return false;
+  }
+  return false;
+}
+
+async function checkUpdate(): Promise<void> {
+  if (updateDismissed.value) return;
+  try {
+    const info = await shareApi.version();
+    if (info?.version && isNewerVersion(info.version, localVersion)) updateInfo.value = info;
+  } catch { /* 离线或后端未启动不阻塞本地使用 */ }
+}
+
+function dismissUpdate(): void {
+  updateDismissed.value = true;
+  updateInfo.value = null;
+}
+
+function openRelease(): void {
+  const url = updateInfo.value?.releaseUrl;
+  if (url && /^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
+}
+
 function onBeforeUnload(): void {
   flush();
 }
@@ -210,6 +244,7 @@ function onBeforeUnload(): void {
 onMounted(() => {
   window.addEventListener('beforeunload', onBeforeUnload);
   void loadStatus();
+  void checkUpdate();
   if (loggedIn.value) void pull();
 });
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload));
@@ -247,6 +282,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </div>
     </header>
     <div v-if="message" class="notice" @click="message = ''">{{ message }}</div>
+    <div v-if="updateInfo" class="update-banner">
+      <span>
+        发现新版本 v{{ updateInfo.version }}（当前 v{{ localVersion }}）
+        <template v-if="updateInfo.notes"> · {{ updateInfo.notes }}</template>
+      </span>
+      <button v-if="updateInfo.releaseUrl" class="text-btn" @click="openRelease">查看更新</button>
+      <button class="text-btn" @click="dismissUpdate">稍后</button>
+    </div>
 
     <div v-if="syncSettingsOpen" class="sync-settings">
       <div class="settings-head">
@@ -410,6 +453,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   flex: 0 0 auto; padding: 5px 16px; background: #eff6ff; color: #1d4ed8;
   font-size: 12px; cursor: pointer; border-bottom: 1px solid #dbeafe;
 }
+.update-banner {
+  flex: 0 0 auto; display: flex; gap: 10px; align-items: center;
+  padding: 6px 16px; background: #fff7ed; color: #9a3412;
+  font-size: 12px; border-bottom: 1px solid #fed7aa;
+}
+.update-banner span { flex: 1; }
+.update-banner .text-btn { color: #9a3412; }
 .sync-settings {
   flex: 0 0 auto; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e5e7eb;
   box-shadow: 0 2px 6px rgba(0,0,0,.06);

@@ -21,6 +21,7 @@ import type {
   SyncPullResult,
   SyncPushResult,
   SyncStatus,
+  VersionInfo,
 } from '@vaultflow/shared-types';
 
 export interface ApiClientOptions {
@@ -140,6 +141,11 @@ export class ApiClient {
 
   deleteNote(id: string): Promise<void> {
     return this.request(`/api/notes/${id}`, { method: 'DELETE' });
+  }
+
+  /** 第 16 周：公开版本信息，供桌面端启动时检查更新。 */
+  version(): Promise<VersionInfo> {
+    return this.request('/api/version');
   }
 
   syncStatus(): Promise<SyncStatus> {

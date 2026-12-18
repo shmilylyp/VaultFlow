@@ -23,6 +23,10 @@ mybatis-plus:
 
 # BYOK 凭据加密主密钥：仅环境变量注入，仓库内只保留占位默认值
 app:
+  # 第 16 周：版本自动更新机制的真相源
+  version: ${APP_VERSION:1.0.0}
+  release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
+  release-notes: ${APP_RELEASE_NOTES:}
   crypto:
     key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
   # 第 15 周：限流防刷与分片上传

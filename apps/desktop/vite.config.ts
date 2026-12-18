@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const desktopRoot = dirname(fileURLToPath(import.meta.url));
+const rootVersion = JSON.parse(readFileSync(resolve(desktopRoot, '../../package.json'), 'utf8')).version as string;
 const vditorDist = resolve(desktopRoot, 'node_modules/vditor/dist');
 const vditorPublic = resolve(desktopRoot, 'public/vditor/dist');
 
@@ -19,6 +20,7 @@ function syncVditorAssets(): void {
 
 export default defineConfig({
   base: './',
+  define: { __VAULTFLOW_VERSION__: JSON.stringify(rootVersion) },
   plugins: [
     vue(),
     {

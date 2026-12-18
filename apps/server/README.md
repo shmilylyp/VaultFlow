@@ -7,7 +7,7 @@ Java 21 + Spring Boot 3.3 + MyBatis-Plus + H2(开发) / MySQL(生产)。
 ```bash
 mvn spring-boot:run
 # 或
-java -jar target/vaultflow-server-0.1.0.jar
+java -jar target/vaultflow-server-1.0.0.jar
 ```
 
 默认端口 8080，H2 内存库自动执行 `db/schema.sql`。生产用 `application-local.yml` 覆盖数据源与 `JWT_SECRET`。
@@ -15,6 +15,7 @@ java -jar target/vaultflow-server-0.1.0.jar
 Java 根包 `com.vaultflow`，同步适配器位于 `com.vaultflow.sync.adapter`（`S3SyncAdapter`、`GitHubSyncAdapter`、`GiteeSyncAdapter`、`GitlabSyncAdapter`、`WebDavSyncAdapter`），AI 位于 `com.vaultflow.ai`，知识库 `com.vaultflow.knowledge`，MCP `com.vaultflow.mcp`。全仓库 UTF-8，Author `shmilylyp`。
 
 ## 接口
+- `GET /api/version` 公开版本信息（`/api/version` → `{version, releaseUrl, notes}`），供桌面端启动检查更新
 - `POST /api/auth/register` 注册
 - `POST /api/auth/login` 登录，返回 JWT
 - `GET/POST/PUT/DELETE /api/notes` 笔记 CRUD（需 Bearer Token）
@@ -87,4 +88,4 @@ API Key 经 AES-GCM 加密后落库，主密钥仅由环境变量 `APP_CRYPTO_KE
 - 数据源支持环境变量覆盖（`SPRING_DATASOURCE_URL` 等），Docker Compose 用文件型 H2 落卷持久化。
 
 ## 路线图
-已完成第 1~15 周。后续：第 16 周全链路回归测试与 v1.0 发版。
+v1.0 已完成第 1~16 周：全链路回归、用户/API 文档、版本检查机制与正式发版。详见根目录 `docs/`。

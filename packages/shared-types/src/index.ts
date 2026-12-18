@@ -244,6 +244,13 @@ export interface NotificationView {
   createdAt: string;
 }
 
+/** 服务端版本信息（第 16 周：客户端启动更新检查） */
+export interface VersionInfo {
+  version: string;
+  releaseUrl: string;
+  notes: string;
+}
+
 /** 统一 API 响应包装 */
 export interface ApiResponse<T> {
   code: number;

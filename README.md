@@ -17,8 +17,8 @@
 | 移动/小程序 | uni-app (Vue 3 + TS) |
 | 共享层 | pnpm Monorepo (`packages/*`) |
 | 后端/同步网关 | Java 21 + Spring Boot 3 + MyBatis-Plus |
-| AI | Spring AI / LangChain4j + MCP Server |
-| 存储 | SQLite(本地) / MySQL+Redis+S3/Git |
+| AI | OpenAI 兼容适配器（BYOK）+ 内置 MCP Server |
+| 存储 | 桌面 localStorage / H2（自部署）/ S3 · GitHub · Gitee · GitLab · WebDAV 同步 |
 
 ## 目录
 
@@ -61,6 +61,23 @@ docker compose up -d --build
 
 服务默认 `http://localhost:8080`，数据落在 `vaultflow-data` 卷（文件型 H2 + 上传分片目录）。
 安全配置：接口限流（`APP_RATE_*`）、JWT 鉴权、BYOK 密钥 AES-GCM 落库加密、凭据仅环境变量注入。
+
+## 文档（v1.0）
+
+- [用户指南](docs/USER_GUIDE.md)：桌面端 / 小程序 / 同步 / AI / 分享 / 发布
+- [部署手册](docs/DEPLOYMENT.md)：Docker Compose、环境变量、备份升级
+- [BYOK 配置](docs/BYOK.md)：密钥加密、 providers、OCR/ASR/LLM
+- [MCP 接入](docs/MCP.md)：五工具与 JSON-RPC 示例
+- [API 参考](docs/API.md)：全量端点与响应约定
+- [发布说明](docs/RELEASE_NOTES.md)：v1.0 能力与验证结论
+
+## 回归
+
+```bash
+pnpm regression
+```
+
+覆盖：全仓 typecheck、桌面/小程序三端构建、构建产物、markdown-core 与 api-sdk 行为冒烟、前后端 API 路径契约、Mapper/建表一致性、版本一致性、密钥扫描、YAML 检查。
 
 ## 进度
 

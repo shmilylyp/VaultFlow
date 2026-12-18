@@ -1,0 +1,255 @@
+/** VaultFlow 全链路回归：构建 + 静态契约 + 共享包行为冒烟。 */
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const failures = [];
+
+function ok(label, detail = '') {
+  console.log(`  ✓ ${label}${detail ? ` — ${detail}` : ''}`);
+}
+function fail(label, detail) {
+  failures.push(`${label}: ${detail}`);
+  console.error(`  ✗ ${label}: ${detail}`);
+}
+async function check(label, fn) {
+  try {
+    const detail = await fn();
+    ok(label, typeof detail === 'string' ? detail : '');
+  } catch (error) {
+    fail(label, error instanceof Error ? error.message : String(error));
+  }
+}
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+function run(label, args) {
+  console.log(`\n▶ ${label}`);
+  const result = spawnSync(pnpm, args, { cwd: root, stdio: 'inherit', shell: true });
+  if (result.status !== 0) fail(label, `exit ${result.status ?? 'unknown'}`);
+  else ok(label);
+}
+function trackedFiles() {
+  const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' });
+  const untracked = spawnSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' });
+  assert(tracked.status === 0 && untracked.status === 0, 'git ls-files 失败');
+  const all = `${tracked.stdout}\0${untracked.stdout}`.split('\0').filter(Boolean);
+  return [...new Set(all)].filter((f) => !f.startsWith('../'));
+}
+function read(relPath) {
+  return readFileSync(join(root, relPath), 'utf8');
+}
+function loadTsModule(relPath) {
+  const fileName = join(root, relPath);
+  const source = readFileSync(fileName, 'utf8');
+  const output = ts.transpileModule(source, {
+    fileName: relPath,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const mod = { exports: {} };
+  const localRequire = (id) => (id.startsWith('@vaultflow/') ? {} : require(id));
+  const fn = new Function('exports', 'require', 'module', '__filename', '__dirname', output);
+  fn(mod.exports, localRequire, mod, fileName, dirname(fileName));
+  return mod.exports;
+}
+function normalizeEndpoint(path) {
+  return path
+    .split('?')[0]
+    .replace(/\$\{[^}]*\}/g, '*')
+    .replace(/\{[^}]*\}/g, '*')
+    .replace(/\/+/g, '/');
+}
+function collectJavaEndpoints(files) {
+  const endpoints = new Set();
+  for (const file of files.filter((f) => f.endsWith('.java'))) {
+    const text = read(file);
+    const classMatch = text.match(/@RequestMapping\(\s*"([^"]+)"/);
+    const classPath = classMatch ? classMatch[1] : '';
+    const methodRe = /@(Get|Post|Put|Delete)Mapping(?:\(([^)]*)\))?/g;
+    for (const match of text.matchAll(methodRe)) {
+      const arg = match[2] || '';
+      const pathMatch = arg.match(/"([^"]+)"/);
+      const methodPath = pathMatch ? pathMatch[1] : '';
+      endpoints.add(normalizeEndpoint(`${classPath}${methodPath}`));
+    }
+  }
+  return endpoints;
+}
+function endpointMatches(endpoint, sdkPath) {
+  const a = endpoint.split('/').filter(Boolean);
+  const b = sdkPath.split('/').filter(Boolean);
+  return a.length === b.length && a.every((seg, i) => seg === '*' || b[i] === '*' || seg === b[i]);
+}
+
+console.log('VaultFlow v1.0 全链路回归');
+console.log(`仓库: ${root}`);
+
+run('TypeScript 全仓类型检查', ['typecheck']);
+run('桌面端生产构建', ['--filter', '@vaultflow/desktop', 'build']);
+run('小程序 H5 生产构建', ['--filter', '@vaultflow/miniprogram', 'build:h5']);
+run('微信小程序生产构建', ['--filter', '@vaultflow/miniprogram', 'build:mp-weixin']);
+
+const files = trackedFiles();
+
+await check('构建产物完整性', () => {
+  const required = [
+    'apps/desktop/dist/index.html',
+    'apps/desktop/dist/vditor/dist/js/lute/lute.min.js',
+    'apps/desktop/dist/vditor/dist/js/i18n/zh_CN.js',
+    'apps/miniprogram/dist/build/h5/index.html',
+    'apps/miniprogram/dist/build/mp-weixin/app.json',
+  ];
+  const missing = required.filter((f) => !existsSync(join(root, f)));
+  assert(missing.length === 0, `缺失: ${missing.join(', ')}`);
+  return `${required.length} 个关键产物`;
+});
+
+await check('markdown-core 解析与四平台排版', () => {
+  const md = loadTsModule('packages/markdown-core/src/index.ts');
+  assert(md.escapeHtml('<script>&"') === '&lt;script&gt;&amp;&quot;', 'escapeHtml 输出异常');
+  const basic = md.renderBasic('# 标题\n\n- A\n- B\n\n> 引用\n\n`code`');
+  assert(basic.includes('<h1>标题</h1>'), '基础标题渲染失败');
+  assert(basic.includes('<li>A</li>') && basic.includes('<blockquote>引用</blockquote>'), '列表/引用渲染失败');
+  for (const platform of ['wechat', 'zhihu', 'juejin', 'csdn']) {
+    const html = md.renderForPlatform('## 小节\n\n**粗体** 与 `code`\n\n![图](https://x.test/a.png)', { platform });
+    assert(html.startsWith(`<section class="vf-article vf-${platform}" style="`), `${platform} wrapper 缺失`);
+    assert(html.includes('<code style='), `${platform} 行内代码样式缺失`);
+    assert(html.includes('<img src="https://x.test/a.png"') && html.includes('style="max-width:100%'), `${platform} 图片样式缺失`);
+  }
+  const plain = md.toPlainText('**粗体** [链接](https://example.test) ![图](a.png) `code`', 80);
+  assert(plain.includes('粗体') && plain.includes('链接') && plain.includes('code') && !plain.includes('example.test'), 'toPlainText 输出异常');
+  return '转义 / 基础解析 / 4 平台 / 摘要';
+});
+
+await check('api-sdk 注入请求与 SSE 解析', async () => {
+  const { ApiClient, ApiError } = loadTsModule('packages/api-sdk/src/index.ts');
+  const calls = [];
+  const client = new ApiClient({
+    baseUrl: 'http://local.test',
+    fetcher: async (url, init) => {
+      calls.push({ url, init });
+      let data = {};
+      if (url.includes('/api/auth/login')) data = { token: 'jwt' };
+      else if (url.includes('/api/notes?page=')) data = { records: [{ id: 'n1', title: 't', tags: 'a,b', folderId: null }], total: 1 };
+      else if (url.includes('/api/sync/pull')) data = { revision: 1, changes: [] };
+      else if (url.endsWith('/api/notes')) data = { id: 'n2', tags: 'x,y', folderId: null };
+      return { status: 200, json: async () => ({ code: 0, data }) };
+    },
+  });
+
+  assert((await client.login({ username: 'u', password: 'p' })).token === 'jwt', 'login 返回异常');
+  const listed = await client.listNotes();
+  assert(listed.records[0].tags.join(',') === 'a,b' && listed.records[0].folderId === null, 'tags/folderId 归一化失败');
+  await client.createNote({ title: 't', tags: ['x', 'y'] });
+  const createCall = calls.find((c) => c.url.endsWith('/api/notes') && c.init.method === 'POST');
+  assert(JSON.parse(createCall.init.body).tags === 'x,y', 'tags 写回格式错误');
+  await client.pullNotes('a/b');
+  assert(calls.at(-1).url.endsWith('cursor=a%2Fb'), 'cursor 未正确编码');
+
+  const deltas = [];
+  const stream = new ApiClient({
+    baseUrl: 'http://local.test',
+    streamFetcher: async (path) => {
+      assert(path === '/api/ai/chat/stream', 'SSE 路径错误');
+      return { status: 200, body: 'event: delta\ndata: 你\n\nevent: delta\ndata: 好\n\nevent: done\ndata: 你好\n\n' };
+    },
+  });
+  const text = await stream.aiChatStream({ prompt: 'hi', scene: 'SUMMARY' }, (chunk) => deltas.push(chunk));
+  assert(text === '你好' && deltas.join('') === '你好', 'SSE delta 累积异常');
+
+  const unauthorized = new ApiClient({
+    baseUrl: 'http://local.test',
+    fetcher: async () => ({ status: 401, json: async () => ({}) }),
+    onUnauthorized: () => {},
+  });
+  let raised = false;
+  try { await unauthorized.syncStatus(); } catch (error) { raised = error instanceof ApiError && error.code === 401; }
+  assert(raised, '401 未转换为 ApiError');
+  return `${calls.length} 次请求 + SSE + 401`;
+});
+
+await check('前后端 API 路径契约', () => {
+  const endpoints = collectJavaEndpoints(files);
+  const sdkSource = read('packages/api-sdk/src/index.ts');
+  const sdkPaths = [...new Set(
+    [...sdkSource.matchAll(/(['"`])(\/api\/[^'"`]*)\1/g)].map((m) =>
+      normalizeEndpoint(m[2].replace(/\$\{(?:q|query)\}/g, '')),
+    ),
+  )];
+  const missing = sdkPaths.filter((p) => ![...endpoints].some((e) => endpointMatches(e, p)));
+  assert(missing.length === 0, `SDK 路径无后端映射: ${missing.join(', ')}`);
+  return `${sdkPaths.length} 个 SDK 路径 / ${endpoints.size} 个后端端点`;
+});
+
+await check('后端 Mapper 与表结构一致性', () => {
+  const javaFiles = files.filter((f) => f.endsWith('.java'));
+  const mappers = javaFiles.filter((f) => f.endsWith('Mapper.java'));
+  for (const mapper of mappers) {
+    assert(/@Mapper\b/.test(read(mapper)), `${mapper} 缺少 @Mapper`);
+  }
+  const schema = read('apps/server/src/main/resources/db/schema.sql');
+  const tables = new Set();
+  for (const file of javaFiles) {
+    for (const match of read(file).matchAll(/@TableName\("([^"]+)"\)/g)) tables.add(match[1]);
+  }
+  for (const table of tables) {
+    const re = new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+${table}\\b`, 'i');
+    assert(re.test(schema), `${table} 未在 schema.sql 建表`);
+  }
+  return `${mappers.length} 个 Mapper / ${tables.size} 张表`;
+});
+
+await check('workspace 版本一致', () => {
+  const version = JSON.parse(read('package.json')).version;
+  const manifests = files.filter((f) => f === 'package.json' || f.endsWith('/package.json'));
+  for (const manifest of manifests) {
+    assert(JSON.parse(read(manifest)).version === version, `${manifest} 版本不一致`);
+  }
+  const pom = read('apps/server/pom.xml');
+  const pomVersion = pom.match(/<artifactId>vaultflow-server<\/artifactId>\s*<version>([^<]+)<\/version>/)?.[1];
+  assert(pomVersion === version, `pom.xml 版本 ${pomVersion} != ${version}`);
+  return `v${version} × ${manifests.length + 1}`;
+});
+
+await check('密钥硬编码扫描', () => {
+  const pattern = new RegExp(String.raw`(api[_-]?key|secret|password|token)\s*[:=]\s*["'][A-Za-z0-9_-]{16,}["']|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----`, 'i');
+  const scanFiles = files.filter((f) => /\.(ts|vue|js|mjs|json|java|yml|yaml|md|sql|xml|html|env|example)$/i.test(f));
+  const hits = scanFiles.filter((f) => {
+    const text = read(f);
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  });
+  assert(hits.length === 0, `疑似硬编码: ${hits.join(', ')}`);
+  return `${scanFiles.length} 个文本文件`;
+});
+
+await check('YAML 顶层键无重复', () => {
+  const targets = ['apps/server/src/main/resources/application.yml', 'docker-compose.yml'];
+  for (const target of targets) {
+    const keys = read(target)
+      .split(/\r?\n/)
+      .map((line) => line.match(/^([A-Za-z][\w-]*):/)?.[1])
+      .filter(Boolean);
+    assert(new Set(keys).size === keys.length, `${target} 顶层键重复: ${keys.join(', ')}`);
+  }
+  return `${targets.length} 个 YAML`;
+});
+
+console.log('');
+if (failures.length) {
+  console.error(`回归失败 ${failures.length} 项:`);
+  for (const failure of failures) console.error(`  - ${failure}`);
+  process.exit(1);
+}
+console.log('回归通过：构建、契约、共享包行为、安全与静态一致性全部 OK。');
+console.log('注意：本机 JDK 8，Spring Boot 3 / Java 21 后端未本地编译，仅做静态回归。');
