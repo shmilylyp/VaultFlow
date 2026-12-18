@@ -70,6 +70,7 @@ docker compose up -d --build
 - [MCP 接入](docs/MCP.md)：五工具与 JSON-RPC 示例
 - [API 参考](docs/API.md)：全量端点与响应约定
 - [发布说明](docs/RELEASE_NOTES.md)：v1.0 能力与验证结论
+- [发布后说明](docs/POST_RELEASE.md)：发布信息、交付范围、仓库状态与后续维护
 
 ## 回归
 
