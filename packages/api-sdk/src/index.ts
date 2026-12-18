@@ -12,6 +12,7 @@ import type {
   LoginResponse,
   Note,
   NotificationView,
+  PublishDraft,
   ShareComment,
   ShareLink,
   SharedNoteView,
@@ -183,6 +184,25 @@ export class ApiClient {
     return this.request('/api/knowledge/ask', {
       method: 'POST', body: JSON.stringify({ question, topK }),
     });
+  }
+
+  // ---- 多平台发布草稿（第 14 周）----
+
+  saveDraft(draft: { noteId?: string; platform: string; title: string; markdown: string; html: string }): Promise<PublishDraft> {
+    return this.request('/api/publish/drafts', { method: 'POST', body: JSON.stringify(draft) });
+  }
+
+  listDrafts(platform?: string): Promise<PublishDraft[]> {
+    const q = platform ? `?platform=${platform}` : '';
+    return this.request(`/api/publish/drafts${q}`);
+  }
+
+  deleteDraft(id: string): Promise<void> {
+    return this.request(`/api/publish/drafts/${id}`, { method: 'DELETE' });
+  }
+
+  markDraftPublished(id: string): Promise<PublishDraft> {
+    return this.request(`/api/publish/drafts/${id}/published`, { method: 'POST' });
   }
 
   // ---- 公开分享与评论（第 13 周）----

@@ -66,6 +66,20 @@ CREATE TABLE IF NOT EXISTS t_comment (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 第 14 周：多平台草稿箱（排版 HTML + 原始 Markdown）
+CREATE TABLE IF NOT EXISTS t_publish_draft (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  note_id VARCHAR(36),
+  platform VARCHAR(16) NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  markdown CLOB,
+  html CLOB,
+  status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_draft_user ON t_publish_draft(user_id, created_at);
+
 -- 第 13 周：消息通知（分享评论 / 楼中楼回复）
 CREATE TABLE IF NOT EXISTS t_notification (
   id VARCHAR(36) PRIMARY KEY,

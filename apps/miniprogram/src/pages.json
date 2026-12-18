@@ -30,6 +30,12 @@
       "pages": [
         { "path": "detail", "style": { "navigationBarTitleText": "分享阅读" } }
       ]
+    },
+    {
+      "root": "pages/publish",
+      "pages": [
+        { "path": "index", "style": { "navigationBarTitleText": "多平台排版" } }
+      ]
     }
   ],
   "preloadRule": {

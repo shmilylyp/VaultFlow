@@ -191,6 +191,18 @@ export interface ApiCallLog {
   createdAt: string;
 }
 
+/** 多平台发布草稿（第 14 周） */
+export interface PublishDraft {
+  id: string;
+  noteId: string | null;
+  platform: 'wechat' | 'zhihu' | 'juejin' | 'csdn';
+  title: string;
+  markdown: string;
+  html: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  createdAt: string;
+}
+
 /** 分享链接视图（第 13 周） */
 export interface ShareLink {
   shareId: string;

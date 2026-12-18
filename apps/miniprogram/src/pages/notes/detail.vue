@@ -8,6 +8,11 @@ const note = ref<Note | null>(null);
 const loading = ref(true);
 const error = ref('');
 
+function openPublish(): void {
+  if (!note.value) return;
+  uni.navigateTo({ url: `/pages/publish/index?noteId=${encodeURIComponent(note.value.id)}` });
+}
+
 onLoad(async (options) => {
   const id = options?.id as string | undefined;
   if (!id) {
@@ -39,6 +44,7 @@ onLoad(async (options) => {
       <view class="body">
         <text v-for="(line, index) in note.contentMd.split('\n')" :key="index" class="line">{{ line || ' ' }}</text>
       </view>
+      <button class="publish-btn" @click="openPublish">多平台排版</button>
     </view>
   </view>
 </template>
@@ -54,4 +60,5 @@ onLoad(async (options) => {
 .line { font-size: 14px; line-height: 1.9; color: var(--vf-text); word-break: break-all; }
 .empty { padding: 60px 0; text-align: center; color: var(--vf-muted); }
 .empty.error { color: #dc2626; }
+.publish-btn { margin-top: 14px; background: var(--vf-primary); color: #fff; font-size: 13px; }
 </style>

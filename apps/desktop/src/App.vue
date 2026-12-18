@@ -5,6 +5,7 @@ import NoteList from './components/NoteList.vue';
 import TagBar from './components/TagBar.vue';
 import MarkdownEditor from './components/MarkdownEditor.vue';
 import AiPanel from './components/AiPanel.vue';
+import PublishPanel from './components/PublishPanel.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
 import type { ShareLink } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
@@ -65,6 +66,7 @@ const {
 const newTag = ref('');
 const syncSettingsOpen = ref(false);
 const aiPanelOpen = ref(true);
+const publishPanelOpen = ref(false);
 
 // 第 13 周：分享弹窗
 const shareOpen = ref(false);
@@ -232,6 +234,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             >{{ statusLabel }}</span>
             <button class="sync-btn" :disabled="syncing" @click="syncNow">同步</button>
             <button class="text-btn" @click="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '隐藏AI' : 'AI助手' }}</button>
+            <button class="text-btn" @click="publishPanelOpen = !publishPanelOpen">{{ publishPanelOpen ? '关闭发布' : '多平台发布' }}</button>
             <button class="text-btn" @click="openSyncSettings">同步源</button>
             <button class="text-btn" @click="logout">退出</button>
           </template>
@@ -367,6 +370,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         :note-id="selectedNote.id"
         @apply="handleAiApply"
         @open-note="handleOpenNoteFromAi"
+      />
+      <PublishPanel
+        v-if="publishPanelOpen && selectedNote"
+        :note-id="selectedNote.id"
+        :title="selectedNote.title"
+        :content="selectedNote.contentMd"
       />
     </main>
   </div>
