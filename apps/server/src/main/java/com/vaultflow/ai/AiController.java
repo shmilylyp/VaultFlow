@@ -127,7 +127,7 @@ public class AiController {
             view.setCapability(config.getCapability());
             view.setBaseUrl(config.getBaseUrl());
             view.setModelName(config.getModelName());
-            view.setIsDefault(Boolean.TRUE.equals(config.getIsDefault()));
+            view.setDefault(Boolean.TRUE.equals(config.getIsDefault()));
             view.setConfigured(config.getEncryptedApiKey() != null && !config.getEncryptedApiKey().isBlank());
             return view;
         }

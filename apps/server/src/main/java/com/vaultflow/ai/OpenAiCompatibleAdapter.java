@@ -6,7 +6,10 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -138,9 +141,12 @@ public class OpenAiCompatibleAdapter implements AiCapabilityAdapter {
                 .build();
         StringBuilder full = new StringBuilder();
         try {
-            HttpResponse<Void> response = http.send(request, lines -> {
-                java.io.BufferedReader reader = new java.io.BufferedReader(
-                        new java.io.InputStreamReader(lines, StandardCharsets.UTF_8));
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            if (response.statusCode() >= 400) {
+                throw new IllegalStateException("AI 流式接口返回 HTTP " + response.statusCode());
+            }
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (!line.startsWith("data:")) continue;
@@ -159,10 +165,6 @@ public class OpenAiCompatibleAdapter implements AiCapabilityAdapter {
                         // 忽略无法解析的心跳/注释行
                     }
                 }
-                return null;
-            });
-            if (response.statusCode() >= 400) {
-                throw new IllegalStateException("AI 流式接口返回 HTTP " + response.statusCode());
             }
         } catch (IllegalStateException e) {
             throw e;
