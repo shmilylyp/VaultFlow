@@ -13,5 +13,30 @@
     "windows": [{ "title": "VaultFlow · 笔记工作台", "width": 1200, "height": 800 }],
     "security": { "csp": null }
   },
-  "bundle": { "active": true, "targets": "all" }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app", "deb", "appimage"],
+    "category": "Productivity",
+    "shortDescription": "墨流 · 本地优先的 AI 知识与发布工作台",
+    "longDescription": "VaultFlow 是本地优先的 AI 知识与多平台发布工作台，支持离线笔记、邮箱验证码登录、远程同步与一键打开本地目录。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese"],
+        "displayLanguageSelector": false
+      },
+      "webviewInstallMode": { "type": "embedBootstrapper", "silent": true }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    }
+  }
 }

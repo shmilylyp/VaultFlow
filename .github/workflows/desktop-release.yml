@@ -1,0 +1,67 @@
+name: Desktop Installer Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            name: Windows-x64
+            args: '--bundles nsis'
+          - platform: macos-latest
+            name: macOS-ARM64
+            args: '--bundles dmg --target aarch64-apple-darwin'
+          - platform: macos-latest
+            name: macOS-x64
+            args: '--bundles dmg --target x86_64-apple-darwin'
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './apps/desktop/src-tauri -> target'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build installer
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: v__VERSION__
+          releaseName: 'VaultFlow v__VERSION__'
+          releaseBody: 'Windows: 下载 VaultFlow_*_x64-setup.exe 双击安装；macOS: 下载对应架构 .dmg 拖拽安装（Apple Silicon 选 aarch64，Intel 选 x64）。'
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
