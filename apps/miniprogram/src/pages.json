@@ -10,7 +10,7 @@
     },
     {
       "path": "pages/auth/index",
-      "style": { "navigationBarTitleText": "登录同步" }
+      "style": { "navigationBarTitleText": "登录 / 注册" }
     },
     {
       "path": "pages/ai/index",

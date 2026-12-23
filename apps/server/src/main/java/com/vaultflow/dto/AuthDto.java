@@ -1,20 +1,41 @@
 package com.vaultflow.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 public class AuthDto {
     @Data
     public static class RegisterReq {
-        @NotBlank private String username;
-        @NotBlank private String password;
+        @NotBlank(message = "请输入邮箱")
+        @Email(message = "邮箱格式不正确")
         private String email;
+        @NotBlank(message = "请输入密码")
+        @Size(min = 6, max = 64, message = "密码长度需为 6~64 位")
+        private String password;
+        @Size(max = 64, message = "昵称最长 64 个字符")
+        private String username;
+        /** 邮箱验证码（邮件通道启用时必填） */
+        private String code;
     }
 
     @Data
     public static class LoginReq {
-        @NotBlank private String username;
-        @NotBlank private String password;
+        /** 邮箱或用户名（推荐邮箱） */
+        private String account;
+        /** 兼容旧客户端的用户名字段 */
+        private String username;
+        private String password;
+        /** 邮箱验证码登录（新邮箱自动注册） */
+        private String code;
+    }
+
+    @Data
+    public static class SendCodeReq {
+        @NotBlank(message = "请输入邮箱")
+        @Email(message = "邮箱格式不正确")
+        private String email;
     }
 
     @Data

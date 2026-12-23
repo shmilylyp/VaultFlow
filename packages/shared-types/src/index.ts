@@ -259,10 +259,20 @@ export interface ApiResponse<T> {
   timestamp: number;
 }
 
-/** 登录请求 */
-export interface LoginRequest {
-  username: string;
+/** 邮箱注册请求（邮箱为登录账号，昵称可选；邮件通道启用时 code 必填） */
+export interface RegisterRequest {
+  email: string;
   password: string;
+  username?: string;
+  code?: string;
+}
+
+/** 登录请求：account 为邮箱或用户名，username 保留兼容旧客户端；code 可免密登录 */
+export interface LoginRequest {
+  account?: string;
+  username?: string;
+  password?: string;
+  code?: string;
 }
 
 /** 登录响应 */
@@ -271,6 +281,34 @@ export interface LoginResponse {
   tokenType: string;
   expiresIn: number;
   user: User;
+}
+
+/** 本地文件保存配置 */
+export interface LocalFileConfig {
+  defaultDirectory: string;
+  lastFilePath: string | null;
+}
+
+/** 单篇笔记保存结果 */
+export interface LocalFileSaveResult {
+  filePath: string;
+  directory: string;
+  fileName: string;
+  savedAt: string;
+}
+
+/** 批量导出结果 */
+export interface LocalFileExportResult {
+  directory: string;
+  count: number;
+  files: string[];
+}
+
+/** 打开所在目录结果 */
+export interface LocalFileRevealResult {
+  ok: boolean;
+  filePath: string;
+  directory: string;
 }
 
 /** 分页查询 */

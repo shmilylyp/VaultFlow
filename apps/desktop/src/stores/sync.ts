@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { SyncChange, SyncProviderInfo, SyncStatus } from '@vaultflow/shared-types';
+import type { LoginResponse, SyncChange, SyncProviderInfo, SyncStatus, User } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 
 /**
@@ -9,12 +9,21 @@ import { useNoteStore } from './notes';
  */
 const TOKEN_KEY = 'workbench.token.v1';
 const CURSOR_KEY = 'workbench.sync.cursor.v1';
+const ACCOUNT_KEY = 'vaultflow.account.v1';
+const USER_KEY = 'vaultflow.user.v1';
 const DEFAULT_BASE_URL = 'http://localhost:8080';
 
 const noteStore = useNoteStore();
 const token = ref<string | null>(localStorage.getItem(TOKEN_KEY));
+const account = ref<string>(localStorage.getItem(ACCOUNT_KEY) ?? localStorage.getItem('workbench.username.v1') ?? '');
 const username = ref<string>(localStorage.getItem('workbench.username.v1') ?? '');
 const password = ref('');
+const verificationCode = ref('');
+const currentUser = ref<Pick<User, 'id' | 'username' | 'email' | 'plan'> | null>(null);
+try {
+  const raw = localStorage.getItem(USER_KEY);
+  if (raw) currentUser.value = JSON.parse(raw);
+} catch { /* 忽略损坏缓存 */ }
 const cursor = ref<string>(localStorage.getItem(CURSOR_KEY) ?? '0');
 const status = ref<SyncStatus | null>(null);
 /** 第 8 周：全部同步提供者及配置/连通状态 */
@@ -24,6 +33,8 @@ const message = ref('');
 /** 同步健康度：idle / ok / error，供状态指示器着色（第 4 周） */
 const health = ref<'idle' | 'ok' | 'error'>('idle');
 const lastSyncAt = ref<string | null>(localStorage.getItem('vaultflow.sync.lastSyncAt.v1'));
+/** 本地模式：未登录也可使用本地笔记，登录页可随时再进入 */
+const localMode = ref(false);
 let retryCount = 0;
 
 const api = new ApiClient({
@@ -108,26 +119,93 @@ async function testProvider(type: string): Promise<void> {
   }
 }
 
+function applyAuth(result: LoginResponse, display: string): void {
+  storeToken(result.token);
+  account.value = display;
+  username.value = result.user?.username ?? display;
+  currentUser.value = result.user ?? null;
+  localStorage.setItem(ACCOUNT_KEY, display);
+  localStorage.setItem('workbench.username.v1', username.value);
+  localStorage.setItem(USER_KEY, JSON.stringify(result.user ?? {}));
+  password.value = '';
+  verificationCode.value = '';
+  localMode.value = false;
+  message.value = '登录成功，已连接同步服务';
+  void loadStatus();
+  void pull();
+}
+
+/** 发送邮箱验证码；成功返回 true，失败写入 message。 */
+async function sendVerificationCode(): Promise<boolean> {
+  const email = account.value.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    message.value = '请输入有效的邮箱地址';
+    return false;
+  }
+  try {
+    await api.sendCode(email);
+    message.value = '验证码已发送，请查收邮件（10 分钟内有效）';
+    return true;
+  } catch (error) {
+    message.value = `验证码发送失败：${errorText(error)}`;
+    return false;
+  }
+}
+
 async function login(): Promise<void> {
-  if (!username.value.trim() || !password.value) {
-    message.value = '请输入用户名与密码';
+  const email = account.value.trim();
+  const code = verificationCode.value.trim();
+  if (!email) {
+    message.value = '请输入邮箱';
+    return;
+  }
+  if (!code && !password.value) {
+    message.value = '请输入密码或邮箱验证码';
     return;
   }
   try {
-    const result = await api.login({ username: username.value.trim(), password: password.value });
-    storeToken(result.token);
-    localStorage.setItem('workbench.username.v1', username.value.trim());
-    password.value = '';
-    message.value = '登录成功';
-    await loadStatus();
-    await pull();
+    const result = await api.login({ account: email, password: password.value || undefined, code: code || undefined });
+    applyAuth(result, email);
   } catch (error) {
     message.value = `登录失败：${errorText(error)}`;
   }
 }
 
+async function register(nickname = ''): Promise<void> {
+  const email = account.value.trim();
+  const code = verificationCode.value.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    message.value = '请输入有效的邮箱地址';
+    return;
+  }
+  if (!code) {
+    message.value = '请输入邮箱验证码';
+    return;
+  }
+  if (password.value.length < 6) {
+    message.value = '密码至少需要 6 位';
+    return;
+  }
+  try {
+    const result = await api.register({
+      email, password: password.value, username: nickname.trim() || undefined, code,
+    });
+    applyAuth(result, email);
+  } catch (error) {
+    message.value = `注册失败：${errorText(error)}`;
+  }
+}
+
+function enterLocalMode(): void {
+  localMode.value = true;
+  message.value = '已以本地模式进入，笔记仅保存在本机';
+}
+
 function logout(): void {
   storeToken(null);
+  currentUser.value = null;
+  localStorage.removeItem(USER_KEY);
+  localMode.value = false;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   pending.clear();
@@ -220,8 +298,11 @@ async function syncNow(): Promise<void> {
 export function useSyncStore() {
   return {
     token,
+    account,
     username,
     password,
+    verificationCode,
+    currentUser,
     status,
     providers,
     syncing,
@@ -230,12 +311,16 @@ export function useSyncStore() {
     health,
     lastSyncAt,
     loggedIn,
+    localMode,
     statusLabel,
     loadStatus,
     loadProviders,
     switchProvider,
     testProvider,
     login,
+    register,
+    sendVerificationCode,
+    enterLocalMode,
     logout,
     pull,
     schedulePush,

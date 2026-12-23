@@ -10,7 +10,12 @@ import type {
   KnowledgeAskResult,
   KnowledgeHit,
   LoginResponse,
+  LocalFileConfig,
+  LocalFileExportResult,
+  LocalFileRevealResult,
+  LocalFileSaveResult,
   Note,
+  RegisterRequest,
   NotificationView,
   PublishDraft,
   ShareComment,
@@ -107,15 +112,50 @@ export class ApiClient {
       this.options.onUnauthorized?.();
       throw new ApiError(401, '登录已过期');
     }
-    if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
+    if (!res.ok) {
+      let reason = `HTTP ${res.status}`;
+      try {
+        const errBody = await res.json() as { message?: unknown };
+        if (typeof errBody?.message === 'string' && errBody.message.trim()) reason = errBody.message;
+      } catch { /* 非 JSON 错误响应保留 HTTP 状态 */ }
+      throw new ApiError(res.status, reason);
+    }
 
     const body = (await res.json()) as ApiResponse<T>;
     if (body.code !== 0) throw new ApiError(body.code, body.message);
     return body.data;
   }
 
+  /** 发送邮箱验证码（6 位数字，TTL 10 分钟，60 秒冷却） */
+  sendCode(email: string): Promise<void> {
+    return this.request('/api/auth/send-code', { method: 'POST', body: JSON.stringify({ email }) });
+  }
+
   login(data: LoginRequest): Promise<LoginResponse> {
     return this.request('/api/auth/login', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  /** 邮箱注册，成功后直接返回 JWT（与登录响应结构一致）。 */
+  register(data: RegisterRequest): Promise<LoginResponse> {
+    return this.request('/api/auth/register', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  // ---- 本地文件与打开所在目录 ----
+
+  localFilesConfig(): Promise<LocalFileConfig> {
+    return this.request('/api/local-files/config');
+  }
+
+  saveLocalFile(data: { title: string; content: string; folderPath?: string; directory?: string }): Promise<LocalFileSaveResult> {
+    return this.request('/api/local-files/save', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  exportLocalNotes(data: { directory?: string; notes: { title: string; contentMd: string; folderPath?: string }[] }): Promise<LocalFileExportResult> {
+    return this.request('/api/local-files/export', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  revealLocalFile(filePath: string): Promise<LocalFileRevealResult> {
+    return this.request('/api/local-files/reveal', { method: 'POST', body: JSON.stringify({ filePath }) });
   }
 
   async listNotes(page = 1, size = 50): Promise<{ records: Note[]; total: number }> {

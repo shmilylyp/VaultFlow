@@ -1,5 +1,6 @@
 package com.vaultflow.common;
 
+import com.vaultflow.mail.EmailCodeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -9,6 +10,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> badRequest(IllegalArgumentException e) {
+        return ApiResponse.fail(400, e.getMessage());
+    }
+
+    @ExceptionHandler(EmailCodeService.MailUnavailableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> mailUnavailable(EmailCodeService.MailUnavailableException e) {
         return ApiResponse.fail(400, e.getMessage());
     }
 

@@ -32,5 +32,7 @@ export default defineConfig({
     },
   ],
   clearScreen: false,
+  // 避免清空含大量 Vditor 静态资源的 dist 时触发沙箱删除超时
+  build: { emptyOutDir: false },
   server: { port: 5173, strictPort: true },
 });

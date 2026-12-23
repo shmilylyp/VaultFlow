@@ -23,6 +23,21 @@ mybatis-plus:
 
 # BYOK 凭据加密主密钥：仅环境变量注入，仓库内只保留占位默认值
 app:
+  # 允许的跨域来源，逗号分隔；留空则允许所有来源（本地桌面工具默认）
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:}
+  # 邮箱验证码发信（借鉴 formbuilder mail.js，465 隐式 TLS + AUTH LOGIN）
+  # 授权码仅从环境变量注入；未配置时 /api/auth/send-code 返回通道不可用
+  mail:
+    host: ${APP_MAIL_HOST:smtp.qq.com}
+    port: ${APP_MAIL_PORT:465}
+    username: ${APP_MAIL_USERNAME:huaijinyu88@qq.com}
+    password: ${APP_MAIL_PASSWORD:}
+    from: ${APP_MAIL_FROM:}
+    from-name: ${APP_MAIL_FROM_NAME:VaultFlow}
+    code-ttl-minutes: ${APP_MAIL_CODE_TTL_MINUTES:10}
+    # 仅本地联调：打印验证码到服务端日志，默认关闭
+    log-code: ${APP_MAIL_LOG_CODE:false}
   # 第 16 周：版本自动更新机制的真相源
   version: ${APP_VERSION:1.0.0}
   release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
@@ -37,6 +52,9 @@ app:
     write: ${APP_RATE_WRITE:120}
   upload:
     dir: ${APP_UPLOAD_DIR:${java.io.tmpdir}/vaultflow-uploads}
+  # 本地笔记文件默认保存目录（留空则为用户文档下的 VaultFlow）
+  local-file:
+    dir: ${VAULTFLOW_LOCAL_DIR:}
   # 第 12 周：Agent 工作流与双轨计费（官方托管凭据仅环境变量注入，仓库内只留占位）
   agent:
     weekly-cron: ${APP_WEEKLY_CRON:0 0 9 * * MON}

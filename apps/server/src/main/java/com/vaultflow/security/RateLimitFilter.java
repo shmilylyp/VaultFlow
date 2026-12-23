@@ -49,6 +49,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (!enabled) { chain.doFilter(request, response); return; }
 
         String path = request.getRequestURI();
+        // CORS 预检不消耗业务配额
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) { chain.doFilter(request, response); return; }
         if (path.startsWith("/s/") || path.equals("/mcp")) { chain.doFilter(request, response); return; }
 
         Category category = categorize(path, request.getMethod());

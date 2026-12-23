@@ -49,6 +49,7 @@ interface UniGlobal {
   removeStorageSync(key: string): void;
   navigateTo(options: UniNavigateOptions): void;
   redirectTo(options: UniNavigateOptions): void;
+  reLaunch(options: UniNavigateOptions): void;
   navigateBack(options?: { delta?: number }): void;
   showToast(options: { title: string; icon?: 'success' | 'error' | 'none' }): void;
   showLoading(options: { title: string }): void;
@@ -62,3 +63,4 @@ interface UniGlobal {
   startPullDownRefresh?(): void;
 }
 declare const uni: UniGlobal;
+declare function getCurrentPages(): unknown[];
