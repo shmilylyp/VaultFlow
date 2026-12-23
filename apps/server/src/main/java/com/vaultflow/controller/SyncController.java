@@ -1,47 +1,73 @@
 package com.vaultflow.controller;
 
 import com.vaultflow.common.ApiResponse;
+import com.vaultflow.sync.SyncConfigDto;
+import com.vaultflow.sync.SyncConfigService;
 import com.vaultflow.sync.SyncDto;
 import com.vaultflow.sync.SyncService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-/** 客户端增量同步入口。 */
+/** 客户端增量同步与远程同步源配置入口。 */
 @RestController
 @RequestMapping("/api/sync")
 public class SyncController {
 
     private final SyncService syncService;
+    private final SyncConfigService configService;
 
-    public SyncController(SyncService syncService) {
+    public SyncController(SyncService syncService, SyncConfigService configService) {
         this.syncService = syncService;
+        this.configService = configService;
     }
 
     @GetMapping("/status")
-    public ApiResponse<SyncDto.Status> status() {
-        return ApiResponse.ok(syncService.status());
+    public ApiResponse<SyncDto.Status> status(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(syncService.status(userId));
     }
 
     @PostMapping("/test")
-    public ApiResponse<Boolean> test() {
-        return ApiResponse.ok(syncService.testConnection());
+    public ApiResponse<Boolean> test(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(syncService.testConnection(userId));
     }
 
-    /** 第 8 周：同步提供者列表 / 切换 / 指定 provider 连通性测试。 */
+    /** 当前用户的远程同步配置（脱敏视图）。 */
+    @GetMapping("/config")
+    public ApiResponse<SyncConfigDto.ConfigView> config(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(configService.view(userId));
+    }
+
+    /** 保存 / 更新远程同步配置；token 留空保留原值。 */
+    @PutMapping("/config")
+    public ApiResponse<SyncConfigDto.ConfigView> saveConfig(@AuthenticationPrincipal String userId,
+                                                            @RequestBody SyncConfigDto.SaveReq req) {
+        return ApiResponse.ok(configService.save(userId, req));
+    }
+
+    /** 删除用户配置，回退到服务端环境变量默认值。 */
+    @DeleteMapping("/config")
+    public ApiResponse<Void> resetConfig(@AuthenticationPrincipal String userId) {
+        configService.reset(userId);
+        return ApiResponse.ok(null);
+    }
+
+    /** 同步提供者列表 / 切换 / 指定 provider 连通性测试。 */
     @GetMapping("/providers")
-    public ApiResponse<java.util.List<SyncDto.ProviderInfo>> providers() {
-        return ApiResponse.ok(syncService.listProviders());
+    public ApiResponse<java.util.List<SyncDto.ProviderInfo>> providers(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(syncService.listProviders(userId));
     }
 
     @PostMapping("/provider/{type}/switch")
-    public ApiResponse<SyncDto.Status> switchProvider(@PathVariable String type) {
-        return ApiResponse.ok(syncService.switchProvider(type));
+    public ApiResponse<SyncDto.Status> switchProvider(@AuthenticationPrincipal String userId,
+                                                      @PathVariable String type) {
+        return ApiResponse.ok(syncService.switchProvider(userId, type));
     }
 
     @PostMapping("/provider/{type}/test")
-    public ApiResponse<Boolean> testProvider(@PathVariable String type) {
-        return ApiResponse.ok(syncService.testProvider(type));
+    public ApiResponse<Boolean> testProvider(@AuthenticationPrincipal String userId,
+                                             @PathVariable String type) {
+        return ApiResponse.ok(syncService.testProvider(userId, type));
     }
 
     @GetMapping("/pull")

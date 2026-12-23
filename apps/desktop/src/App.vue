@@ -8,6 +8,7 @@ import AiPanel from './components/AiPanel.vue';
 import PublishPanel from './components/PublishPanel.vue';
 import AuthView from './components/AuthView.vue';
 import LocalFilePanel from './components/LocalFilePanel.vue';
+import SyncConfigPanel from './components/SyncConfigPanel.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
 import type { ShareLink, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
@@ -115,6 +116,11 @@ function gotoMenu(key: MenuKey): void {
 
 function showNotice(text: string): void {
   message.value = text;
+}
+
+async function onSyncConfigChanged(): Promise<void> {
+  await loadProviders();
+  await loadStatus();
 }
 
 async function loadShares(): Promise<void> {
@@ -511,11 +517,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </div>
 
           <div class="section-card">
+            <SyncConfigPanel
+              :logged-in="loggedIn"
+              @notify="showNotice"
+              @changed="onSyncConfigChanged"
+            />
+          </div>
+
+          <div class="section-card">
             <div class="settings-head">
-              <strong>同步源设置</strong>
+              <strong>同步源总览</strong>
               <button class="text-btn" @click="syncSettingsOpen = !syncSettingsOpen">{{ syncSettingsOpen ? '收起' : '展开' }}</button>
             </div>
-            <p class="settings-hint">状态：{{ statusLabel }}。凭据由服务端环境变量注入；此处仅切换当前生效的同步源（重启后恢复默认）。</p>
+            <p class="settings-hint">状态：{{ statusLabel }}。可在上方配置任意远程同步源，并在此快速切换或测试已配置的源。</p>
             <table v-if="syncSettingsOpen" class="provider-table">
               <thead><tr><th>提供者</th><th>状态</th><th>连通</th><th>操作</th></tr></thead>
               <tbody>

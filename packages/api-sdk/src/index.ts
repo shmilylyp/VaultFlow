@@ -22,6 +22,8 @@ import type {
   ShareLink,
   SharedNoteView,
   SyncChange,
+  SyncConfigSaveRequest,
+  SyncConfigView,
   SyncProviderInfo,
   SyncPullResult,
   SyncPushResult,
@@ -194,6 +196,22 @@ export class ApiClient {
 
   syncTest(): Promise<boolean> {
     return this.request('/api/sync/test', { method: 'POST' });
+  }
+
+  /** 远程同步配置：按用户持久化，凭据加密存储且不回传明文 */
+  getSyncConfig(): Promise<SyncConfigView> {
+    return this.request('/api/sync/config');
+  }
+
+  saveSyncConfig(data: SyncConfigSaveRequest): Promise<SyncConfigView> {
+    return this.request('/api/sync/config', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  resetSyncConfig(): Promise<void> {
+    return this.request('/api/sync/config', { method: 'DELETE' });
   }
 
   /** 第 8 周：同步提供者列表 / 切换 / 指定 provider 连通性测试。 */

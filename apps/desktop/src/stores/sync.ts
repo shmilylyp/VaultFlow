@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { LoginResponse, SyncChange, SyncProviderInfo, SyncStatus, User } from '@vaultflow/shared-types';
+import type { LoginResponse, SyncChange, SyncConfigSaveRequest, SyncConfigView, SyncProviderInfo, SyncStatus, User } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 
 /**
@@ -103,6 +103,7 @@ async function switchProvider(type: string): Promise<void> {
     status.value = await api.switchSyncProvider(type);
     message.value = `已切换同步源为 ${type}`;
     await loadProviders();
+    await loadStatus();
   } catch (error) {
     message.value = `切换失败：${errorText(error)}`;
   }
@@ -117,6 +118,22 @@ async function testProvider(type: string): Promise<void> {
   } catch (error) {
     message.value = `${type} 测试失败：${errorText(error)}`;
   }
+}
+
+function getSyncConfig(): Promise<SyncConfigView> {
+  return api.getSyncConfig();
+}
+
+function saveSyncConfig(data: SyncConfigSaveRequest): Promise<SyncConfigView> {
+  return api.saveSyncConfig(data);
+}
+
+function resetSyncConfig(): Promise<void> {
+  return api.resetSyncConfig();
+}
+
+function testSyncProvider(type: string): Promise<boolean> {
+  return api.testSyncProvider(type);
 }
 
 function applyAuth(result: LoginResponse, display: string): void {
@@ -317,6 +334,10 @@ export function useSyncStore() {
     loadProviders,
     switchProvider,
     testProvider,
+    getSyncConfig,
+    saveSyncConfig,
+    resetSyncConfig,
+    testSyncProvider,
     login,
     register,
     sendVerificationCode,

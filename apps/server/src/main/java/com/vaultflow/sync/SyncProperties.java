@@ -1,17 +1,50 @@
 package com.vaultflow.sync;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * 同步网关配置。所有凭据只从环境变量注入，仓库内不保存任何真实密钥。
- * SYNC_PROVIDER=NONE | S3 | GITHUB | GITEE | GITLAB | WEBDAV；未配置凭据时同步接口返回明确错误。
+ * 同步网关配置。环境变量注入的默认值由 Spring 绑定到本单例；
+ * 用户在界面保存的远程同步配置经 SyncConfigService 解析为每请求副本，
+ * 通过 ThreadLocal 覆盖，使既有 5 个适配器无需感知用户态即可读取当前生效配置。
+ * SYNC_PROVIDER=NONE | S3 | GITHUB | GITEE | GITLAB | WEBDAV
  */
 @Data
 @Component
 @ConfigurationProperties(prefix = "sync")
 public class SyncProperties {
+
+    private static final ThreadLocal<SyncProperties> OVERRIDE = new ThreadLocal<>();
+
+    /** 在请求线程内启用用户级配置副本；必须在 finally 中调用 clearOverride()。 */
+    public static void setOverride(SyncProperties override) {
+        if (override == null) OVERRIDE.remove();
+        else OVERRIDE.set(override);
+    }
+
+    public static void clearOverride() {
+        OVERRIDE.remove();
+    }
+
+    private SyncProperties effective() {
+        SyncProperties current = OVERRIDE.get();
+        return current == null ? this : current;
+    }
+
+    /** 基于环境变量默认值生成独立副本，避免切换/保存污染全局单例。 */
+    public SyncProperties freshCopy(ObjectMapper objectMapper) {
+        SyncProperties copy = new SyncProperties();
+        copy.setProvider(provider);
+        copy.setPathPrefix(pathPrefix);
+        copy.setS3(objectMapper.convertValue(s3, S3.class));
+        copy.setGithub(objectMapper.convertValue(github, Github.class));
+        copy.setGitee(objectMapper.convertValue(gitee, Gitee.class));
+        copy.setGitlab(objectMapper.convertValue(gitlab, Gitlab.class));
+        copy.setWebdav(objectMapper.convertValue(webdav, Webdav.class));
+        return copy;
+    }
 
     private String provider = "NONE";
     private String pathPrefix = "notes";
@@ -21,27 +54,59 @@ public class SyncProperties {
     private Gitlab gitlab = new Gitlab();
     private Webdav webdav = new Webdav();
 
-    public boolean isConfigured() {
-        return isConfigured(provider);
+    public String getProvider() {
+        return effective().provider;
     }
 
-    /** 判断指定 provider 的凭据是否齐备（第 8 周：多 provider 配置界面用）。 */
+    public void setProvider(String provider) {
+        effective().provider = provider;
+    }
+
+    public String getPathPrefix() {
+        return effective().pathPrefix;
+    }
+
+    public S3 getS3() {
+        return effective().s3;
+    }
+
+    public Github getGithub() {
+        return effective().github;
+    }
+
+    public Gitee getGitee() {
+        return effective().gitee;
+    }
+
+    public Gitlab getGitlab() {
+        return effective().gitlab;
+    }
+
+    public Webdav getWebdav() {
+        return effective().webdav;
+    }
+
+    public boolean isConfigured() {
+        return isConfigured(getProvider());
+    }
+
+    /** 判断指定 provider 的凭据是否齐备（多 provider 配置界面用）。 */
     public boolean isConfigured(String type) {
         if (type == null) return false;
         if ("S3".equalsIgnoreCase(type)) {
-            return present(s3.getBucket()) && present(s3.getAccessKey()) && present(s3.getSecretKey());
+            return present(getS3().getBucket()) && present(getS3().getAccessKey()) && present(getS3().getSecretKey());
         }
         if ("GITHUB".equalsIgnoreCase(type)) {
-            return present(github.getRepo()) && present(github.getToken());
+            return present(getGithub().getRepo()) && present(getGithub().getToken());
         }
         if ("GITEE".equalsIgnoreCase(type)) {
-            return present(gitee.getRepo()) && present(gitee.getToken());
+            return present(getGitee().getRepo()) && present(getGitee().getToken());
         }
         if ("GITLAB".equalsIgnoreCase(type)) {
-            return present(gitlab.getProject()) && present(gitlab.getToken());
+            return present(getGitlab().getProject()) && present(getGitlab().getToken());
         }
         if ("WEBDAV".equalsIgnoreCase(type)) {
-            return present(webdav.getUrl()) && present(webdav.getUsername()) && present(webdav.getPassword());
+            return present(getWebdav().getUrl()) && present(getWebdav().getUsername()) && present(getWebdav().getPassword());
         }
         return false;
     }

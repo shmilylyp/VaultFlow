@@ -132,3 +132,12 @@ CREATE TABLE IF NOT EXISTS t_billing_account (
   quota_reset_at TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 远程同步配置（按用户持久化；凭据由 CryptoService AES-GCM 加密后落库）
+CREATE TABLE IF NOT EXISTS t_sync_config (
+  user_id VARCHAR(36) PRIMARY KEY,
+  provider VARCHAR(24) NOT NULL DEFAULT 'NONE',
+  settings_json CLOB,
+  encrypted_secrets CLOB,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

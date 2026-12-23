@@ -95,6 +95,60 @@ export interface SyncProviderInfo {
   message: string;
 }
 
+/** 远程同步配置单源视图：仅含脱敏的令牌提示，不含明文凭据 */
+export interface SyncProviderConfigView {
+  repo?: string;
+  project?: string;
+  branch?: string;
+  apiRoot?: string;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  accessKey?: string;
+  url?: string;
+  username?: string;
+  hasToken: boolean;
+  tokenHint: string;
+}
+
+/** 远程同步配置视图（Gitee / GitHub / GitLab / S3 / WebDAV） */
+export interface SyncConfigView {
+  provider: string;
+  /** DB=用户已保存配置；ENV=仅使用服务端环境变量默认值 */
+  source: 'DB' | 'ENV';
+  github: SyncProviderConfigView;
+  gitee: SyncProviderConfigView;
+  gitlab: SyncProviderConfigView;
+  s3: SyncProviderConfigView;
+  webdav: SyncProviderConfigView;
+}
+
+/** 远程同步配置输入；token 留空表示保留已保存的令牌 */
+export interface SyncProviderConfigInput {
+  repo?: string;
+  project?: string;
+  branch?: string;
+  apiRoot?: string;
+  token?: string;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  accessKey?: string;
+  secretKey?: string;
+  url?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface SyncConfigSaveRequest {
+  provider: string;
+  github?: SyncProviderConfigInput;
+  gitee?: SyncProviderConfigInput;
+  gitlab?: SyncProviderConfigInput;
+  s3?: SyncProviderConfigInput;
+  webdav?: SyncProviderConfigInput;
+}
+
 /** 增量拉取结果 */
 export interface SyncPullResult {
   cursor: string;
