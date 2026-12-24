@@ -27,6 +27,15 @@ services:
       APP_RELEASE_URL: "${VF_RELEASE_URL:-https://github.com/shmilylyp/VaultFlow/releases}"
       APP_RELEASE_NOTES: "${VF_RELEASE_NOTES:-}"
       APP_RATE_LIMIT_ENABLED: "${VF_RATE_LIMIT:-true}"
+      APP_CORS_ORIGINS: "${APP_CORS_ORIGINS:-}"
+      APP_MAIL_HOST: "${APP_MAIL_HOST:-smtp.qq.com}"
+      APP_MAIL_PORT: "${APP_MAIL_PORT:-465}"
+      APP_MAIL_USERNAME: "${APP_MAIL_USERNAME:-}"
+      APP_MAIL_PASSWORD: "${APP_MAIL_PASSWORD:-}"
+      APP_MAIL_FROM: "${APP_MAIL_FROM:-}"
+      APP_MAIL_FROM_NAME: "${APP_MAIL_FROM_NAME:-VaultFlow}"
+      APP_MAIL_CODE_TTL_MINUTES: "${APP_MAIL_CODE_TTL_MINUTES:-10}"
+      APP_MAIL_LOG_CODE: "${APP_MAIL_LOG_CODE:-false}"
       APP_UPLOAD_DIR: "/data/vaultflow/uploads"
       SYNC_PROVIDER: "${VF_SYNC_PROVIDER:-NONE}"
       SYNC_PATH_PREFIX: "${VF_SYNC_PATH_PREFIX:-notes}"
@@ -55,5 +64,24 @@ services:
       retries: 5
       start_period: 40s
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: vaultflow-caddy
+    restart: unless-stopped
+    depends_on:
+      - vaultflow-server
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VF_DOMAIN: "${VF_DOMAIN:-vaultflow.shmilylyp.cn}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./apps/miniprogram/dist/build/h5:/srv:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   vaultflow-data:
+  caddy-data:
+  caddy-config:

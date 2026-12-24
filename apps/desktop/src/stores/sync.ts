@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { LoginResponse, SyncChange, SyncConfigSaveRequest, SyncConfigView, SyncProviderInfo, SyncStatus, User } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
+import { getApiBaseUrl } from '../apiBase';
 
 /**
  * 桌面端同步协调（第 3 周）：登录后按游标增量拉取，本地改动批量防抖推送。
@@ -11,7 +12,6 @@ const TOKEN_KEY = 'workbench.token.v1';
 const CURSOR_KEY = 'workbench.sync.cursor.v1';
 const ACCOUNT_KEY = 'vaultflow.account.v1';
 const USER_KEY = 'vaultflow.user.v1';
-const DEFAULT_BASE_URL = 'http://localhost:8080';
 
 const noteStore = useNoteStore();
 const token = ref<string | null>(localStorage.getItem(TOKEN_KEY));
@@ -38,7 +38,7 @@ const localMode = ref(false);
 let retryCount = 0;
 
 const api = new ApiClient({
-  baseUrl: DEFAULT_BASE_URL,
+  baseUrl: getApiBaseUrl(),
   getToken: () => token.value,
 });
 
@@ -83,8 +83,8 @@ function markFailed(error: unknown, action: string): void {
 async function loadStatus(): Promise<void> {
   try {
     status.value = await api.syncStatus();
-  } catch (error) {
-    message.value = `状态获取失败：${errorText(error)}`;
+  } catch {
+    // 本地优先：后端未启动时静默降级为离线态，不打扰登录与写作
   }
 }
 
@@ -92,8 +92,8 @@ async function loadStatus(): Promise<void> {
 async function loadProviders(): Promise<void> {
   try {
     providers.value = await api.listSyncProviders();
-  } catch (error) {
-    message.value = `提供者列表获取失败：${errorText(error)}`;
+  } catch {
+    // 离线静默降级
   }
 }
 

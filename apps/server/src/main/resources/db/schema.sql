@@ -141,3 +141,18 @@ CREATE TABLE IF NOT EXISTS t_sync_config (
   encrypted_secrets CLOB,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 外部 AI 工具个人访问令牌（WorkBuddy/豆包/千问等），仅存 SHA-256 摘要
+CREATE TABLE IF NOT EXISTS t_access_token (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  client VARCHAR(24) NOT NULL DEFAULT 'custom',
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  prefix VARCHAR(16) NOT NULL,
+  scopes VARCHAR(64) NOT NULL DEFAULT 'read',
+  last_used_at TIMESTAMP,
+  revoked_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_token_user ON t_access_token(user_id);

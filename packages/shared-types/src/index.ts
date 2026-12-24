@@ -372,3 +372,35 @@ export interface PageResult<T> {
   page: number;
   size: number;
 }
+
+/** 外部 AI 工具个人访问令牌（PAT） */
+export type ExternalToolId = 'workbuddy' | 'doubao' | 'qwen' | 'cursor' | 'claude' | 'custom';
+export type TokenScope = 'read' | 'write';
+
+export interface AccessTokenView {
+  id: string;
+  name: string;
+  client: ExternalToolId;
+  prefix: string;
+  scopes: TokenScope[];
+  lastUsedAt: string | null;
+  createdAt: string | null;
+  revokedAt?: string | null;
+}
+
+export interface AccessTokenCreateReq {
+  name: string;
+  client: ExternalToolId;
+  scopes: TokenScope[];
+}
+
+export interface AccessTokenCreateResp extends AccessTokenView {
+  /** 明文令牌，仅创建时返回一次 */
+  token: string;
+}
+
+/** MCP / HTTP 工具调用结果 */
+export interface ToolCallResult {
+  content: Array<{ type: string; text: string }>;
+  isError: boolean;
+}

@@ -67,7 +67,8 @@ docker compose up -d --build
 - [用户指南](docs/USER_GUIDE.md)：桌面端 / 小程序 / 同步 / AI / 分享 / 发布
 - [部署手册](docs/DEPLOYMENT.md)：Docker Compose、环境变量、备份升级
 - [BYOK 配置](docs/BYOK.md)：密钥加密、 providers、OCR/ASR/LLM
-- [MCP 接入](docs/MCP.md)：五工具与 JSON-RPC 示例
+- [MCP 接入](docs/MCP.md)：七工具与 JSON-RPC 示例
+- [外部 AI 工具接入](docs/EXTERNAL_AI.md)：WorkBuddy / 豆包 / 千问的 PAT 与 MCP / HTTP 插件配置
 - [API 参考](docs/API.md)：全量端点与响应约定
 - [发布说明](docs/RELEASE_NOTES.md)：v1.0 能力与验证结论
 - [发布后说明](docs/POST_RELEASE.md)：发布信息、交付范围、仓库状态与后续维护

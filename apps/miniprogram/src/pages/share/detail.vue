@@ -104,17 +104,20 @@ function reply(id: string): void {
 .page { padding: 14px; min-height: 100vh; box-sizing: border-box; }
 .gate { padding-top: 100px; text-align: center; }
 .gate-title { font-size: 15px; color: var(--vf-muted); }
-.article { padding: 16px; background: #fff; border-radius: 10px; margin-bottom: 12px; }
-.title { display: block; font-size: 20px; font-weight: 700; margin-bottom: 12px; }
-.comment-box { padding: 16px; background: #fff; border-radius: 10px; }
-.section-title { display: block; font-weight: 600; margin-bottom: 8px; }
-.input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; min-height: 60px; font-size: 13px; }
-.reply-hint { display: block; font-size: 11px; color: #2563eb; margin: 4px 0; }
-.primary { margin: 8px 0; background: var(--vf-primary); color: #fff; font-size: 13px; }
-.comment { padding: 10px 0; border-top: 1px solid #f3f4f6; font-size: 13px; }
+.article {
+  padding: 16px; background: var(--vf-sheet); border: 1px solid var(--vf-line-soft);
+  border-top: 3px solid var(--vf-sky); border-radius: 12px; margin-bottom: 12px; box-shadow: var(--vf-shadow);
+}
+.title { display: block; font-size: 20px; font-weight: 700; color: var(--vf-text); margin-bottom: 12px; }
+.comment-box { padding: 16px; background: var(--vf-sheet); border: 1px solid var(--vf-line-soft); border-radius: 12px; box-shadow: var(--vf-shadow); }
+.section-title { display: block; font-weight: 600; color: var(--vf-text); margin-bottom: 8px; }
+.input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--vf-line); border-radius: 10px; min-height: 60px; font-size: 13px; background: var(--vf-soft); }
+.reply-hint { display: block; font-size: 11px; color: var(--vf-primary-deep); margin: 4px 0; }
+.primary { margin: 8px 0; background: var(--vf-primary-grad); color: #fff; font-size: 13px; border-radius: 10px; }
+.comment { padding: 10px 0; border-top: 1px solid var(--vf-line-soft); font-size: 13px; }
 .comment.child { margin-left: 20px; }
-.author { display: block; font-weight: 600; color: #2563eb; font-size: 12px; }
+.author { display: block; font-weight: 600; color: var(--vf-primary-deep); font-size: 12px; }
 .text { display: block; margin-top: 2px; }
-.reply-btn { float: right; padding: 2px 8px; margin: 0; font-size: 11px; background: #fff; color: #2563eb; }
-.error-tip { color: #dc2626; font-size: 12px; }
+.reply-btn { float: right; padding: 2px 8px; margin: 0; font-size: 11px; background: var(--vf-sea-soft); color: var(--vf-primary-deep); border-radius: 8px; }
+.error-tip { color: var(--vf-danger); background: var(--vf-danger-soft); padding: 8px 10px; border-radius: 8px; font-size: 12px; }
 </style>

@@ -163,28 +163,52 @@ onPullDownRefresh(async () => {
 
 <style scoped>
 .page { padding: 16px; min-height: 100vh; box-sizing: border-box; }
-.gate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 120px; }
-.gate-title { font-size: 20px; font-weight: 700; }
+.gate {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px;
+  background: linear-gradient(180deg, #dff1fb 0%, rgba(255, 255, 255, .9) 100%);
+  border: 1px solid var(--vf-line); border-radius: 14px; box-shadow: var(--vf-shadow);
+}
+.gate-title { font-size: 20px; font-weight: 700; color: var(--vf-primary-deep); }
 .gate-desc { font-size: 13px; color: var(--vf-muted); }
-.capture-bar { display: flex; gap: 10px; margin-bottom: 12px; }
-.capture-btn { flex: 1; background: #fff; color: var(--vf-primary); border-radius: 8px; font-size: 13px; padding: 0 8px; }
+.capture-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+.capture-btn {
+  flex: 1; margin: 0; padding: 0 6px; background: var(--vf-sheet); color: var(--vf-primary-deep);
+  border: 1px solid var(--vf-line); border-radius: 10px; font-size: 12px; box-shadow: var(--vf-shadow);
+}
 .search-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.search-input { flex: 1; height: 38px; padding: 0 12px; background: #fff; border-radius: 8px; font-size: 14px; }
+.search-input {
+  flex: 1; height: 38px; padding: 0 12px; background: var(--vf-sheet);
+  border: 1px solid var(--vf-line); border-radius: 10px; font-size: 14px;
+}
 .count { font-size: 12px; color: var(--vf-muted); }
-.error-tip { padding: 10px; margin-bottom: 10px; color: #dc2626; background: #fef2f2; border-radius: 8px; font-size: 12px; }
+.error-tip { padding: 10px; margin-bottom: 10px; color: var(--vf-danger); background: var(--vf-danger-soft); border-radius: 10px; font-size: 12px; }
 .empty { padding: 60px 0; text-align: center; color: var(--vf-muted); }
 .note-list { display: flex; flex-direction: column; gap: 10px; }
-.note-card { padding: 14px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
-.note-card-hover { background: #f3f4f6; }
-.note-title { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.note-card {
+  padding: 14px; background: var(--vf-sheet); border: 1px solid var(--vf-line-soft);
+  border-radius: 12px; box-shadow: var(--vf-shadow);
+}
+.note-card-hover { background: var(--vf-sea-soft); }
+.note-title { display: block; font-size: 15px; font-weight: 600; color: var(--vf-text); margin-bottom: 6px; }
 .note-excerpt { display: block; font-size: 12px; color: var(--vf-muted); line-height: 1.5; }
 .note-meta { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.tag { font-size: 11px; color: var(--vf-primary); }
+.tag {
+  font-size: 11px; color: var(--vf-leaf);
+  background: var(--vf-leaf-soft); border-radius: 10px; padding: 1px 7px;
+}
 .note-time { margin-left: auto; font-size: 11px; color: var(--vf-muted); }
-.quick-fab { position: fixed; right: 20px; bottom: 30px; padding: 12px 20px; background: var(--vf-primary); color: #fff; border-radius: 24px; font-size: 14px; box-shadow: 0 4px 12px rgba(37,99,235,.3); }
-.quick-panel { position: fixed; left: 16px; right: 16px; bottom: 20px; padding: 14px; background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
-.quick-input { width: 100%; min-height: 80px; padding: 10px; box-sizing: border-box; background: var(--vf-bg); border-radius: 8px; font-size: 14px; }
-.primary { background: var(--vf-primary); color: #fff; border-radius: 8px; font-size: 14px; }
+.quick-fab {
+  position: fixed; right: 20px; bottom: 30px; padding: 12px 20px;
+  background: var(--vf-primary-grad); color: #fff; border-radius: 24px; font-size: 14px;
+  box-shadow: 0 4px 14px rgba(43, 144, 163, .28);
+}
+.quick-panel {
+  position: fixed; left: 16px; right: 16px; bottom: 20px; padding: 14px;
+  background: var(--vf-sheet); border: 1px solid var(--vf-line);
+  border-radius: 14px; box-shadow: var(--vf-shadow-lg);
+}
+.quick-input { width: 100%; min-height: 80px; padding: 10px; box-sizing: border-box; background: var(--vf-soft); border-radius: 10px; font-size: 14px; }
+.primary { background: var(--vf-primary-grad); color: #fff; border-radius: 10px; font-size: 14px; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
 .ghost { background: transparent; color: var(--vf-muted); font-size: 13px; }
 button { margin-top: 8px; }
 </style>

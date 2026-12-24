@@ -68,11 +68,11 @@ async function pushDraft(): Promise<void> {
 <style scoped>
 .page { padding: 12px; min-height: 100vh; box-sizing: border-box; }
 .gate { padding-top: 100px; text-align: center; color: var(--vf-muted); font-size: 14px; }
-.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-.tab { flex: 1; margin: 0; padding: 4px 0; font-size: 10px; background: #fff; color: var(--vf-text); border-radius: 6px; }
-.tab.active { background: #1f2937; color: #fff; }
-.title-input { width: 100%; box-sizing: border-box; padding: 8px; background: #fff; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
-.preview { padding: 12px; background: #fff; border-radius: 10px; min-height: 240px; margin-bottom: 10px; font-size: 13px; }
-.primary { background: var(--vf-primary); color: #fff; font-size: 13px; }
-.error-tip { color: #dc2626; font-size: 12px; margin-top: 8px; }
+.tabs { display: flex; gap: 4px; padding: 3px; margin-bottom: 10px; background: var(--vf-sea-soft); border-radius: 10px; }
+.tab { flex: 1; margin: 0; padding: 5px 0; font-size: 10px; background: transparent; color: var(--vf-muted); border-radius: 7px; }
+.tab.active { background: var(--vf-primary-grad); color: #fff; box-shadow: 0 2px 8px rgba(43, 144, 163, .22); }
+.title-input { width: 100%; box-sizing: border-box; padding: 8px 10px; background: var(--vf-sheet); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 13px; margin-bottom: 10px; }
+.preview { padding: 14px; background: var(--vf-sheet); border: 1px solid var(--vf-line-soft); border-top: 3px solid var(--vf-sky); border-radius: 12px; min-height: 240px; margin-bottom: 12px; font-size: 13px; box-shadow: var(--vf-shadow); }
+.primary { background: var(--vf-primary-grad); color: #fff; font-size: 13px; border-radius: 10px; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
+.error-tip { color: var(--vf-danger); background: var(--vf-danger-soft); padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
 </style>

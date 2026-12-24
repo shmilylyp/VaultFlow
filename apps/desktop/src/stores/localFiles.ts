@@ -1,11 +1,12 @@
 import { ref } from 'vue';
 import { ApiClient } from '@vaultflow/api-sdk';
 import type { Note } from '@vaultflow/shared-types';
+import { getApiBaseUrl } from '../apiBase';
 
 /** 本地文件保存与「打开所在目录」的桌面端共享状态。 */
 const TOKEN_KEY = 'workbench.token.v1';
 const api = new ApiClient({
-  baseUrl: 'http://localhost:8080',
+  baseUrl: getApiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
 });
 

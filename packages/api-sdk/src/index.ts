@@ -1,4 +1,7 @@
 import type {
+  AccessTokenCreateReq,
+  AccessTokenCreateResp,
+  AccessTokenView,
   AgentConfig,
   AiChatStreamRequest,
   AiProviderSaveRequest,
@@ -28,6 +31,7 @@ import type {
   SyncPullResult,
   SyncPushResult,
   SyncStatus,
+  ToolCallResult,
   VersionInfo,
 } from '@vaultflow/shared-types';
 
@@ -380,6 +384,24 @@ export class ApiClient {
 
   callLogs(page = 1, size = 20): Promise<{ records: ApiCallLog[]; total: number }> {
     return this.request(`/api/agent/call-logs?page=${page}&size=${size}`);
+  }
+
+  // ---- 外部 AI 工具接入（PAT + 工具调用）----
+
+  listTokens(): Promise<AccessTokenView[]> {
+    return this.request('/api/tokens');
+  }
+
+  createToken(req: AccessTokenCreateReq): Promise<AccessTokenCreateResp> {
+    return this.request('/api/tokens', { method: 'POST', body: JSON.stringify(req) });
+  }
+
+  revokeToken(id: string): Promise<void> {
+    return this.request(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  callTool(name: string, args: Record<string, unknown> = {}): Promise<ToolCallResult> {
+    return this.request('/api/tools/call', { method: 'POST', body: JSON.stringify({ name, arguments: args }) });
   }
 
   // ---- BYOK AI（第 6 周）----

@@ -1,9 +1,10 @@
 {
-  "name": "VaultFlow",
+  "name": "VaultFlow · 墨流",
   "appid": "",
   "description": "墨流 · 本地优先的 AI 知识与发布工作台",
-  "versionName": "0.1.0",
+  "versionName": "1.0.0",
   "versionCode": "100",
+  "vueVersion": "3",
   "mp-weixin": {
     "appid": "",
     "setting": { "urlCheck": false, "es6": true, "postcss": true },
@@ -12,5 +13,56 @@
   "h5": {
     "title": "VaultFlow · 墨流",
     "router": { "mode": "hash" }
+  },
+  "app-plus": {
+    "darkmode": false,
+    "screenOrientation": ["portrait-primary"],
+    "splashscreen": {
+      "alwaysShowBeforeRender": true,
+      "waiting": true,
+      "autoclose": true,
+      "delay": 0
+    },
+    "distribute": {
+      "android": {
+        "packagename": "com.vaultflow.mobile",
+        "minSdkVersion": "21",
+        "targetSdkVersion": "34",
+        "abiFilters": ["arm64-v8a", "armeabi-v7a"]
+      },
+      "ios": {
+        "appid": "com.vaultflow.mobile",
+        "devices": "iphone",
+        "validArchitectures": ["arm64"],
+        "p12": "",
+        "mobileprovision": "",
+        "password": ""
+      },
+      "icons": {
+        "android": {
+          "hdpi": "public/icons/icon-192.png",
+          "xxhdpi": "public/icons/icon-512.png",
+          "xxxhdpi": "public/icons/icon-512.png"
+        },
+        "ios": {
+          "appstore": "public/icons/icon-1024.png",
+          "iphone": {
+            "app@2x": "public/icons/icon-120.png",
+            "app@3x": "public/icons/apple-touch-icon.png"
+          }
+        }
+      }
+    }
+  },
+  "app-harmony": {
+    "darkmode": false,
+    "distribute": {
+      "bundleName": "com.vaultflow.mobile",
+      "icons": {
+        "foreground": "public/icons/icon-1024-maskable.png",
+        "background": "public/icons/icon-1024-maskable.png"
+      },
+      "signingConfigs": {}
+    }
   }
 }

@@ -51,14 +51,17 @@ onLoad(async (options) => {
 
 <style scoped>
 .page { padding: 16px; min-height: 100vh; box-sizing: border-box; }
-.article { padding: 18px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
-.title { display: block; font-size: 20px; font-weight: 700; margin-bottom: 10px; }
-.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.tag { font-size: 12px; color: var(--vf-primary); }
+.article {
+  padding: 18px; background: var(--vf-sheet); border: 1px solid var(--vf-line-soft);
+  border-top: 3px solid var(--vf-sky); border-radius: 14px; box-shadow: var(--vf-shadow);
+}
+.title { display: block; font-size: 20px; font-weight: 700; color: var(--vf-text); margin-bottom: 10px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.tag { font-size: 12px; color: var(--vf-primary-deep); background: var(--vf-sea-soft); border-radius: 12px; padding: 1px 9px; }
 .time { margin-left: auto; font-size: 11px; color: var(--vf-muted); }
 .body { display: flex; flex-direction: column; }
 .line { font-size: 14px; line-height: 1.9; color: var(--vf-text); word-break: break-all; }
 .empty { padding: 60px 0; text-align: center; color: var(--vf-muted); }
-.empty.error { color: #dc2626; }
-.publish-btn { margin-top: 14px; background: var(--vf-primary); color: #fff; font-size: 13px; }
+.empty.error { color: var(--vf-danger); }
+.publish-btn { margin-top: 14px; background: var(--vf-primary-grad); color: #fff; font-size: 13px; border-radius: 10px; }
 </style>

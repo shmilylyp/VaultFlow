@@ -5,18 +5,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vaultflow.mcp.McpDto;
 import com.vaultflow.mcp.McpService;
+import com.vaultflow.security.AuthScopes;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-/** VaultFlow MCP Server（Streamable HTTP / JSON-RPC 2.0，第 11 周）。
- *  鉴权：Bearer JWT（由 JwtFilter 解析为 userId），与笔记 API 共用账号体系。
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * VaultFlow MCP Server（Streamable HTTP / JSON-RPC 2.0）。
+ * 兼容 WorkBuddy / 豆包 / 千问 / Cursor / Claude Desktop 等 MCP 客户端。
+ * 鉴权：Bearer JWT（全权限）或 vf_pat_ 个人访问令牌（仅本端点与 /api/tools/*，按 scopes 限制）。
  */
 @RestController
 @RequestMapping("/mcp")
 public class McpController {
 
-    private static final String PROTOCOL_VERSION = "2024-11-05";
+    private static final String DEFAULT_PROTOCOL = "2024-11-05";
+    private static final Set<String> SUPPORTED_PROTOCOLS = Set.of(
+            "2024-11-05", "2025-03-26", "2025-06-18");
 
     private final ObjectMapper mapper;
     private final McpService mcpService;
@@ -27,41 +36,71 @@ public class McpController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public McpDto.Response handle(@AuthenticationPrincipal String userId,
-                                  @RequestBody JsonNode body) {
+    public ResponseEntity<?> handle(@AuthenticationPrincipal String userId,
+                                    @RequestBody JsonNode body,
+                                    @RequestHeader(value = "Mcp-Session-Id", required = false) String sessionId) {
         McpDto.Request req;
         try {
             req = mapper.treeToValue(body, McpDto.Request.class);
         } catch (Exception e) {
-            return McpDto.Response.fail(null, -32700, "JSON 解析失败");
+            return json(sessionId, McpDto.Response.fail(null, -32700, "JSON 解析失败"), sessionId);
+        }
+        String method = req.getMethod() == null ? "" : req.getMethod();
+        // JSON-RPC 通知（无 id）不返回响应体，严格 MCP 客户端要求 202 Accepted
+        if (req.getId() == null && method.startsWith("notifications/")) {
+            return ResponseEntity.accepted().build();
         }
         if (!"2.0".equals(req.getJsonrpc())) {
-            return McpDto.Response.fail(req.getId(), -32600, "仅支持 JSON-RPC 2.0");
+            return json(sessionId, McpDto.Response.fail(req.getId(), -32600, "仅支持 JSON-RPC 2.0"), sessionId);
         }
+
+        String effectiveSession = sessionId != null && !sessionId.isBlank() ? sessionId : UUID.randomUUID().toString();
+        McpDto.Response response;
         try {
-            return switch (req.getMethod() == null ? "" : req.getMethod()) {
-                case "initialize" -> McpDto.Response.ok(req.getId(), initialize());
-                case "notifications/initialized" -> McpDto.Response.ok(req.getId(), mapper.createObjectNode());
+            response = switch (method) {
+                case "initialize" -> McpDto.Response.ok(req.getId(), initialize(req.getParams()));
                 case "ping" -> McpDto.Response.ok(req.getId(), mapper.createObjectNode());
-                case "tools/list" -> McpDto.Response.ok(req.getId(), mcpService.toolsList());
+                case "resources/list" -> {
+                    ObjectNode result = mapper.createObjectNode();
+                    result.putArray("resources");
+                    yield McpDto.Response.ok(req.getId(), result);
+                }
+                case "prompts/list" -> {
+                    ObjectNode result = mapper.createObjectNode();
+                    result.putArray("prompts");
+                    yield McpDto.Response.ok(req.getId(), result);
+                }
+                case "tools/list" -> McpDto.Response.ok(req.getId(),
+                        mcpService.toolsList(AuthScopes.canWrite()));
                 case "tools/call" -> McpDto.Response.ok(req.getId(), toolCall(userId, req.getParams()));
-                default -> McpDto.Response.fail(req.getId(), -32601, "未知方法: " + req.getMethod());
+                default -> McpDto.Response.fail(req.getId(), -32601, "未知方法: " + method);
             };
         } catch (IllegalArgumentException e) {
-            return McpDto.Response.fail(req.getId(), -32602, e.getMessage());
+            response = McpDto.Response.fail(req.getId(), -32602, e.getMessage());
         } catch (Exception e) {
-            return McpDto.Response.fail(req.getId(), -32603, "内部错误: " + e.getMessage());
+            response = McpDto.Response.fail(req.getId(), -32603, "内部错误: " + e.getMessage());
         }
+        return json(effectiveSession, response, sessionId);
     }
 
-    private ObjectNode initialize() {
+    private ResponseEntity<McpDto.Response> json(String headerSession, McpDto.Response body, String requestSession) {
+        var builder = ResponseEntity.ok();
+        if (headerSession != null && (requestSession == null || requestSession.isBlank())) {
+            builder.header("Mcp-Session-Id", headerSession);
+        }
+        return builder.body(body);
+    }
+
+    private ObjectNode initialize(JsonNode params) {
+        String requested = params == null ? null : params.path("protocolVersion").asText(null);
+        String version = requested != null && SUPPORTED_PROTOCOLS.contains(requested) ? requested : DEFAULT_PROTOCOL;
         ObjectNode result = mapper.createObjectNode();
-        result.put("protocolVersion", PROTOCOL_VERSION);
+        result.put("protocolVersion", version);
         ObjectNode capabilities = result.putObject("capabilities");
-        capabilities.putObject("tools");
+        capabilities.putObject("tools").put("listChanged", false);
         ObjectNode info = result.putObject("serverInfo");
         info.put("name", "vaultflow-mcp");
-        info.put("version", "0.1.0");
+        info.put("version", "1.0.0");
         return result;
     }
 
@@ -70,6 +109,12 @@ public class McpController {
             throw new IllegalArgumentException("缺少工具名称");
         }
         String name = params.path("name").asText();
+        if (!AuthScopes.canRead()) {
+            throw new IllegalArgumentException("令牌缺少 read 权限");
+        }
+        if (McpService.isWriteTool(name) && !AuthScopes.canWrite()) {
+            throw new IllegalArgumentException("只读令牌不能调用写工具: " + name);
+        }
         JsonNode args = params.path("arguments");
         return mcpService.call(userId, name, args.isMissingNode() ? null : args);
     }

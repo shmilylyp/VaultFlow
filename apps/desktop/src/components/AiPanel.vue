@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import type { AgentConfig, AiChatScene } from '@vaultflow/shared-types';
 import { useAiStore } from '../stores/ai';
+import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
 
 const emit = defineEmits<{
   (e: 'apply', text: string): void;
@@ -16,20 +17,22 @@ const props = defineProps<{
 const {
   input, output, streaming, error, scene, providers, selectedProviderId,
   askResult, asking, agents, billing, callLogs, agentBusy,
-  loadProviders, chat, ask, runScene, mcpConfig,
+  loadProviders, chat, ask, runScene,
   loadAgents, loadBilling, loadCallLogs, saveAgent, deleteAgent, changeBillingMode,
   runAutoTag, runWeeklyReport,
 } = useAiStore();
 
-function copyMcpConfig(): void {
-  const config = mcpConfig();
-  if (navigator.clipboard?.writeText) {
-    void navigator.clipboard.writeText(config).then(() => {
-      error.value = 'MCP 配置已复制到剪贴板';
-    });
-  } else {
-    error.value = config;
-  }
+const {
+  tokens: extTokens, client: extClient, tokenName: extTokenName, writable: extWritable,
+  createdToken: extCreatedToken, notice: extNotice, busy: extBusy,
+  loadTokens: loadExtTokens, createToken: createExtToken, revokeToken: revokeExtToken,
+  copyText: copyExtText, mcpConfig: extMcpConfig, httpSnippet: extHttpSnippet, apiBase: extApiBase,
+} = useExternalTools();
+const currentTool = () => EXTERNAL_TOOLS.find((t) => t.id === extClient.value) ?? EXTERNAL_TOOLS[0];
+
+function openExternal(): void {
+  mode.value = 'external';
+  void loadExtTokens();
 }
 
 const scenes: Array<{ key: AiChatScene; label: string }> = [
@@ -40,7 +43,7 @@ const scenes: Array<{ key: AiChatScene; label: string }> = [
   { key: 'TRANSLATE', label: '翻译' },
 ];
 const localInput = ref('');
-const mode = ref<'chat' | 'ask' | 'agent'>('chat');
+const mode = ref<'chat' | 'ask' | 'agent' | 'external'>('chat');
 
 // 第 12 周 Agent 编辑草稿
 const agentDraft = ref<AgentConfig>({
@@ -89,7 +92,7 @@ function apply(): void {
 <template>
   <aside class="ai-panel">
     <div class="ai-head">
-      <strong>✨ AI 助手</strong>
+      <span class="eyebrow">INTELLIGENCE · 助手</span>
       <select v-model="selectedProviderId" class="ai-model" title="选择模型">
         <option value="">默认模型</option>
         <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.modelName }}</option>
@@ -97,9 +100,10 @@ function apply(): void {
     </div>
 
     <div class="mode-row">
-      <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话 / 写作</button>
-      <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库问答</button>
-      <button class="mode-btn" :class="{ active: mode === 'agent' }" @click="openAgent">Agent/计费</button>
+      <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话</button>
+      <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库</button>
+      <button class="mode-btn" :class="{ active: mode === 'agent' }" @click="openAgent">Agent</button>
+      <button class="mode-btn" :class="{ active: mode === 'external' }" @click="openExternal">外部接入</button>
     </div>
 
     <template v-if="mode === 'chat'">
@@ -186,9 +190,55 @@ function apply(): void {
       </div>
     </template>
 
+    <template v-else-if="mode === 'external'">
+      <p class="scene-hint">用个人访问令牌（PAT）让 WorkBuddy、豆包、千问等调用 VaultFlow 工具。云端工具需 HTTPS 公网地址，本机仅 localhost 可用。</p>
+      <div class="ext-tools">
+        <button
+          v-for="t in EXTERNAL_TOOLS"
+          :key="t.id"
+          class="scene-btn"
+          :class="{ active: extClient === t.id }"
+          @click="extClient = t.id"
+        >{{ t.label }}</button>
+      </div>
+      <div class="ext-card">
+        <strong>{{ currentTool().label }} · {{ currentTool().hint }}</strong>
+        <span class="ext-path">配置位置：{{ currentTool().configPath }}</span>
+        <span class="ext-hint">{{ currentTool().steps }}</span>
+        <span class="ext-path">服务地址：{{ extApiBase }}</span>
+      </div>
+      <div class="ext-form">
+        <input v-model="extTokenName" class="ai-input" placeholder="令牌名称，如 我的豆包" />
+        <label class="ext-check"><input v-model="extWritable" type="checkbox" />允许写入（新建/速记），默认只读</label>
+        <button class="ai-send" :disabled="extBusy" @click="createExtToken">创建访问令牌</button>
+      </div>
+      <div v-if="extCreatedToken" class="ext-token">
+        <strong>新令牌（仅显示一次）</strong>
+        <code>{{ extCreatedToken }}</code>
+        <button class="scene-btn" @click="copyExtText(extCreatedToken, '令牌已复制到剪贴板')">复制令牌</button>
+      </div>
+      <div class="ext-card">
+        <div class="ext-row"><strong>MCP 配置</strong><button class="scene-btn" @click="copyExtText(extMcpConfig(), 'MCP 配置已复制')">复制</button></div>
+        <pre class="ext-code">{{ extMcpConfig() }}</pre>
+        <div class="ext-row"><strong>HTTP 插件模板</strong><button class="scene-btn" @click="copyExtText(extHttpSnippet(), 'HTTP 插件模板已复制')">复制</button></div>
+        <pre class="ext-code">{{ extHttpSnippet() }}</pre>
+      </div>
+      <div class="ext-list">
+        <strong>已有令牌</strong>
+        <div v-for="t in extTokens" :key="t.id" class="ext-item">
+          <span>{{ t.name }} · {{ t.client }}</span>
+          <code>{{ t.prefix }}…</code>
+          <span>{{ t.scopes.join(',') }}</span>
+          <button class="agent-del" :disabled="extBusy" @click="revokeExtToken(t.id)">撤销</button>
+        </div>
+        <div v-if="!extTokens.length" class="agent-empty">尚未创建令牌</div>
+      </div>
+      <div v-if="extNotice" class="ext-notice">{{ extNotice }}</div>
+    </template>
+
     <div v-if="error" class="ai-error">{{ error }}</div>
 
-    <div v-if="mode !== 'agent'" class="ai-input-row">
+    <div v-if="mode === 'chat' || mode === 'ask'" class="ai-input-row">
       <textarea
         v-model="localInput"
         class="ai-input"
@@ -198,54 +248,93 @@ function apply(): void {
       />
       <button class="ai-send" :disabled="streaming || asking || !localInput.trim()" @click="send">发送</button>
       <button v-if="mode === 'chat'" class="ai-apply" :disabled="!output || streaming" @click="apply">应用到笔记</button>
-      <button class="ai-apply" @click="copyMcpConfig">复制 MCP 配置</button>
+      <button class="ai-apply" @click="openExternal">外部 AI 接入</button>
     </div>
   </aside>
 </template>
 
 <style scoped>
-.ai-panel { width: 300px; min-width: 300px; display: flex; flex-direction: column; border-left: 1px solid #e5e7eb; background: #fafafa; padding: 12px; box-sizing: border-box; }
-.ai-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 10px; }
-.ai-model { max-width: 150px; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 11px; background: #fff; }
-.mode-row { display: flex; gap: 5px; margin-bottom: 10px; }
-.mode-btn { flex: 1; padding: 5px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; font-size: 11px; cursor: pointer; }
-.mode-btn.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+.ai-panel { width: 300px; min-width: 300px; display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--line); background: linear-gradient(180deg, var(--sky-2), var(--sheet-soft)); padding: 16px; box-sizing: border-box; }
+.ai-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ai-model { max-width: 152px; height: 28px; padding: 0 7px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; background: var(--sheet); color: var(--ink-2); }
+.mode-row { display: flex; gap: 3px; padding: 3px; margin-bottom: 12px; background: var(--mist); border: 1px solid var(--line); border-radius: 10px; }
+.mode-btn {
+  flex: 1; padding: 6px 2px; border: 0; background: transparent; border-radius: 7px;
+  font-size: 11px; color: var(--ink-3); transition: background .16s ease, color .16s ease;
+}
+.mode-btn:hover { color: var(--sea-deep); }
+.mode-btn.active { background: linear-gradient(135deg, #3aa6b8, #2b90a3); color: #fff; font-weight: 600; box-shadow: 0 2px 7px rgba(43, 144, 163, .22); }
 .scene-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.scene-btn { padding: 3px 10px; border: 1px solid #d1d5db; background: #fff; border-radius: 12px; font-size: 11px; cursor: pointer; }
-.scene-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
-.scene-btn:disabled { opacity: .5; cursor: default; }
-.scene-hint { margin: 8px 0; font-size: 10px; color: #9ca3af; line-height: 1.5; }
-.ai-output { flex: 1; min-height: 120px; overflow-y: auto; padding: 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
-.ai-output.empty { color: #9ca3af; font-style: italic; }
-.ai-error { margin-top: 6px; padding: 6px; background: #fef2f2; color: #dc2626; border-radius: 6px; font-size: 11px; }
+.scene-btn {
+  padding: 4px 10px; border: 1px solid var(--line); background: var(--sheet);
+  border-radius: 20px; font-size: 11px; color: var(--ink-2); transition: all .15s ease;
+}
+.scene-btn:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); }
+.scene-btn.active { background: var(--sea); border-color: var(--sea); color: #fff; }
+.scene-btn:disabled { opacity: .45; }
+.scene-hint { margin: 9px 0; font-size: 10.5px; color: var(--ink-3); line-height: 1.6; }
+.ai-output {
+  flex: 1; min-height: 120px; overflow-y: auto; padding: 12px;
+  background: var(--sheet); border: 1px solid var(--line); border-top: 3px solid var(--sky);
+  border-radius: 12px; font-size: 12px; line-height: 1.75; white-space: pre-wrap;
+  color: var(--ink); box-shadow: var(--shadow-1);
+}
+.ai-output.empty { color: var(--ink-4); font-style: italic; font-family: var(--font-display); }
+.ai-error { margin-top: 8px; padding: 7px 9px; background: #fff4f2; border: 1px solid #f2d5d0; color: #b65445; border-radius: 9px; font-size: 11px; }
 .sources { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 140px; overflow-y: auto; }
-.source-item { padding: 6px 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1.5; }
-.source-item:hover { border-color: #2563eb; }
-.source-index { color: #2563eb; font-weight: 600; margin-right: 4px; }
-.source-title { font-weight: 600; }
-.source-excerpt { display: block; color: #6b7280; margin-top: 2px; }
-.ai-input-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ai-input { width: 100%; min-height: 56px; padding: 8px; box-sizing: border-box; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; resize: vertical; }
-.ai-send, .ai-apply { flex: 1; padding: 5px; border: 0; border-radius: 6px; font-size: 12px; cursor: pointer; }
-.ai-send { background: #2563eb; color: #fff; }
-.ai-apply { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
-.ai-send:disabled, .ai-apply:disabled { opacity: .5; cursor: default; }
+.source-item { padding: 7px 9px; background: var(--sheet); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 11px; line-height: 1.5; transition: border-color .15s ease; }
+.source-item:hover { border-color: var(--sea); }
+.source-index { color: var(--sea); font-family: var(--font-mono); font-weight: 700; margin-right: 5px; }
+.source-title { font-weight: 600; color: var(--ink); }
+.source-excerpt { display: block; color: var(--ink-3); margin-top: 2px; }
+.ai-input-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ai-input { width: 100%; min-height: 58px; padding: 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; resize: vertical; background: var(--sheet); }
+.ai-send, .ai-apply { flex: 1; padding: 7px 8px; border-radius: 9px; font-size: 11.5px; transition: all .15s ease; }
+.ai-send { border: 0; background: linear-gradient(135deg, #3aa6b8, #2b90a3); color: #fff; box-shadow: 0 2px 8px rgba(43, 144, 163, .2); }
+.ai-send:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(43, 144, 163, .28); }
+.ai-apply { border: 1px solid var(--line-strong); background: var(--sheet); color: var(--ink-2); }
+.ai-apply:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); background: var(--sea-soft); }
+.ai-send:disabled, .ai-apply:disabled { opacity: .45; }
 /* 第 12 周 Agent / 计费 / 日志 */
-.billing-box { padding: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 11px; display: flex; flex-direction: column; gap: 5px; }
-.billing-row { display: flex; align-items: center; justify-content: space-between; }
-.agent-actions { display: flex; gap: 5px; margin: 8px 0; }
+.billing-box { padding: 10px 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: 11px; font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
+.billing-row { display: flex; align-items: center; justify-content: space-between; color: var(--ink-2); }
+.billing-row strong { font-family: var(--font-mono); color: var(--sea-deep); }
+.agent-actions { display: flex; gap: 6px; margin: 9px 0; }
 .agent-actions .scene-btn { flex: 1; text-align: center; }
 .agent-list { display: flex; flex-direction: column; gap: 4px; max-height: 100px; overflow-y: auto; }
-.agent-item { display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 11px; cursor: pointer; }
-.agent-name { flex: 1; font-weight: 600; }
-.agent-flags { color: #6b7280; font-size: 10px; }
-.agent-del { border: 0; background: transparent; color: #dc2626; cursor: pointer; font-size: 11px; }
-.agent-empty { font-size: 10px; color: #9ca3af; padding: 4px; }
-.agent-form { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.agent-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--sheet); border: 1px solid var(--line); border-radius: 9px; font-size: 11px; cursor: pointer; }
+.agent-item:hover { border-color: var(--sea); }
+.agent-name { flex: 1; font-weight: 600; color: var(--ink); }
+.agent-flags { color: var(--ink-3); font-size: 10px; }
+.agent-del { border: 0; background: transparent; color: #c96a5b; cursor: pointer; font-size: 11px; }
+.agent-empty { font-size: 10px; color: var(--ink-4); padding: 4px; }
+.agent-form { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .agent-form .ai-input { min-height: 34px; }
-.agent-form-row { display: flex; gap: 12px; font-size: 11px; color: #374151; }
-.log-box { margin-top: 8px; padding: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 10px; max-height: 110px; overflow-y: auto; }
-.log-item { display: grid; grid-template-columns: 40px 52px 1fr 50px 34px; gap: 3px; padding-top: 3px; border-top: 1px solid #f3f4f6; }
-.log-ok { color: #059669; }
-.log-fail { color: #dc2626; }
+.agent-form-row { display: flex; gap: 14px; font-size: 11px; color: var(--ink-2); }
+.log-box { margin-top: 10px; padding: 9px 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 11px; font-size: 10px; max-height: 110px; overflow-y: auto; }
+.log-box strong { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--ink-3); }
+.log-item { display: grid; grid-template-columns: 40px 52px 1fr 50px 34px; gap: 3px; padding-top: 4px; margin-top: 4px; border-top: 1px solid var(--line-soft); font-family: var(--font-mono); color: var(--ink-2); }
+.log-ok { color: var(--leaf); }
+.log-fail { color: #c96a5b; }
+/* 外部 AI 工具接入（PAT + MCP / HTTP 插件） */
+.ext-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.ext-card { margin-top: 9px; padding: 9px 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 11px; display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; color: var(--ink-2); }
+.ext-card strong { color: var(--sea-deep); font-size: 11px; }
+.ext-path { font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); word-break: break-all; }
+.ext-hint { line-height: 1.5; }
+.ext-form { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+.ext-form .ai-input { min-height: 32px; }
+.ext-check { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--ink-2); }
+.ext-token { margin-top: 9px; padding: 9px 10px; background: var(--sea-soft); border: 1px solid var(--sea); border-radius: 11px; display: flex; flex-direction: column; gap: 6px; font-size: 10.5px; }
+.ext-token strong { color: var(--sea-deep); }
+.ext-token code { font-family: var(--font-mono); font-size: 10px; word-break: break-all; color: var(--ink); }
+.ext-row { display: flex; align-items: center; justify-content: space-between; }
+.ext-code { margin: 0; padding: 7px 8px; background: var(--mist); border-radius: 8px; font-family: var(--font-mono); font-size: 9.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 130px; overflow-y: auto; color: var(--ink-2); }
+.ext-list { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; }
+.ext-list > strong { font-size: 10px; color: var(--ink-3); letter-spacing: .06em; }
+.ext-item { display: flex; align-items: center; gap: 5px; padding: 6px 8px; background: var(--sheet); border: 1px solid var(--line); border-radius: 9px; }
+.ext-item span:first-child { flex: 1; color: var(--ink); }
+.ext-item code { font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); }
+.ext-item span:nth-child(3) { font-family: var(--font-mono); font-size: 9px; color: var(--sea-deep); }
+.ext-notice { margin-top: 8px; padding: 7px 9px; background: var(--sea-soft); border: 1px solid var(--line); color: var(--sea-deep); border-radius: 9px; font-size: 10.5px; line-height: 1.5; }
 </style>

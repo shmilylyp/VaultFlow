@@ -175,7 +175,44 @@ await check('api-sdk 注入请求与 SSE 解析', async () => {
   let raised = false;
   try { await unauthorized.syncStatus(); } catch (error) { raised = error instanceof ApiError && error.code === 401; }
   assert(raised, '401 未转换为 ApiError');
-  return `${calls.length} 次请求 + SSE + 401`;
+
+  const extCalls = [];
+  const extClient = new ApiClient({
+    baseUrl: 'http://local.test',
+    fetcher: async (url, init) => {
+      extCalls.push({ url, init });
+      let data = [];
+      if (url.endsWith('/api/tokens') && init.method === 'POST') data = { id: 't1', token: 'vf_pat_demo', prefix: 'vf_pat_demo', scopes: ['read'] };
+      else if (url.endsWith('/api/tokens')) data = [{ id: 't1', prefix: 'vf_pat_demo' }];
+      else if (url.includes('/api/tools/call')) data = { content: [{ type: 'text', text: 'ok' }], isError: false };
+      return { status: 200, json: async () => ({ code: 0, data }) };
+    },
+  });
+  assert((await extClient.createToken({ name: '豆包', client: 'doubao', scopes: ['read'] })).token === 'vf_pat_demo', 'createToken 返回异常');
+  assert((await extClient.listTokens()).length === 1, 'listTokens 返回异常');
+  await extClient.revokeToken('t1');
+  assert(extCalls.some((c) => c.url.endsWith('/api/tokens/t1') && c.init.method === 'DELETE'), 'revokeToken 路径错误');
+  assert((await extClient.callTool('search_notes', { query: '周报' })).isError === false, 'callTool 返回异常');
+  assert(JSON.parse(extCalls.find((c) => c.url.endsWith('/api/tools/call')).init.body).name === 'search_notes', 'callTool 参数错误');
+  return `${calls.length} 次请求 + SSE + 401 + ${extCalls.length} 次外部工具请求`;
+});
+
+await check('外部 AI 工具接入契约', () => {
+  const controller = read('apps/server/src/main/java/com/vaultflow/controller/McpController.java');
+  for (const token of ['Mcp-Session-Id', 'notifications/', 'resources/list', 'prompts/list', 'tools/list', 'tools/call']) {
+    assert(controller.includes(token), `McpController 缺少 ${token}`);
+  }
+  const filter = read('apps/server/src/main/java/com/vaultflow/security/JwtFilter.java');
+  assert(filter.includes('AccessTokenService.PREFIX') && filter.includes('isToolPath'), 'JwtFilter 未限制 PAT 路径');
+  const service = read('apps/server/src/main/java/com/vaultflow/token/AccessTokenService.java');
+  assert(service.includes('MessageDigest.getInstance("SHA-256")'), 'PAT 未使用 SHA-256 摘要');
+  const schema = read('apps/server/src/main/resources/db/schema.sql');
+  assert(schema.includes('CREATE TABLE IF NOT EXISTS t_access_token'), '缺少 t_access_token 建表');
+  const doc = read('docs/EXTERNAL_AI.md');
+  for (const keyword of ['WorkBuddy', '豆包', '千问', '/mcp', '/api/tools/call']) {
+    assert(doc.includes(keyword), `接入文档缺少 ${keyword}`);
+  }
+  return 'PAT / MCP 协议 / HTTP 插件 / 文档';
 });
 
 await check('前后端 API 路径契约', () => {

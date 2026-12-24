@@ -3,7 +3,7 @@
 ## 1. 通用约定
 
 - Base URL：`http://localhost:8080`。
-- 除标注「公开」的接口外，均需 `Authorization: Bearer <JWT>`。
+- 除标注「公开」的接口外，均需 `Authorization: Bearer <JWT>`；外部 AI 工具可用 `Authorization: Bearer <PAT>`（`vf_pat_` 开头），但 PAT 仅限 `/mcp` 与 `/api/tools/*`，不能调用账号 API。
 - 响应包装：`{ "code": 0, "message": "ok", "data": ..., "timestamp": 1730000000000 }`；`code != 0` 为业务错误。
 - 错误：401 登录过期、403 无权限、429 限流、5xx 服务端异常。
 - 限流：进程内 60s 滑动窗口，默认 auth 10 / ai 30 / write 120 次。
@@ -68,7 +68,10 @@
 | GET | `/s/{shareId}` | 公开；内联 Web 阅读页 |
 | GET/POST/DELETE | `/api/publish/drafts` | 草稿箱 |
 | POST | `/api/publish/drafts/{id}/published` | 标记已发布 |
-| POST | `/mcp` | MCP JSON-RPC 2.0，详见 [MCP.md](MCP.md) |
+| GET/POST | `/api/tokens` | 个人访问令牌列表 / 创建（仅 JWT） |
+| DELETE | `/api/tokens/{id}` | 撤销令牌（仅 JWT） |
+| POST | `/api/tools/call` | 简化工具调用 `{name, arguments}`，JWT/PAT 均可 |
+| POST | `/mcp` | MCP JSON-RPC 2.0，详见 [MCP.md](MCP.md) 与 [EXTERNAL_AI.md](EXTERNAL_AI.md) |
 
 ## 6. 返回示例
 

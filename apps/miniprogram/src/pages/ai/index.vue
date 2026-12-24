@@ -145,27 +145,31 @@ function onProviderChange(event: { detail: { value: number | string } }): void {
 <style scoped>
 .page { padding: 16px; min-height: 100vh; box-sizing: border-box; }
 .gate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 120px; }
-.gate-title { font-size: 16px; }
+.gate-title { font-size: 16px; color: var(--vf-muted); }
 .mode-row { display: flex; gap: 8px; margin-bottom: 12px; }
-.mode-btn { flex: 1; margin: 0; background: #fff; color: var(--vf-text); border-radius: 8px; font-size: 12px; }
-.mode-btn.active { background: #1f2937; color: #fff; }
+.mode-btn { flex: 1; margin: 0; background: var(--vf-sheet); color: var(--vf-muted); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 12px; }
+.mode-btn.active { background: var(--vf-primary-grad); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
 .section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .label { font-size: 12px; color: var(--vf-muted); }
 .scene-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.scene-btn { padding: 4px 12px; margin: 0; background: #fff; color: var(--vf-text); border-radius: 14px; font-size: 12px; }
-.scene-btn.active { background: var(--vf-primary); color: #fff; }
-.picker { height: 38px; padding: 0 12px; background: #fff; border-radius: 8px; font-size: 13px; line-height: 38px; }
-.ai-output { min-height: 180px; padding: 12px; margin-bottom: 12px; background: #fff; border-radius: 10px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.scene-btn { padding: 4px 12px; margin: 0; background: var(--vf-sheet); color: var(--vf-text); border: 1px solid var(--vf-line); border-radius: 16px; font-size: 12px; }
+.scene-btn.active { background: var(--vf-primary); color: #fff; border-color: transparent; }
+.picker { height: 38px; padding: 0 12px; background: var(--vf-sheet); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 13px; line-height: 38px; }
+.ai-output {
+  min-height: 180px; padding: 12px; margin-bottom: 12px; background: var(--vf-sheet);
+  border: 1px solid var(--vf-line-soft); border-top: 3px solid var(--vf-sky);
+  border-radius: 12px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; box-shadow: var(--vf-shadow);
+}
 .ai-output.empty { color: var(--vf-muted); }
-.error-tip { padding: 10px; margin-bottom: 10px; color: #dc2626; background: #fef2f2; border-radius: 8px; font-size: 12px; }
-.billing-box { padding: 8px 10px; margin-bottom: 10px; background: #eff6ff; border-radius: 8px; }
-.billing-line { font-size: 11px; color: #1d4ed8; }
+.error-tip { padding: 10px; margin-bottom: 10px; color: var(--vf-danger); background: var(--vf-danger-soft); border-radius: 10px; font-size: 12px; }
+.billing-box { padding: 8px 10px; margin-bottom: 10px; background: var(--vf-sea-soft); border-radius: 10px; }
+.billing-line { font-size: 11px; color: var(--vf-primary-deep); }
 .sources { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.source-item { padding: 8px; background: var(--vf-bg); border-radius: 6px; }
+.source-item { padding: 8px; background: var(--vf-soft); border: 1px solid var(--vf-line-soft); border-radius: 8px; }
 .source-index { color: var(--vf-primary); font-weight: 600; margin-right: 4px; }
-.source-title { font-weight: 600; }
+.source-title { font-weight: 600; color: var(--vf-text); }
 .source-excerpt { display: block; color: var(--vf-muted); font-size: 11px; margin-top: 2px; }
 .input-row { display: flex; flex-direction: column; gap: 8px; }
-.ai-input { width: 100%; min-height: 70px; padding: 10px; box-sizing: border-box; background: #fff; border-radius: 8px; font-size: 14px; }
-.primary { background: var(--vf-primary); color: #fff; border-radius: 8px; font-size: 14px; }
+.ai-input { width: 100%; min-height: 70px; padding: 10px; box-sizing: border-box; background: var(--vf-sheet); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 14px; }
+.primary { background: var(--vf-primary-grad); color: #fff; border-radius: 10px; font-size: 14px; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
 </style>

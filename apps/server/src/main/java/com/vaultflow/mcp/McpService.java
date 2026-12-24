@@ -6,20 +6,26 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vaultflow.dto.NoteDto;
 import com.vaultflow.entity.Note;
+import com.vaultflow.knowledge.KnowledgeDto;
 import com.vaultflow.knowledge.KnowledgeService;
 import com.vaultflow.service.NoteService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
- * VaultFlow 内置 MCP Server（第 11 周）。
- * 暴露标准 MCP Tools：search_notes / read_note / create_note / append_daily_note / list_tags。
- * 用户身份来自 JWT（@AuthenticationPrincipal），工具只能访问自己的笔记。
+ * VaultFlow 内置 MCP Server（第 11 周，外部 AI 工具扩展）。
+ * 暴露标准 MCP Tools 供 WorkBuddy / 豆包 / 千问 / Cursor / Claude 等调用。
+ * 用户身份来自 JWT 或个人访问令牌（PAT），工具只能访问对应用户的笔记，并按 scopes 限制写入。
  */
 @Service
 public class McpService {
+
+    private static final Set<String> WRITE_TOOLS = Set.of("create_note", "append_daily_note");
 
     private final ObjectMapper mapper;
     private final NoteService noteService;
@@ -31,20 +37,34 @@ public class McpService {
         this.knowledgeService = knowledgeService;
     }
 
-    /** 工具清单（MCP tools/list 结构）。 */
-    public ObjectNode toolsList() {
+    public static boolean isWriteTool(String name) {
+        return WRITE_TOOLS.contains(name);
+    }
+
+    /** 工具清单（MCP tools/list 结构）；writable=false 时仅返回只读工具。 */
+    public ObjectNode toolsList(boolean writable) {
         ObjectNode result = mapper.createObjectNode();
         ArrayNode tools = result.putArray("tools");
         tools.add(tool("search_notes", "按关键词检索用户笔记，返回标题、片段与笔记 ID",
                 object("query", "string", "检索关键词").toString()));
+        tools.add(tool("list_notes", "按目录或标签列出用户笔记摘要（不含正文）",
+                "{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\"},\"tag\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"}}}"));
         tools.add(tool("read_note", "按 ID 读取一篇笔记的完整 Markdown 内容",
                 object("noteId", "string", "笔记 ID").toString()));
-        tools.add(tool("create_note", "新建一篇笔记",
-                "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"contentMd\":{\"type\":\"string\"},\"folderId\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"}},\"required\":[\"title\",\"contentMd\"]}"));
-        tools.add(tool("append_daily_note", "向当天 Inbox 笔记追加一条带时间戳的记录（Append 不覆盖）",
-                object("text", "string", "要追加的内容").toString()));
+        tools.add(tool("knowledge_ask", "基于个人笔记库问答，返回带 [编号] 来源引用的答案（需配置 LLM）",
+                object("question", "string", "要提问的问题").toString()));
         tools.add(tool("list_tags", "列出用户所有笔记标签", "{\"type\":\"object\",\"properties\":{}}"));
+        if (writable) {
+            tools.add(tool("create_note", "新建一篇笔记",
+                    "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"contentMd\":{\"type\":\"string\"},\"folderId\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"}},\"required\":[\"title\",\"contentMd\"]}"));
+            tools.add(tool("append_daily_note", "向当天 Inbox 追加一条带时间戳的速记（Append 不覆盖）",
+                    object("text", "string", "要追加的内容").toString()));
+        }
         return result;
+    }
+
+    public ObjectNode toolsList() {
+        return toolsList(true);
     }
 
     private ObjectNode tool(String name, String description, String schemaJson) {
@@ -90,7 +110,9 @@ public class McpService {
     private String execute(String userId, String name, JsonNode args) {
         return switch (name) {
             case "search_notes" -> searchNotes(userId, text(args, "query"));
+            case "list_notes" -> listNotes(userId, args);
             case "read_note" -> readNote(userId, text(args, "noteId"));
+            case "knowledge_ask" -> knowledgeAsk(userId, text(args, "question"));
             case "create_note" -> createNote(userId, args);
             case "append_daily_note" -> appendDaily(userId, text(args, "text"));
             case "list_tags" -> listTags(userId);
@@ -99,13 +121,48 @@ public class McpService {
     }
 
     private String searchNotes(String userId, String query) {
-        List<?> hits = knowledgeService.search(userId, query, 10);
+        List<KnowledgeDto.Hit> hits = knowledgeService.search(userId, query, 10);
         if (hits.isEmpty()) return "未找到相关笔记。";
         StringBuilder sb = new StringBuilder("找到以下笔记：\n");
-        for (Object h : hits) {
-            var hit = (com.vaultflow.knowledge.KnowledgeDto.Hit) h;
+        for (KnowledgeDto.Hit hit : hits) {
             sb.append("- [").append(hit.getNoteId()).append("] ").append(hit.getTitle())
                     .append("：").append(hit.getExcerpt()).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String listNotes(String userId, JsonNode args) {
+        String folderId = text(args, "folderId");
+        String tag = text(args, "tag");
+        int limit = args.path("limit").isNumber() ? Math.min(Math.max(args.path("limit").asInt(), 1), 50) : 20;
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (int page = 1; page <= 20 && count < limit; page++) {
+            var result = noteService.list(userId, page, 100);
+            if (result.getRecords().isEmpty()) break;
+            for (Note note : result.getRecords()) {
+                if (folderId != null && !folderId.isBlank() && !folderId.equals(note.getFolderId())) continue;
+                if (tag != null && !tag.isBlank() && (note.getTags() == null || !note.getTags().contains(tag))) continue;
+                sb.append("- [").append(note.getId()).append("] ").append(note.getTitle())
+                        .append(" (更新于 ").append(note.getUpdatedAt()).append(") 标签:")
+                        .append(nullToEmpty(note.getTags())).append('\n');
+                if (++count >= limit) break;
+            }
+            if (result.getRecords().size() < 100) break;
+        }
+        return count == 0 ? "暂无符合条件的笔记。" : sb.toString();
+    }
+
+    private String knowledgeAsk(String userId, String question) {
+        KnowledgeDto.AskResult answer = knowledgeService.ask(userId, question, 5);
+        StringBuilder sb = new StringBuilder(answer.getAnswer());
+        if (answer.getSources() != null && !answer.getSources().isEmpty()) {
+            sb.append("\n\n来源：");
+            for (int i = 0; i < answer.getSources().size(); i++) {
+                KnowledgeDto.Hit hit = answer.getSources().get(i);
+                sb.append("\n[").append(i + 1).append("] ").append(hit.getTitle())
+                        .append(" (").append(hit.getNoteId()).append(')');
+            }
         }
         return sb.toString();
     }
@@ -127,9 +184,8 @@ public class McpService {
 
     private String appendDaily(String userId, String text) {
         if (text == null || text.isBlank()) throw new IllegalArgumentException("text 不能为空");
-        String title = "速记 " + LocalDate.now().toString();
-        String stamp = java.time.LocalTime.now().withNano(0).toString();
-        // 通过 NoteService 创建独立 Inbox 记录（Append 语义：聚合到当天笔记）
+        String title = "速记 " + LocalDate.now();
+        String stamp = LocalTime.now().withNano(0).toString();
         NoteDto.CreateReq req = new NoteDto.CreateReq();
         req.setTitle(title);
         req.setContentMd("- " + stamp + " " + text);
@@ -140,21 +196,19 @@ public class McpService {
     }
 
     private String listTags(String userId) {
-        // 通过 KnowledgeService 无法列标签，直接读 NoteService 分页提取
-        StringBuilder sb = new StringBuilder();
-        java.util.Set<String> tags = new java.util.TreeSet<>();
+        Set<String> tags = new TreeSet<>();
         for (int page = 1; page <= 20; page++) {
             var result = noteService.list(userId, page, 100);
             if (result.getRecords().isEmpty()) break;
             for (Note note : result.getRecords()) {
-                String raw = nullToEmpty(note.getTags());
-                for (String tag : raw.split(",")) {
+                for (String tag : nullToEmpty(note.getTags()).split(",")) {
                     if (!tag.isBlank()) tags.add(tag.trim());
                 }
             }
             if (result.getRecords().size() < 100) break;
         }
         if (tags.isEmpty()) return "暂无标签。";
+        StringBuilder sb = new StringBuilder();
         tags.forEach(tag -> sb.append("- ").append(tag).append('\n'));
         return sb.toString();
     }

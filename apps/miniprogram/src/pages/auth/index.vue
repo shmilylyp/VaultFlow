@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
 import { useSessionStore } from '../../stores/session';
+import { isCloudBackend } from '../../api/client';
 
 const {
   account, username, password, verificationCode, busy, error, loggedIn,
@@ -41,13 +42,15 @@ async function handleSubmit(): Promise<void> {
       localError.value = '请输入 6 位邮箱验证码';
       return;
     }
-    if (password.value.length < 6) {
-      localError.value = '密码至少需要 6 位';
-      return;
-    }
-    if (password.value !== confirmPassword.value) {
-      localError.value = '两次输入的密码不一致';
-      return;
+    if (!isCloudBackend) {
+      if (password.value.length < 6) {
+        localError.value = '密码至少需要 6 位';
+        return;
+      }
+      if (password.value !== confirmPassword.value) {
+        localError.value = '两次输入的密码不一致';
+        return;
+      }
     }
   } else if (!code && !password.value) {
     localError.value = '请输入密码或邮箱验证码';
@@ -114,7 +117,7 @@ async function requestCode(): Promise<void> {
         </button>
       </view>
       <input v-if="mode === 'register'" v-model="nickname" class="field" placeholder="昵称（可选）" />
-      <view class="password-row">
+      <view v-if="!isCloudBackend || mode === 'login'" class="password-row">
         <input
           v-model="password"
           class="field password-field"
@@ -124,7 +127,7 @@ async function requestCode(): Promise<void> {
         <text class="eye" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</text>
       </view>
       <input
-        v-if="mode === 'register'"
+        v-if="mode === 'register' && !isCloudBackend"
         v-model="confirmPassword"
         class="field"
         :password="!showPassword"
@@ -142,29 +145,35 @@ async function requestCode(): Promise<void> {
 </template>
 
 <style scoped>
-.page { padding: 48px 24px; min-height: 100vh; box-sizing: border-box; }
+.page {
+  padding: 48px 24px; min-height: 100vh; box-sizing: border-box;
+  background: linear-gradient(180deg, #d6edfa 0%, #e6f4fc 30%, #f1f9fd 62%, #f7fbfd 100%);
+}
 .brand { text-align: center; margin-bottom: 28px; }
-.brand-name { font-size: 20px; font-weight: 700; color: #111827; }
+.brand-name { font-size: 20px; font-weight: 700; color: var(--vf-primary-deep); letter-spacing: .04em; }
 .brand-sub { margin-top: 6px; font-size: 12px; color: var(--vf-muted); }
-.card { padding: 22px; background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.card {
+  padding: 22px; background: var(--vf-sheet); border: 1px solid var(--vf-line);
+  border-top: 3px solid var(--vf-sky); border-radius: 14px; box-shadow: var(--vf-shadow-lg);
+}
 .tabs { display: flex; gap: 24px; margin-bottom: 20px; font-size: 15px; color: var(--vf-muted); }
-.tabs .active { color: var(--vf-primary); font-weight: 600; border-bottom: 2px solid var(--vf-primary); padding-bottom: 6px; }
-.title { font-size: 18px; font-weight: 700; color: #111827; }
+.tabs .active { color: var(--vf-primary-deep); font-weight: 600; border-bottom: 2px solid var(--vf-primary); padding-bottom: 6px; }
+.title { font-size: 18px; font-weight: 700; color: var(--vf-text); }
 .desc { margin: 6px 0 18px; font-size: 12px; color: var(--vf-muted); }
-.field { height: 44px; padding: 0 12px; margin-bottom: 14px; background: var(--vf-bg); border-radius: 8px; font-size: 14px; }
+.field { height: 44px; padding: 0 12px; margin-bottom: 14px; background: var(--vf-soft); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 14px; }
 .code-row { position: relative; }
 .code-field { padding-right: 112px; }
 .code-btn {
   position: absolute; right: 1px; top: 0; height: 44px; margin: 0; padding: 0 12px;
-  border: 0; border-radius: 8px; background: #eff6ff; color: var(--vf-primary); font-size: 12px; line-height: 44px;
+  border: 0; border-radius: 10px; background: var(--vf-sea-soft); color: var(--vf-primary-deep); font-size: 12px; line-height: 44px;
 }
-.code-btn[disabled] { color: #9ca3af; background: #f3f4f6; }
+.code-btn[disabled] { color: var(--vf-muted); background: var(--vf-soft); }
 .password-row { position: relative; }
 .password-field { padding-right: 64px; }
 .eye { position: absolute; right: 12px; top: 12px; font-size: 12px; color: var(--vf-primary); z-index: 2; }
-.error { color: #dc2626; font-size: 12px; margin-bottom: 10px; }
-.primary { background: var(--vf-primary); color: #fff; border-radius: 8px; font-size: 14px; }
+.error { color: var(--vf-danger); background: var(--vf-danger-soft); padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-bottom: 10px; }
+.primary { background: var(--vf-primary-grad); color: #fff; border-radius: 10px; font-size: 14px; box-shadow: 0 3px 10px rgba(43, 144, 163, .22); }
 .ghost { margin-top: 12px; background: transparent; color: var(--vf-muted); font-size: 14px; }
-.hint { display: block; margin-bottom: 12px; font-size: 14px; }
+.hint { display: block; margin-bottom: 12px; font-size: 14px; color: var(--vf-text); }
 .tip { display: block; margin-top: 14px; font-size: 12px; color: var(--vf-muted); line-height: 1.6; }
 </style>

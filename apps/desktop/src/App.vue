@@ -14,20 +14,21 @@ import type { ShareLink, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 import { useLocalFiles } from './stores/localFiles';
+import { getApiBaseUrl } from './apiBase';
 
 type MenuKey = 'notes' | 'ai' | 'publish' | 'sync' | 'shares';
 
-const menus: { key: MenuKey; icon: string; label: string }[] = [
-  { key: 'notes', icon: '📝', label: '笔记' },
-  { key: 'ai', icon: '✨', label: 'AI 助手' },
-  { key: 'publish', icon: '🚀', label: '多平台发布' },
-  { key: 'sync', icon: '🔄', label: '同步与本地' },
-  { key: 'shares', icon: '🔗', label: '分享管理' },
+const menus: { key: MenuKey; icon: string; label: string; en: string }[] = [
+  { key: 'notes', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v13a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5zM7 8h6M7 11h6M7 14h4', label: '笔记工作台', en: 'DESK' },
+  { key: 'ai', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6zM15.5 14l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z', label: 'AI 助手', en: 'INTELLIGENCE' },
+  { key: 'publish', icon: 'M4 12.5l8-8 3.5 3.5-8 8L4 17l1-4.5zM11 5.5l3.5 3.5M4 17h12', label: '多平台发布', en: 'PUBLISH' },
+  { key: 'sync', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13', label: '同步与本地', en: 'SYNC' },
+  { key: 'shares', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1', label: '分享管理', en: 'SHARE' },
 ];
 const activeMenu = ref<MenuKey>('notes');
 
 const shareApi = new ApiClient({
-  baseUrl: 'http://localhost:8080',
+  baseUrl: getApiBaseUrl(),
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
 
@@ -90,6 +91,34 @@ const {
 const newTag = ref('');
 const syncSettingsOpen = ref(true);
 
+// 三栏折叠状态（菜单导轨 / 目录标签 / 笔记列表），持久化到 localStorage
+const LAYOUT_KEY = 'vaultflow.layout.v1';
+type LayoutState = {
+  railCollapsed: boolean;
+  sidebarCollapsed: boolean;
+  notesCollapsed: boolean;
+  directoryCollapsed: boolean;
+  tagsCollapsed: boolean;
+};
+const defaultLayout: LayoutState = {
+  railCollapsed: false,
+  sidebarCollapsed: false,
+  notesCollapsed: false,
+  directoryCollapsed: false,
+  tagsCollapsed: false,
+};
+function loadLayout(): LayoutState {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (raw) return { ...defaultLayout, ...(JSON.parse(raw) as Partial<LayoutState>) };
+  } catch { /* 损坏时回退默认布局 */ }
+  return { ...defaultLayout };
+}
+const layout = ref<LayoutState>(loadLayout());
+watch(layout, (value) => {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(value)); } catch { /* 忽略存储受限 */ }
+}, { deep: true });
+
 // 第 16 周：启动检查服务端版本，离线时静默跳过
 const localVersion = __VAULTFLOW_VERSION__;
 const updateInfo = ref<VersionInfo | null>(null);
@@ -135,7 +164,7 @@ async function createShare(): Promise<void> {
   if (!note) return;
   try {
     const s = await shareApi.createShare(note.id, shareType.value, shareType.value === 'PASSWORD' ? sharePassword.value : undefined);
-    shareLink.value = `http://localhost:8080/s/${s.shareId}`;
+    shareLink.value = `${getApiBaseUrl()}/s/${s.shareId}`;
     sharePassword.value = '';
     shares.value = await shareApi.listShares();
   } catch (e) {
@@ -300,25 +329,94 @@ function onBeforeUnload(): void {
   flush();
 }
 
+// 编辑器全屏：隐藏工作台其他区域，并尝试进入浏览器/窗口全屏；Esc 退出
+const editorFullscreen = ref(false);
+async function toggleEditorFullscreen(): Promise<void> {
+  if (editorFullscreen.value) {
+    editorFullscreen.value = false;
+    if (document.fullscreenElement) {
+      try { await document.exitFullscreen(); } catch { /* 忽略退出失败 */ }
+    }
+    window.dispatchEvent(new Event('resize'));
+    return;
+  }
+  editorFullscreen.value = true;
+  try { await document.documentElement.requestFullscreen(); } catch { /* 仅应用内全屏 */ }
+  window.dispatchEvent(new Event('resize'));
+}
+function onFullscreenChange(): void {
+  if (!document.fullscreenElement && editorFullscreen.value) {
+    editorFullscreen.value = false;
+    window.dispatchEvent(new Event('resize'));
+  }
+}
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && editorFullscreen.value) void toggleEditorFullscreen();
+}
+
 onMounted(() => {
   window.addEventListener('beforeunload', onBeforeUnload);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  window.addEventListener('keydown', onGlobalKeydown);
   void loadStatus();
   void checkUpdate();
   if (loggedIn.value) void pull();
 });
-onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload));
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload);
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  window.removeEventListener('keydown', onGlobalKeydown);
+});
 </script>
 
 <template>
   <AuthView v-if="authVisible" />
 
-  <div v-else class="app-shell">
+  <div v-else class="app-shell" :class="{ 'editor-fullscreen': editorFullscreen }">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">◈</span>
-        <span>VaultFlow</span>
+        <span class="brand-seal">◈</span>
+        <span class="brand-word">VaultFlow</span>
+        <span class="brand-cn">墨流</span>
         <span class="brand-sep">/</span>
         <span class="brand-section">{{ activeMenuLabel }}</span>
+      </div>
+      <div class="layout-toggles" aria-label="面板显隐">
+        <button
+          class="layout-btn"
+          :class="{ off: layout.railCollapsed }"
+          :title="layout.railCollapsed ? '展开导航' : '折叠导航'"
+          @click="layout.railCollapsed = !layout.railCollapsed"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+            <path d="M7 3.5v13" />
+          </svg>
+        </button>
+        <template v-if="activeMenu === 'notes'">
+          <button
+            class="layout-btn"
+            :class="{ off: layout.sidebarCollapsed }"
+            :title="layout.sidebarCollapsed ? '展开目录与标签' : '折叠目录与标签'"
+            @click="layout.sidebarCollapsed = !layout.sidebarCollapsed"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              <path d="M9 3.5v13" />
+            </svg>
+          </button>
+          <button
+            class="layout-btn"
+            :class="{ off: layout.notesCollapsed }"
+            :title="layout.notesCollapsed ? '展开笔记列表' : '折叠笔记列表'"
+            @click="layout.notesCollapsed = !layout.notesCollapsed"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+              <path d="M12.5 3.5v13" />
+            </svg>
+          </button>
+        </template>
       </div>
       <div class="topbar-right">
         <span class="save-status" :class="{ saving: saveState === 'saving' }">
@@ -355,28 +453,49 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     </div>
 
     <div class="app-body">
-      <nav class="menu-rail">
+      <nav class="menu-rail" :class="{ collapsed: layout.railCollapsed }">
+        <div class="rail-head">
+          <span class="rail-caption">WORKSPACE</span>
+          <button
+            class="rail-fold"
+            :title="layout.railCollapsed ? '展开导航' : '折叠导航'"
+            @click="layout.railCollapsed = !layout.railCollapsed"
+          >
+            <svg class="fold-chevron" :class="{ folded: layout.railCollapsed }" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.5 5l-5 5 5 5" />
+            </svg>
+          </button>
+        </div>
         <button
           v-for="item in menus"
           :key="item.key"
           class="menu-item"
           :class="{ active: activeMenu === item.key }"
+          :title="layout.railCollapsed ? item.label : undefined"
           @click="gotoMenu(item.key)"
         >
-          <span class="menu-icon">{{ item.icon }}</span>
-          <span>{{ item.label }}</span>
+          <svg class="menu-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path :d="item.icon" />
+          </svg>
+          <span class="menu-text">
+            <span class="menu-label">{{ item.label }}</span>
+            <span class="menu-en">{{ item.en }}</span>
+          </span>
         </button>
-        <div class="rail-foot">v{{ localVersion }}</div>
+        <div class="rail-foot">VAULTFLOW <span>v{{ localVersion }}</span></div>
       </nav>
 
       <main class="menu-content">
         <!-- 笔记页 -->
         <div v-if="activeMenu === 'notes'" class="workspace">
-          <aside class="sidebar">
+          <aside v-if="!layout.sidebarCollapsed" class="sidebar">
             <FolderTree
               :folders="folders"
               :notes="notes"
               :selected-folder-id="selectedFolderId"
+              :collapsed="layout.directoryCollapsed"
+              @update:collapsed="layout.directoryCollapsed = $event"
+              @fold="layout.sidebarCollapsed = true"
               @select="handleFolderSelect"
               @create="createFolder"
               @delete="deleteFolder"
@@ -384,36 +503,77 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <TagBar
               :tags="tagCounts"
               :selected-tag="selectedTag"
+              :collapsed="layout.tagsCollapsed"
+              @update:collapsed="layout.tagsCollapsed = $event"
               @select="handleTagSelect"
             />
           </aside>
+          <button
+            v-else
+            class="collapsed-strip"
+            title="展开目录与标签"
+            @click="layout.sidebarCollapsed = false"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7.5 5l5 5-5 5" />
+            </svg>
+            <span>目录 · 标签</span>
+          </button>
 
           <NoteList
+            v-if="!layout.notesCollapsed"
             :notes="filteredNotes"
             :selected-note-id="selectedNoteId"
             :search-query="searchQuery"
             :folder-paths="folderPaths"
             @select="selectNote"
             @create="handleCreate"
+            @fold="layout.notesCollapsed = true"
             @update:search-query="searchQuery = $event"
           />
+          <button
+            v-else
+            class="collapsed-strip"
+            title="展开笔记列表"
+            @click="layout.notesCollapsed = false"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7.5 5l5 5-5 5" />
+            </svg>
+            <span>笔记列表</span>
+          </button>
 
           <section class="editor-pane">
             <template v-if="selectedNote">
               <div class="editor-header">
-                <input
-                  class="title-input"
-                  :value="selectedNote.title"
-                  placeholder="笔记标题"
-                  @input="handleTitleInput"
-                />
+                <div class="title-block">
+                  <span class="eyebrow">MANUSCRIPT · 手稿</span>
+                  <input
+                    class="title-input"
+                    :value="selectedNote.title"
+                    placeholder="笔记标题"
+                    @input="handleTitleInput"
+                  />
+                </div>
                 <div class="editor-actions">
                   <select :value="selectedNote.folderId ?? ''" title="移动到目录" @change="handleFolderChange">
                     <option value="">未分类</option>
                     <option v-for="(path, id) in folderPaths" :key="id" :value="id">{{ path }}</option>
                   </select>
                   <button class="text-btn" title="保存为本地 .md 文件" :disabled="localFileBusy" @click="handleSaveLocal">存为本地文件</button>
-                  <button v-if="lastFilePath" class="text-btn" title="打开最近保存文件所在目录" :disabled="localFileBusy" @click="handleRevealDir">📂 打开目录</button>
+                  <button v-if="lastFilePath" class="text-btn" title="打开最近保存文件所在目录" :disabled="localFileBusy" @click="handleRevealDir">打开目录</button>
+                  <button
+                    class="fullscreen-btn"
+                    :class="{ active: editorFullscreen }"
+                    :title="editorFullscreen ? '退出全屏（Esc）' : '全屏编辑（Esc 退出）'"
+                    @click="toggleEditorFullscreen"
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path v-if="editorFullscreen" d="M7.5 3v3A1.5 1.5 0 0 1 6 7.5H3M12.5 3v3a1.5 1.5 0 0 0 1.5 1.5h3M17 12.5h-3a1.5 1.5 0 0 0-1.5 1.5v3M3 12.5h3A1.5 1.5 0 0 1 7.5 14v3" />
+                      <path v-else d="M3 7.5V4.5A1.5 1.5 0 0 1 4.5 3h3M12.5 3h3A1.5 1.5 0 0 1 17 4.5v3M17 12.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M7.5 17h-3A1.5 1.5 0 0 1 3 15.5v-3" />
+                    </svg>
+                    <span>{{ editorFullscreen ? '退出全屏' : '全屏' }}</span>
+                  </button>
                   <button class="text-btn" @click="gotoMenu('shares')">分享</button>
                   <button class="danger-btn" title="删除当前笔记" @click="handleDelete">删除</button>
                 </div>
@@ -451,6 +611,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <div v-else-if="activeMenu === 'ai'" class="single-page">
           <div class="page-header">
             <div>
+              <span class="eyebrow">02 / INTELLIGENCE</span>
               <h2>AI 助手</h2>
               <p>流式对话、场景改写、知识库问答与 Agent 计费配置。</p>
             </div>
@@ -485,6 +646,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <div v-else-if="activeMenu === 'publish'" class="single-page">
           <div class="page-header">
             <div>
+              <span class="eyebrow">03 / PUBLISH</span>
               <h2>多平台发布</h2>
               <p>公众号 / 知乎 / 掘金 / CSDN 内联样式排版与草稿箱。</p>
             </div>
@@ -496,12 +658,20 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               </select>
             </label>
           </div>
-          <div v-if="selectedNote" class="panel-frame publish-frame">
-            <PublishPanel
-              :note-id="selectedNote.id"
-              :title="selectedNote.title"
-              :content="selectedNote.contentMd"
-            />
+          <div v-if="selectedNote" class="page-grid publish-grid">
+            <div class="context-card">
+              <div class="context-title">{{ selectedNote.title }}</div>
+              <div class="context-meta">更新于 {{ new Date(selectedNote.updatedAt).toLocaleString('zh-CN') }}</div>
+              <pre class="context-preview">{{ selectedNote.contentMd.slice(0, 1200) || '（空白笔记）' }}</pre>
+              <div class="context-tip">选择平台后复制内联样式 HTML，或直接推送到服务端草稿箱；草稿箱记录显示在排版面板下方。</div>
+            </div>
+            <div class="panel-frame publish-frame">
+              <PublishPanel
+                :note-id="selectedNote.id"
+                :title="selectedNote.title"
+                :content="selectedNote.contentMd"
+              />
+            </div>
           </div>
           <div v-else class="page-empty">请先新建或选择一篇笔记，再进行多平台排版。</div>
         </div>
@@ -510,6 +680,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <div v-else-if="activeMenu === 'sync'" class="single-page">
           <div class="page-header">
             <div>
+              <span class="eyebrow">04 / SYNC &amp; LOCAL</span>
               <h2>同步与本地文件</h2>
               <p>管理同步源、立即同步，以及把笔记保存为本地文件和打开所在目录。</p>
             </div>
@@ -561,6 +732,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <div v-else class="single-page">
           <div class="page-header">
             <div>
+              <span class="eyebrow">05 / SHARE</span>
               <h2>分享管理</h2>
               <p>生成只读分享链接、设置访问密码并管理已创建的链接。</p>
             </div>
@@ -599,153 +771,309 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 </template>
 
 <style scoped>
-.app-shell { display: flex; flex-direction: column; height: 100vh; }
+.app-shell { display: flex; flex-direction: column; height: 100vh; background: linear-gradient(180deg, var(--sky-0) 0%, var(--sky-1) 26%, var(--sky-2) 100%); }
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
-  height: 48px; padding: 0 16px; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto;
+  height: 54px; padding: 0 22px; border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, .82); backdrop-filter: blur(14px);
+  flex: 0 0 auto;
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: #111827; }
-.brand-mark {
-  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px;
-  background: #2563eb; color: #fff; font-size: 14px;
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-seal {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border-radius: 9px; background: linear-gradient(135deg, #5bb8d4 0%, #2b90a3 100%);
+  color: #fff; font-size: 15px; line-height: 1;
+  box-shadow: 0 3px 9px rgba(43, 144, 163, .25);
 }
-.brand-sep { color: #d1d5db; font-weight: 400; }
-.brand-section { color: #6b7280; font-weight: 500; }
-.topbar-right { display: flex; align-items: center; gap: 16px; font-size: 12px; color: #6b7280; }
-.save-status { display: inline-flex; align-items: center; gap: 6px; }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
-.save-status.saving .status-dot { background: #f59e0b; }
-.sync-area { display: flex; align-items: center; gap: 8px; padding-left: 14px; border-left: 1px solid #e5e7eb; }
-.sync-status { color: #059669; }
-.sync-status.offline { color: #9ca3af; }
-.sync-status.error { color: #dc2626; }
+.brand-word {
+  font-family: var(--font-display); font-size: 16px; font-weight: 600;
+  letter-spacing: .09em; color: var(--ink);
+}
+.brand-cn {
+  font-size: 11px; color: var(--leaf); letter-spacing: .12em;
+  padding-left: 10px; border-left: 1px solid var(--line);
+}
+.brand-sep { color: var(--line-strong); font-weight: 400; }
+.brand-section { font-size: 12px; color: var(--ink-3); letter-spacing: .04em; }
+.layout-toggles {
+  display: flex; align-items: center; gap: 4px; margin-left: 22px;
+  padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet-soft);
+}
+.layout-btn {
+  display: grid; place-items: center; width: 28px; height: 24px; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--sea-deep);
+  cursor: pointer; transition: background .16s ease, color .16s ease, opacity .16s ease;
+}
+.layout-btn svg { width: 15px; height: 15px; }
+.layout-btn:hover { background: var(--sea-soft); }
+.layout-btn.off { color: var(--ink-4); opacity: .65; }
+.topbar-right { display: flex; align-items: center; gap: 16px; font-size: 11px; color: var(--ink-3); margin-left: auto; }
+.save-status { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono); }
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--leaf);
+  animation: vf-breathe 3.2s ease-in-out infinite;
+}
+.save-status.saving .status-dot { background: var(--sun); animation-duration: .8s; }
+.sync-area { display: flex; align-items: center; gap: 9px; padding-left: 16px; border-left: 1px solid var(--line); }
+.sync-status { color: var(--leaf-deep); font-weight: 500; }
+.sync-status.offline { color: var(--ink-4); }
+.sync-status.error { color: #c96a5b; }
 .account-chip, .local-chip {
   max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 3px 8px; border-radius: 12px; background: #f3f4f6; color: #4b5563; font-size: 11px;
+  padding: 3px 10px; border-radius: 20px; background: var(--sky-1);
+  border: 1px solid var(--line); color: var(--ink-2); font-size: 11px;
 }
-.local-chip { background: #fffbeb; color: #92400e; }
+.local-chip { background: var(--leaf-soft); border-color: #cce8d6; color: var(--leaf-deep); }
 .sync-btn {
-  height: 26px; border: 0; border-radius: 5px; background: #2563eb; color: #fff;
-  font-size: 12px; padding: 0 10px; cursor: pointer;
+  height: 28px; border: 0; border-radius: 8px;
+  background: linear-gradient(135deg, #3aa6b8 0%, #2b90a3 100%);
+  color: #fff; font-size: 11px; padding: 0 12px;
+  box-shadow: 0 2px 8px rgba(43, 144, 163, .2);
+  transition: transform .16s ease, box-shadow .16s ease;
 }
-.sync-btn:disabled { background: #93c5fd; cursor: default; }
-.text-btn { border: 0; background: transparent; color: #6b7280; font-size: 12px; cursor: pointer; }
-.text-btn:hover { color: #2563eb; }
-.text-btn:disabled { opacity: .45; cursor: default; }
+.sync-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(43, 144, 163, .28); }
+.sync-btn:disabled { background: var(--line); box-shadow: none; color: var(--ink-3); }
+.text-btn {
+  border: 0; background: transparent; color: var(--ink-3); font-size: 11px;
+  padding: 3px 4px; transition: color .16s ease;
+}
+.text-btn:hover { color: var(--sea-deep); }
+.text-btn:disabled { opacity: .45; }
 .notice {
-  flex: 0 0 auto; padding: 5px 16px; background: #eff6ff; color: #1d4ed8;
-  font-size: 12px; cursor: pointer; border-bottom: 1px solid #dbeafe;
+  flex: 0 0 auto; padding: 7px 22px; background: var(--sky-soft); color: #2c6f93;
+  font-size: 12px; cursor: pointer; border-bottom: 1px solid #d2e8f6;
+  animation: vf-fade .2s ease;
 }
 .update-banner {
   flex: 0 0 auto; display: flex; gap: 10px; align-items: center;
-  padding: 6px 16px; background: #fff7ed; color: #9a3412;
-  font-size: 12px; border-bottom: 1px solid #fed7aa;
+  padding: 7px 22px; background: var(--leaf-soft); color: var(--leaf-deep);
+  font-size: 12px; border-bottom: 1px solid #cde6d6;
+  animation: vf-fade .2s ease;
 }
 .update-banner span { flex: 1; }
-.update-banner .text-btn { color: #9a3412; }
+.update-banner .text-btn { color: var(--leaf-deep); }
 .app-body { flex: 1; min-height: 0; display: flex; }
 .menu-rail {
-  width: 132px; flex: 0 0 132px; display: flex; flex-direction: column;
-  padding: 12px 8px; border-right: 1px solid #e5e7eb; background: #f9fafb;
+  width: 178px; flex: 0 0 178px; display: flex; flex-direction: column;
+  padding: 18px 11px 14px; border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78) 0%, rgba(233, 246, 246, .65) 100%);
+  backdrop-filter: blur(10px);
+  transition: width .22s ease, flex-basis .22s ease, padding .22s ease;
 }
+.menu-rail.collapsed { width: 56px; flex-basis: 56px; padding: 14px 8px; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+.rail-caption {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .2em;
+  color: var(--ink-4); padding: 0 10px 8px;
+}
+.rail-fold {
+  display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.rail-fold:hover { background: var(--sea-soft); color: var(--sea-deep); }
+.fold-chevron { width: 15px; height: 15px; transition: transform .22s ease; }
+.fold-chevron.folded { transform: rotate(180deg); }
+.menu-rail.collapsed .rail-caption { display: none; }
+.menu-rail.collapsed .rail-fold { margin: 0 auto 8px; }
 .menu-item {
-  display: flex; align-items: center; gap: 8px; width: 100%; height: 36px;
-  padding: 0 10px; margin-bottom: 4px; border: 0; border-radius: 7px;
-  background: transparent; color: #4b5563; font-size: 12px; text-align: left; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 11px; width: 100%;
+  min-height: 46px; padding: 7px 11px; margin-bottom: 4px; border: 0; border-radius: 11px;
+  background: transparent; color: var(--ink-2); text-align: left;
+  transition: background .18s ease, color .18s ease, transform .16s ease, box-shadow .18s ease;
 }
-.menu-item:hover { background: #eef2f7; }
-.menu-item.active { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
-.menu-icon { font-size: 14px; }
-.rail-foot { margin-top: auto; padding: 0 10px; font-size: 10px; color: #9ca3af; }
+.menu-item:hover { background: rgba(255, 255, 255, .85); color: var(--sea-deep); }
+.menu-item.active {
+  background: linear-gradient(135deg, #3aa4b7 0%, #2c8ea2 100%);
+  color: #fff; box-shadow: 0 4px 14px rgba(43, 144, 163, .24);
+  transform: translateX(1px);
+}
+.menu-rail.collapsed .menu-item { justify-content: center; padding: 0; min-height: 42px; }
+.menu-rail.collapsed .menu-item.active { transform: none; }
+.menu-icon { flex: 0 0 18px; width: 18px; height: 18px; opacity: .78; }
+.menu-item:hover .menu-icon { opacity: 1; color: var(--sea); }
+.menu-item.active .menu-icon { opacity: 1; color: #fff; }
+.menu-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.menu-label { font-size: 12.5px; font-weight: 500; letter-spacing: .03em; }
+.menu-en {
+  font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .14em;
+  color: var(--ink-4); text-transform: uppercase;
+}
+.menu-item.active .menu-en { color: rgba(255, 255, 255, .75); }
+.menu-rail.collapsed .menu-text { display: none; }
+.rail-foot {
+  margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .14em; color: var(--ink-4);
+}
+.rail-foot span { display: block; margin-top: 3px; letter-spacing: .04em; }
+.menu-rail.collapsed .rail-foot { display: none; }
 .menu-content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px 260px minmax(0, 1fr); }
-.sidebar { min-width: 0; overflow-y: auto; border-right: 1px solid #e5e7eb; background: #f9fafb; }
-.editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.workspace { flex: 1; min-height: 0; display: flex; }
+.sidebar {
+  width: 220px; flex: 0 0 220px; min-width: 0; overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(244, 251, 253, .9), rgba(238, 248, 241, .75));
+}
+.collapsed-strip {
+  width: 36px; flex: 0 0 36px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 16px 0; border: 0; border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(244, 251, 253, .9), rgba(238, 248, 241, .75));
+  color: var(--ink-3); cursor: pointer; transition: background .16s ease, color .16s ease;
+}
+.collapsed-strip:hover { background: var(--sea-soft); color: var(--sea-deep); }
+.collapsed-strip svg { width: 16px; height: 16px; flex: 0 0 16px; }
+.collapsed-strip span { writing-mode: vertical-rl; letter-spacing: .24em; font-size: 11px; }
+.editor-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sheet); animation: vf-fade .25s ease; }
+.app-shell.editor-fullscreen .topbar,
+.app-shell.editor-fullscreen .notice,
+.app-shell.editor-fullscreen .update-banner,
+.app-shell.editor-fullscreen .menu-rail { display: none; }
+.app-shell.editor-fullscreen .workspace > :not(.editor-pane) { display: none; }
+.app-shell.editor-fullscreen .editor-header { padding: 18px 36px 14px; }
+.app-shell.editor-fullscreen .tag-editor { padding: 10px 36px; }
+.app-shell.editor-fullscreen .title-input { font-size: 24px; }
+.app-shell.editor-fullscreen .vditor-toolbar { padding: 10px 36px; }
 .editor-header {
-  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
-  border-bottom: 1px solid #f3f4f6; flex: 0 0 auto;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  padding: 15px 24px 12px; border-bottom: 1px solid var(--line-soft); flex: 0 0 auto;
 }
+.title-block { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .title-input {
-  flex: 1; min-width: 0; border: 0; outline: none; font-size: 17px; font-weight: 600; color: #111827;
+  width: 100%; min-width: 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0;
+  background: transparent; outline: none; font-family: var(--font-display);
+  font-size: 21px; font-weight: 600; letter-spacing: .02em; color: var(--ink); padding: 0 0 2px;
 }
-.editor-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.title-input:focus { border-bottom-color: var(--sea); box-shadow: none; }
+.title-input::placeholder { color: var(--ink-4); font-weight: 400; }
+.editor-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding-bottom: 2px; }
+.fullscreen-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--sheet);
+  color: var(--ink-3); font-size: 11px; cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.fullscreen-btn svg { width: 13px; height: 13px; flex: 0 0 13px; }
+.fullscreen-btn:hover { background: var(--sea-soft); border-color: #c6e3ec; color: var(--sea-deep); }
+.fullscreen-btn.active {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(135deg, #3aa4b7 0%, #2c8ea2 100%);
+}
 .editor-actions select {
-  max-width: 160px; height: 28px; border: 1px solid #d1d5db; border-radius: 5px;
-  background: #fff; color: #4b5563; font-size: 12px; padding: 0 6px;
+  max-width: 150px; height: 28px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--sheet-soft); color: var(--ink-2); font-size: 11px; padding: 0 7px;
 }
 .danger-btn {
-  height: 28px; border: 1px solid #fecaca; border-radius: 5px; background: #fff;
-  color: #dc2626; font-size: 12px; cursor: pointer; padding: 0 10px;
+  height: 28px; border: 1px solid #f0d5d2; border-radius: 8px; background: var(--sheet);
+  color: #c96a5b; font-size: 11px; cursor: pointer; padding: 0 10px;
+  transition: background .16s ease, border-color .16s ease;
 }
-.danger-btn:hover { background: #fef2f2; }
+.danger-btn:hover { background: #fff5f3; border-color: #e4a9a1; }
 .tag-editor {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-  padding: 6px 16px; border-bottom: 1px solid #f3f4f6; flex: 0 0 auto;
+  padding: 8px 24px; border-bottom: 1px solid var(--line-soft); flex: 0 0 auto;
 }
 .editable-tag {
-  display: inline-flex; align-items: center; gap: 4px; border-radius: 10px;
-  background: #dbeafe; color: #1d4ed8; font-size: 11px; padding: 2px 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; border-radius: 20px;
+  background: var(--sea-soft); border: 1px solid #cfe8ee;
+  color: var(--sea-deep); font-size: 11px; padding: 2px 9px; cursor: pointer;
+  transition: background .16s ease;
 }
-.tag-remove { opacity: 0.55; }
+.editable-tag:hover { background: #d2ecf1; }
+.tag-remove { opacity: .6; font-family: var(--font-mono); }
 .tag-input {
   flex: 1; min-width: 130px; max-width: 220px; height: 24px;
-  border: 0; outline: none; font-size: 12px; color: #4b5563;
+  border: 0; border-bottom: 1px dashed var(--line-strong); border-radius: 0;
+  background: transparent; outline: none; font-size: 11px; color: var(--ink-2); padding: 0 4px;
 }
+.tag-input:focus { border-bottom-color: var(--sea); box-shadow: none; }
 .empty-editor {
   flex: 1; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 12px; color: #9ca3af;
+  justify-content: center; gap: 14px; color: var(--ink-3);
 }
+.empty-editor::before {
+  content: '◈'; font-size: 34px; color: #b6dbe4; margin-bottom: 4px;
+}
+.empty-editor p { margin: 0; font-family: var(--font-display); font-size: 16px; }
 .primary-btn {
-  border: 0; border-radius: 6px; background: #2563eb; color: #fff;
-  padding: 7px 14px; font-size: 13px; cursor: pointer;
+  border: 0; border-radius: 9px; background: linear-gradient(135deg, #3aa6b8, #2b90a3);
+  color: #fff; padding: 8px 18px; font-size: 12px; cursor: pointer;
+  box-shadow: 0 3px 10px rgba(43, 144, 163, .22);
+  transition: transform .16s ease, box-shadow .16s ease;
 }
-.primary-btn:hover { background: #1d4ed8; }
+.primary-btn:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(43, 144, 163, .28); }
 
-.single-page { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
-.page-header h2 { margin: 0; font-size: 18px; color: #111827; }
-.page-header p { margin: 6px 0 0; font-size: 12px; color: #6b7280; }
-.note-picker { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b7280; }
+.single-page { flex: 1; min-height: 0; overflow-y: auto; padding: 30px 38px 42px; animation: vf-rise .28s ease; }
+.page-header {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+  padding-bottom: 18px; margin-bottom: 24px; border-bottom: 1px solid var(--line);
+}
+.page-header h2 { margin: 4px 0 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: .03em; color: var(--ink); }
+.page-header p { margin: 6px 0 0; font-size: 12px; color: var(--ink-3); }
+.note-picker { display: flex; align-items: center; gap: 9px; font-size: 11px; color: var(--ink-3); }
 .note-picker select {
-  max-width: 260px; height: 32px; padding: 0 8px; border: 1px solid #d1d5db;
-  border-radius: 6px; background: #fff; font-size: 12px; color: #374151;
+  max-width: 260px; height: 32px; padding: 0 10px; border: 1px solid var(--line);
+  border-radius: 9px; background: var(--sheet); font-size: 12px; color: var(--ink-2);
 }
-.page-grid { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.page-grid {
+  display: grid; grid-template-columns: minmax(260px, .85fr) minmax(420px, 1.15fr);
+  gap: 22px; align-items: stretch; max-width: 1280px;
+}
 .context-card {
-  flex: 1; min-width: 260px; max-width: 440px; padding: 16px;
-  border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+  min-width: 0; display: flex; flex-direction: column; padding: 20px;
+  border: 1px solid var(--line); border-top: 3px solid var(--sky);
+  border-radius: var(--radius-lg); background: var(--sheet); box-shadow: var(--shadow-1);
 }
-.context-title { font-size: 15px; font-weight: 600; color: #111827; }
-.context-meta { margin-top: 4px; font-size: 11px; color: #9ca3af; }
+.context-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--ink); }
+.context-meta { margin-top: 4px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
 .context-preview {
-  margin: 14px 0; padding: 10px; max-height: 360px; overflow: auto;
-  border-radius: 6px; background: #f9fafb; font-family: inherit; font-size: 12px;
-  line-height: 1.7; color: #4b5563; white-space: pre-wrap; word-break: break-word;
+  flex: 1; margin: 14px 0; padding: 12px 14px; max-height: calc(100vh - 290px); overflow: auto;
+  border: 1px solid var(--line-soft); border-radius: 10px;
+  background: var(--sheet-soft); font-family: var(--font-mono); font-size: 11px;
+  line-height: 1.8; color: var(--ink-2); white-space: pre-wrap; word-break: break-word;
 }
-.context-tip { font-size: 11px; color: #6b7280; }
-.panel-frame { border-radius: 10px; overflow: hidden; border: 1px solid #e5e7eb; }
-.ai-frame { width: 400px; }
-.publish-frame { width: 560px; max-width: 100%; }
+.context-tip { font-size: 11px; color: var(--ink-3); padding-left: 10px; border-left: 2px solid var(--leaf); }
+.panel-frame { min-width: 0; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow-1); }
 .ai-frame :deep(.ai-panel), .publish-frame :deep(.publish-panel) {
-  width: 100%; min-width: 0; border-left: 0; border: 0; max-height: calc(100vh - 210px); overflow-y: auto;
+  width: 100%; min-width: 0; height: 100%; border-left: 0; border: 0;
+  max-height: calc(100vh - 210px); overflow-y: auto;
+}
+@media (max-width: 900px) {
+  .page-grid { grid-template-columns: 1fr; }
+  .context-preview { max-height: 220px; }
 }
 .section-card {
-  margin-bottom: 18px; padding: 6px 0; background: #fff;
-  border: 1px solid #e5e7eb; border-radius: 10px;
+  margin-bottom: 20px; padding: 6px 0; background: rgba(255, 255, 255, .92);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
 }
-.settings-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px 0; font-size: 13px; }
-.settings-hint { margin: 6px 18px 10px; color: #9ca3af; font-size: 11px; }
+.settings-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px 0; font-size: 13px; }
+.settings-hint { margin: 6px 22px 12px; color: var(--ink-3); font-size: 11px; }
 .provider-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.provider-table th { text-align: left; color: #6b7280; font-weight: 500; padding: 8px 18px; border-bottom: 1px solid #e5e7eb; }
-.provider-table td { padding: 8px 18px; border-bottom: 1px solid #f3f4f6; color: #374151; }
-.provider-table tr.active { background: #eff6ff; }
-.active-tag { margin-left: 6px; padding: 1px 5px; background: #2563eb; color: #fff; border-radius: 8px; font-size: 10px; }
-.mini-btn { margin-right: 6px; padding: 3px 10px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; font-size: 11px; cursor: pointer; }
-.mini-btn:disabled { opacity: .45; cursor: default; }
-.share-create { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 18px; font-size: 12px; color: #4b5563; }
-.share-create select, .share-create input { padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px; }
-.share-link { margin: 0 18px 12px; padding: 8px 10px; background: #eff6ff; color: #1d4ed8; border-radius: 6px; font-size: 12px; cursor: pointer; word-break: break-all; }
-.empty-cell { text-align: center; color: #9ca3af; padding: 22px !important; }
-.page-empty { padding: 40px; text-align: center; color: #9ca3af; font-size: 13px; }
+.provider-table th {
+  text-align: left; color: var(--ink-3); font-family: var(--font-mono); font-size: 10px;
+  font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--sheet-soft);
+}
+.provider-table td { padding: 10px 22px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); }
+.provider-table tbody tr:hover { background: var(--sheet-soft); }
+.provider-table tr.active { background: var(--sea-soft); }
+.provider-table tr.active td:first-child { box-shadow: inset 3px 0 0 var(--sea); color: var(--sea-deep); font-weight: 600; }
+.active-tag { margin-left: 7px; padding: 1px 7px; background: var(--sea); color: #fff; border-radius: 10px; font-size: 9px; letter-spacing: .06em; }
+.mini-btn {
+  margin-right: 6px; padding: 4px 11px; border: 1px solid var(--line-strong);
+  background: var(--sheet); border-radius: 8px; font-size: 11px; color: var(--ink-2);
+  transition: border-color .16s ease, color .16s ease, background .16s ease;
+}
+.mini-btn:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); background: var(--sea-soft); }
+.mini-btn:disabled { opacity: .4; }
+.share-create { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 22px; font-size: 12px; color: var(--ink-2); }
+.share-create select, .share-create input { padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+.share-link {
+  margin: 0 22px 14px; padding: 9px 12px; background: var(--sky-soft);
+  border: 1px dashed #b8dcf0; border-radius: 9px; color: #2c6f93;
+  font-family: var(--font-mono); font-size: 11px; cursor: pointer; word-break: break-all;
+}
+.share-link:hover { background: #dbeeFa; }
+.empty-cell { text-align: center; color: var(--ink-4); padding: 26px !important; font-family: var(--font-display); }
+.page-empty { padding: 48px 20px; text-align: center; color: var(--ink-3); font-family: var(--font-display); font-size: 14px; }
 </style>

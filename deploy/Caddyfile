@@ -1,0 +1,17 @@
+# VaultFlow 公网入口：自动 HTTPS + 静态 H5 + 后端 API 反代
+# VF_DOMAIN 由 docker-compose.yml 注入，默认 vaultflow.shmilylyp.cn
+{$VF_DOMAIN:vaultflow.shmilylyp.cn} {
+	root * /srv
+	encode zstd gzip
+
+	@backend path /api/* /mcp /s/*
+	reverse_proxy @backend vaultflow-server:8080
+
+	try_files {path} /index.html
+	file_server
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+}

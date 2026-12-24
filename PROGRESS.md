@@ -38,3 +38,11 @@
 - 交付：桌面端、小程序/H5、Spring Boot 同步网关、共享 TS 包、部署配置与完整文档。
 - 回归：`pnpm regression` 通过；覆盖 typecheck、三端构建、共享包行为、API 路径契约、Mapper/建表一致性、版本一致性、密钥扫描与 YAML 检查。
 - 已知限制：本机 JDK 8 无法编译 Java 21 后端；Docker 未在本机运行验证。
+
+## 发布后新增：外部 AI 工具接入（2026-12-24）
+- 用户显式需求：让 WorkBuddy、豆包、千问等工具可使用 VaultFlow。
+- 新增个人访问令牌（PAT，`vf_pat_` 前缀，SHA-256 摘要落库，仅允许 `/mcp` 与 `/api/tools/*`，read/write scopes，可撤销）；`JwtFilter` 扩展识别 PAT，JWT 保持全权限。
+- MCP 协议兼容增强：`Mcp-Session-Id`、协议版本协商（2024-11-05/2025-03-26/2025-06-18）、`notifications/initialized` 返回 202、`resources/list`/`prompts/list`、写工具 scope 拦截；工具由 5 个扩至 7 个（增 `list_notes`、`knowledge_ask`）。
+- 新增 `POST /api/tools/call` 供仅支持 HTTP 插件/Function Calling 的平台免握手调用。
+- 桌面端「AI 助手 → 外部接入」：工具选择、令牌创建/撤销、MCP 配置与 HTTP 插件模板一键复制；文档 `docs/EXTERNAL_AI.md`，回归脚本增补契约检查。
+- 验证：`pnpm regression` 全通过；JDK21 `mvn package` + 启动实测 PAT/MCP/HTTP 工具/权限隔离/撤销全链路通过。

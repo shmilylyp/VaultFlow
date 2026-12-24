@@ -3,13 +3,13 @@ import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type {
   AgentConfig, AiChatScene, AiProviderView, ApiCallLog, BillingView, KnowledgeAskResult,
 } from '@vaultflow/shared-types';
+import { getApiBaseUrl } from '../apiBase';
 
 /** 桌面端 AI 助手（第 9 周）：场景化流式对话，模型可按 provider 切换。 */
 const TOKEN_KEY = 'workbench.token.v1';
-const DEFAULT_BASE_URL = 'http://localhost:8080';
 
 const api = new ApiClient({
-  baseUrl: DEFAULT_BASE_URL,
+  baseUrl: getApiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
 });
 
@@ -107,8 +107,8 @@ async function runWeeklyReport(): Promise<void> {
 async function loadProviders(): Promise<void> {
   try {
     providers.value = (await api.listAiProviders()).filter((item) => item.capability === 'LLM');
-  } catch (e) {
-    error.value = `模型列表加载失败：${e instanceof ApiError ? e.message : String(e)}`;
+  } catch {
+    // 本地优先：离线时静默使用默认模型，真正发起对话时再提示网络错误
   }
 }
 
@@ -139,7 +139,7 @@ function mcpConfig(): string {
   return JSON.stringify({
     mcpServers: {
       vaultflow: {
-        url: `${DEFAULT_BASE_URL}/mcp`,
+        url: `${getApiBaseUrl()}/mcp`,
         headers: { Authorization: `Bearer ${token}` },
       },
     },

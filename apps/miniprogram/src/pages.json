@@ -42,9 +42,9 @@
     "pages/notes/index": { "network": "all", "packages": ["pages/capture"] }
   },
   "globalStyle": {
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#eef8fc",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f7fa",
+    "backgroundColor": "#f1f9fd",
     "enablePullDownRefresh": false
   },
   "style": { "app-plus": { "usingComponents": true } }

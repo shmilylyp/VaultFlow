@@ -48,6 +48,9 @@ importers:
 
   apps/miniprogram:
     dependencies:
+      '@tencent-ai/workbuddy-cloud-sdk':
+        specifier: 0.1.4-dev.7a7e653.202612091055
+        version: 0.1.4-dev.7a7e653.202612091055
       '@vaultflow/api-sdk':
         specifier: workspace:*
         version: link:../../packages/api-sdk
@@ -1603,6 +1606,10 @@ packages:
     resolution: {integrity: sha512-vWZwWKQonYVj82KWxLXXfY4v6wao53t+yFaDvwe+widsox7UJ2yJlzM/RKPFRyjNABkg9RTG6m7QprmZuyHk7g==}
     engines: {node: '>= 10'}
     hasBin: true
+
+  '@tencent-ai/workbuddy-cloud-sdk@0.1.4-dev.7a7e653.202612091055':
+    resolution: {integrity: sha512-Lg3Sp+VSzR89XyLUQfvAUBS9XgDoH5wZY6ZVP71xTwjf3YYaJp1rI2NZ5oI/ZeZfTlP2Z77vcgh0fmWuk4/SDA==}
+    engines: {node: '>=18'}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -4858,6 +4865,8 @@ snapshots:
       '@tauri-apps/cli-win32-arm64-msvc': 2.13.1
       '@tauri-apps/cli-win32-ia32-msvc': 2.13.1
       '@tauri-apps/cli-win32-x64-msvc': 2.13.1
+
+  '@tencent-ai/workbuddy-cloud-sdk@0.1.4-dev.7a7e653.202612091055': {}
 
   '@types/estree@1.0.11': {}
 

@@ -7,9 +7,12 @@ const props = defineProps<{
   folders: Folder[];
   notes: Note[];
   selectedFolderId: string | null;
+  collapsed: boolean;
 }>();
 
 const emit = defineEmits<{
+  'update:collapsed': [value: boolean];
+  fold: [];
   select: [id: string | null];
   create: [name: string, parentId: string | null];
   delete: [id: string];
@@ -82,22 +85,47 @@ function cancelCreate(): void {
 watch(creatingUnder, (value) => {
   if (value !== undefined) void nextTick(() => inputEl.value?.focus());
 });
+
+watch(() => props.collapsed, (value) => {
+  if (value) cancelCreate();
+});
 </script>
 
 <template>
   <section class="folder-tree">
     <div class="section-title">
-      <span>目录</span>
-      <button class="icon-btn" title="新建根目录" @click="startCreate(null)">＋</button>
+      <button
+        class="title-toggle"
+        :title="props.collapsed ? '展开目录' : '折叠目录'"
+        @click="emit('update:collapsed', !props.collapsed)"
+      >
+        <svg class="fold-chevron" :class="{ folded: props.collapsed }" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 8l4 4 4-4" />
+        </svg>
+        <span class="eyebrow">DIRECTORY · 目录</span>
+      </button>
+      <div class="title-actions">
+        <button class="icon-btn" title="新建根目录" @click="startCreate(null)">＋</button>
+        <button class="fold-btn" title="向左折叠目录与标签" @click="emit('fold')">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.5 5l-5 5 5 5" />
+          </svg>
+        </button>
+      </div>
     </div>
 
+    <div v-if="!props.collapsed" class="tree-body">
     <button
       class="tree-row root-row"
       :class="{ active: selectedFolderId === null }"
       @click="emit('select', null)"
     >
       <span class="chevron placeholder" />
-      <span class="folder-name">📚 全部笔记</span>
+      <svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 5.5h5l1.5 1.8h8.5v8.7a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" />
+        <path d="M2.5 5.5V4.8a1 1 0 0 1 1-1h3.2l1.3 1.5" />
+      </svg>
+      <span class="folder-name">全部笔记</span>
       <span class="count">{{ totalCount }}</span>
     </button>
 
@@ -105,7 +133,7 @@ watch(creatingUnder, (value) => {
       <div
         class="tree-row"
         :class="{ active: selectedFolderId === row.folder.id }"
-        :style="{ paddingLeft: `${8 + row.depth * 14}px` }"
+        :style="{ paddingLeft: `${10 + row.depth * 14}px` }"
       >
         <button
           class="chevron"
@@ -114,7 +142,15 @@ watch(creatingUnder, (value) => {
           @click="toggle(row.folder.id)"
         >{{ expanded.has(row.folder.id) ? '▾' : '▸' }}</button>
         <button class="folder-label" @click="emit('select', row.folder.id)">
-          <span class="folder-name">{{ expanded.has(row.folder.id) ? '📂' : '📁' }} {{ row.folder.name }}</span>
+          <svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+            <path
+              :d="expanded.has(row.folder.id)
+                ? 'M2.5 6.2a1.5 1.5 0 0 1 1.5-1.5h3.6l1.5 1.8h6.9a1.5 1.5 0 0 1 1.5 1.5v7.3a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z'
+                : 'M2.5 6.2a1.5 1.5 0 0 1 1.5-1.5h3.6l1.5 1.8h6.9a1.5 1.5 0 0 1 1.5 1.5v7.3a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5zM2.5 8.5h15'"
+              :class="{ open: expanded.has(row.folder.id) }"
+            />
+          </svg>
+          <span class="folder-name">{{ row.folder.name }}</span>
           <span class="count">{{ countIn(row.folder.id) }}</span>
         </button>
         <button class="icon-btn" title="在此新建子目录" @click="startCreate(row.folder.id)">＋</button>
@@ -156,45 +192,73 @@ watch(creatingUnder, (value) => {
       <button class="icon-btn" title="确定" @click="confirmCreate">✓</button>
       <button class="icon-btn" title="取消" @click="cancelCreate">×</button>
     </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.folder-tree { padding: 10px 8px; }
+.folder-tree { padding: 14px 10px 10px; }
 .section-title {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 6px 6px; font-size: 12px; color: #6b7280; font-weight: 600;
+  padding: 0 6px 10px;
 }
+.title-actions { display: flex; align-items: center; gap: 2px; }
+.fold-btn {
+  flex: 0 0 22px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.fold-btn:hover { background: var(--sea-soft); color: var(--sea-deep); }
+.fold-btn svg { width: 14px; height: 14px; }
+.title-toggle {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0;
+  border: 0; background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: color .16s ease;
+}
+.title-toggle:hover { color: var(--sea-deep); }
+.fold-chevron { width: 13px; height: 13px; transition: transform .2s ease; }
+.fold-chevron.folded { transform: rotate(-90deg); }
 .tree-row {
-  display: flex; align-items: center; gap: 2px; width: 100%; min-height: 28px;
-  border: 0; border-radius: 6px; background: transparent; color: #374151;
-  padding-right: 6px; font-size: 13px; text-align: left;
+  position: relative;
+  display: flex; align-items: center; gap: 4px; width: 100%; min-height: 32px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--ink-2);
+  padding-right: 4px; font-size: 12.5px; text-align: left;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.tree-row:hover { background: #f3f4f6; }
-.tree-row.active { background: #e8efff; color: #1d4ed8; }
-.root-row { padding-left: 8px; }
+.tree-row:hover { background: rgba(255, 255, 255, .78); }
+.tree-row.active {
+  background: var(--sheet);
+  color: var(--sea-deep);
+  box-shadow: 0 2px 8px rgba(43, 144, 163, .1), inset 3px 0 0 var(--sea);
+}
+.root-row { padding-left: 10px; }
 .chevron {
-  flex: 0 0 18px; border: 0; background: transparent; color: #9ca3af;
-  font-size: 11px; padding: 0; cursor: pointer;
+  flex: 0 0 16px; border: 0; background: transparent; color: var(--ink-4);
+  font-size: 10px; padding: 0; cursor: pointer;
 }
 .chevron.placeholder { cursor: default; visibility: hidden; }
+.folder-icon { flex: 0 0 15px; width: 15px; height: 15px; color: var(--sky); }
+.tree-row.active .folder-icon { color: var(--sea); }
+.folder-icon.open { color: var(--leaf); }
 .folder-label {
   flex: 1; display: flex; align-items: center; justify-content: space-between;
-  gap: 4px; min-width: 0; border: 0; background: transparent; color: inherit;
+  gap: 5px; min-width: 0; border: 0; background: transparent; color: inherit;
   font: inherit; padding: 0; cursor: pointer;
 }
 .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.count { flex: 0 0 auto; font-size: 11px; color: #9ca3af; }
+.count { flex: 0 0 auto; font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); }
 .icon-btn {
-  flex: 0 0 20px; height: 20px; border: 0; border-radius: 4px;
-  background: transparent; color: #6b7280; cursor: pointer; line-height: 1;
+  flex: 0 0 20px; height: 20px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-3); cursor: pointer; line-height: 1;
+  opacity: 0; transition: opacity .15s ease, background .15s ease, color .15s ease;
 }
-.icon-btn:hover { background: #e5e7eb; }
-.icon-btn.danger:hover { color: #dc2626; }
-.create-row { padding: 3px 6px 3px 22px; }
+.tree-row:hover .icon-btn, .tree-row.active .icon-btn, .section-title .icon-btn { opacity: 1; }
+.icon-btn:hover { background: var(--sea-soft); color: var(--sea-deep); }
+.icon-btn.danger:hover { color: #c96a5b; background: #fff1ee; }
+.create-row { padding: 4px 6px 4px 22px; }
 .name-input {
-  flex: 1; min-width: 0; height: 24px; border: 1px solid #d1d5db;
-  border-radius: 4px; padding: 0 6px; font-size: 12px; outline: none;
+  flex: 1; min-width: 0; height: 26px; border: 1px solid var(--line-strong);
+  border-radius: 7px; padding: 0 7px; font-size: 12px; outline: none;
 }
-.name-input:focus { border-color: #3b82f6; }
+.name-input:focus { border-color: var(--sea); }
 </style>

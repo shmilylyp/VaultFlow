@@ -1,10 +1,12 @@
 <script setup lang="ts">
-defineProps<{
+const props = defineProps<{
   tags: { name: string; count: number }[];
   selectedTag: string | null;
+  collapsed: boolean;
 }>();
 
 const emit = defineEmits<{
+  'update:collapsed': [value: boolean];
   select: [name: string | null];
 }>();
 </script>
@@ -12,14 +14,23 @@ const emit = defineEmits<{
 <template>
   <section class="tag-bar">
     <div class="section-title">
-      <span>标签</span>
+      <button
+        class="title-toggle"
+        :title="props.collapsed ? '展开标签' : '折叠标签'"
+        @click="emit('update:collapsed', !props.collapsed)"
+      >
+        <svg class="fold-chevron" :class="{ folded: props.collapsed }" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 8l4 4 4-4" />
+        </svg>
+        <span class="eyebrow">TAGS · 标签</span>
+      </button>
       <button
         v-if="selectedTag"
         class="clear-btn"
         @click="emit('select', null)"
       >清除筛选</button>
     </div>
-    <div class="tag-list">
+    <div v-if="!props.collapsed" class="tag-list">
       <button
         v-for="tag in tags"
         :key="tag.name"
@@ -36,20 +47,26 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.tag-bar { padding: 10px 8px; border-top: 1px solid #e5e7eb; }
-.section-title {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 6px 6px; font-size: 12px; color: #6b7280; font-weight: 600;
+.tag-bar { padding: 14px 12px 16px; border-top: 1px solid var(--line); }
+.section-title { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+.title-toggle {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0;
+  border: 0; background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: color .16s ease;
 }
-.clear-btn { border: 0; background: transparent; color: #2563eb; font-size: 11px; cursor: pointer; }
-.tag-list { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 4px; }
+.title-toggle:hover { color: var(--sea-deep); }
+.fold-chevron { width: 13px; height: 13px; transition: transform .2s ease; }
+.fold-chevron.folded { transform: rotate(-90deg); }
+.clear-btn { border: 0; background: transparent; color: var(--sea); font-size: 10px; cursor: pointer; }
+.clear-btn:hover { text-decoration: underline; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px; }
 .tag-item {
-  display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e5e7eb;
-  border-radius: 12px; background: #fff; color: #4b5563; font-size: 11px;
-  padding: 3px 8px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d4e8e9;
+  border-radius: 20px; background: var(--sheet); color: var(--ink-2); font-size: 11px;
+  padding: 3px 10px; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease, transform .15s ease;
 }
-.tag-item:hover { border-color: #93c5fd; }
-.tag-item.active { background: #2563eb; border-color: #2563eb; color: #fff; }
-.tag-count { opacity: 0.6; }
-.empty-hint { font-size: 11px; color: #9ca3af; padding: 2px 4px; }
+.tag-item:hover { border-color: var(--sea); color: var(--sea-deep); transform: translateY(-1px); }
+.tag-item.active { background: linear-gradient(135deg, #3aa6b8, #2b90a3); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(43, 144, 163, .22); }
+.tag-count { font-family: var(--font-mono); font-size: 9px; opacity: .7; }
+.empty-hint { font-size: 11px; color: var(--ink-4); padding: 2px 4px; }
 </style>

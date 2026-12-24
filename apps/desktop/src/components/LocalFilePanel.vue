@@ -59,7 +59,7 @@ async function handleReveal(): Promise<void> {
         {{ busy ? '处理中…' : '保存当前笔记' }}
       </button>
       <button class="secondary-btn" :disabled="busy || notes.length === 0" @click="handleExport">导出全部笔记</button>
-      <button class="secondary-btn" :disabled="busy || !lastFilePath" @click="handleReveal">📂 打开所在目录</button>
+      <button class="secondary-btn" :disabled="busy || !lastFilePath" @click="handleReveal">打开所在目录</button>
     </div>
 
     <div v-if="lastFilePath" class="last-file">
@@ -72,34 +72,37 @@ async function handleReveal(): Promise<void> {
 </template>
 
 <style scoped>
-.local-file-panel { padding: 24px; max-width: 820px; }
-.panel-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
-.panel-head h3 { margin: 0; font-size: 17px; color: #111827; }
-.panel-head p { margin: 6px 0 0; font-size: 12px; color: #6b7280; }
-.badge { padding: 3px 8px; border-radius: 6px; background: #dbeafe; color: #1d4ed8; font-size: 10px; font-weight: 700; }
-.login-tip { margin-bottom: 16px; padding: 10px 12px; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 12px; }
+.local-file-panel { padding: 24px 28px 28px; max-width: 820px; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.panel-head h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--ink); }
+.panel-head p { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.6; }
+.badge { padding: 3px 9px; border: 1px solid #cce8d6; border-radius: 20px; background: var(--leaf-soft); color: var(--leaf-deep); font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: .14em; }
+.login-tip { margin-bottom: 16px; padding: 10px 12px; border-radius: 10px; background: var(--sky-soft); border: 1px solid #d2e8f6; color: #2c6f93; font-size: 12px; }
 .dir-field { display: grid; gap: 6px; }
-.dir-field span { font-size: 12px; font-weight: 600; color: #374151; }
+.dir-field span { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
 .dir-field input {
-  height: 38px; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 7px;
-  font-size: 13px; color: #111827; outline: none;
+  height: 39px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px;
+  font-size: 12.5px; color: var(--ink); outline: none; background: var(--sheet-soft);
 }
-.dir-field input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
-.default-hint { margin-top: 6px; font-size: 11px; color: #9ca3af; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.dir-field input:focus { border-color: var(--sea); background: var(--sheet); }
+.default-hint { margin-top: 6px; font-size: 11px; color: var(--ink-4); }
+.actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
 .primary-btn, .secondary-btn {
-  height: 36px; padding: 0 16px; border-radius: 7px; font-size: 13px; cursor: pointer;
+  height: 36px; padding: 0 16px; border-radius: 9px; font-size: 12px; cursor: pointer;
+  transition: all .15s ease;
 }
-.primary-btn { border: 0; background: #2563eb; color: #fff; font-weight: 600; }
-.primary-btn:hover { background: #1d4ed8; }
-.secondary-btn { border: 1px solid #d1d5db; background: #fff; color: #374151; }
-.secondary-btn:hover { background: #f9fafb; }
-.primary-btn:disabled, .secondary-btn:disabled { opacity: .5; cursor: default; }
+.primary-btn { border: 0; background: linear-gradient(135deg, #3aa6b8, #2b90a3); color: #fff; font-weight: 600; box-shadow: 0 3px 10px rgba(43, 144, 163, .22); }
+.primary-btn:hover:not(:disabled) { box-shadow: 0 5px 14px rgba(43, 144, 163, .28); }
+.secondary-btn { border: 1px solid var(--line-strong); background: var(--sheet); color: var(--ink-2); }
+.secondary-btn:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); background: var(--sea-soft); }
+.primary-btn:disabled, .secondary-btn:disabled { opacity: .45; }
 .last-file {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px;
-  padding: 10px 12px; border-radius: 7px; background: #f9fafb; font-size: 12px; color: #6b7280;
+  padding: 10px 12px; border-radius: 10px; background: var(--sheet-soft);
+  border: 1px solid var(--line-soft); font-size: 11.5px; color: var(--ink-3);
 }
-.last-file code { color: #111827; word-break: break-all; }
-.link-btn { border: 0; background: transparent; color: #2563eb; font-size: 12px; cursor: pointer; }
-.status { margin-top: 12px; font-size: 12px; color: #059669; word-break: break-all; }
+.last-file code { font-family: var(--font-mono); font-size: 11px; color: var(--ink); word-break: break-all; }
+.link-btn { border: 0; background: transparent; color: var(--sea); font-size: 11.5px; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.status { margin-top: 12px; font-size: 12px; color: var(--leaf-deep); word-break: break-all; }
 </style>

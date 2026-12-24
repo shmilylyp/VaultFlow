@@ -123,13 +123,17 @@ async function save(): Promise<void> {
 <style scoped>
 .page { padding: 16px; min-height: 100vh; box-sizing: border-box; }
 .gate { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 120px; }
-.gate-title { font-size: 16px; }
-.section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.gate-title { font-size: 16px; color: var(--vf-muted); }
+.section {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px;
+  background: var(--vf-sheet); border: 1px solid var(--vf-line-soft);
+  border-radius: 12px; box-shadow: var(--vf-shadow);
+}
 .preview { width: 100%; border-radius: 10px; margin-top: 8px; }
 .label { font-size: 13px; color: var(--vf-muted); }
-.input, .picker { height: 40px; padding: 0 12px; background: #fff; border-radius: 8px; font-size: 14px; line-height: 40px; }
-.result-input { width: 100%; min-height: 160px; padding: 10px; box-sizing: border-box; background: #fff; border-radius: 8px; font-size: 14px; }
-.error-tip { padding: 10px; margin-bottom: 12px; color: #dc2626; background: #fef2f2; border-radius: 8px; font-size: 12px; }
+.input, .picker { height: 40px; padding: 0 12px; background: var(--vf-soft); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 14px; line-height: 40px; }
+.result-input { width: 100%; min-height: 160px; padding: 10px; box-sizing: border-box; background: var(--vf-soft); border: 1px solid var(--vf-line); border-radius: 10px; font-size: 14px; }
+.error-tip { padding: 10px; margin-bottom: 12px; color: var(--vf-danger); background: var(--vf-danger-soft); border-radius: 10px; font-size: 12px; }
 .hint { padding: 30px 10px; text-align: center; color: var(--vf-muted); font-size: 13px; line-height: 1.7; }
-.primary { background: var(--vf-primary); color: #fff; border-radius: 8px; font-size: 14px; }
+.primary { background: var(--vf-primary-grad); color: #fff; border-radius: 10px; font-size: 14px; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
 </style>

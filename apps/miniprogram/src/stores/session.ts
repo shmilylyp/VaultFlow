@@ -1,5 +1,8 @@
 import { computed, ref } from 'vue';
-import { api, TOKEN_KEY } from '../api/client';
+import { api, isCloudBackend, TOKEN_KEY } from '../api/client';
+// #ifdef H5
+import { cloudLogout, restoreCloudSession } from '../api/cloudClient';
+// #endif
 
 /** 小程序登录态：Token 存本地，和桌面端共用后端 JWT（邮箱注册/登录 + 邮箱验证码）。 */
 const token = ref<string>(uni.getStorageSync<string>(TOKEN_KEY) || '');
@@ -78,7 +81,7 @@ async function register(nickname = ''): Promise<boolean> {
     error.value = '请输入 6 位邮箱验证码';
     return false;
   }
-  if (password.value.length < 6) {
+  if (!isCloudBackend && password.value.length < 6) {
     error.value = '密码至少需要 6 位';
     return false;
   }
@@ -101,14 +104,28 @@ async function register(nickname = ''): Promise<boolean> {
   }
 }
 
-function logout(): void {
+async function logout(): Promise<void> {
   token.value = '';
   uni.removeStorageSync(TOKEN_KEY);
+  // #ifdef H5
+  if (isCloudBackend) await cloudLogout().catch(() => undefined);
+  // #endif
+}
+
+/** 云端模式下从 WorkBuddy Auth 恢复登录态；失败则保持未登录。 */
+async function restoreSession(): Promise<void> {
+  // #ifdef H5
+  if (!isCloudBackend) return;
+  try {
+    const restored = await restoreCloudSession();
+    if (restored) applySession({ token: restored.token }, restored.username);
+  } catch { /* 未登录时忽略 */ }
+  // #endif
 }
 
 export function useSessionStore() {
   return {
     token, account, username, password, verificationCode, busy, error, loggedIn,
-    login, register, sendVerificationCode, logout,
+    login, register, sendVerificationCode, logout, restoreSession,
   };
 }
