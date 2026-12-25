@@ -65,17 +65,19 @@ jobs:
           fi
 
       - name: Configure Apple Developer ID signing
-        if: startsWith(matrix.platform, 'macos') && secrets.APPLE_SIGNING_IDENTITY != ''
+        if: startsWith(matrix.platform, 'macos')
         shell: bash
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
-          node -e "
-          const fs=require('fs');const p='apps/desktop/src-tauri/tauri.conf.json';
-          const c=JSON.parse(fs.readFileSync(p,'utf8'));
-          c.bundle.macOS.signingIdentity=process.env.APPLE_SIGNING_IDENTITY;
-          fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');
-          "
+          if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            node -e "
+            const fs=require('fs');const p='apps/desktop/src-tauri/tauri.conf.json';
+            const c=JSON.parse(fs.readFileSync(p,'utf8'));
+            c.bundle.macOS.signingIdentity=process.env.APPLE_SIGNING_IDENTITY;
+            fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');
+            "
+          fi
 
       - name: Build installer
         uses: tauri-apps/tauri-action@v1
