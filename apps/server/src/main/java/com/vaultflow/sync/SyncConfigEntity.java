@@ -1,6 +1,7 @@
 package com.vaultflow.sync;
 
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
@@ -11,7 +12,8 @@ import java.time.LocalDateTime;
 @TableName("t_sync_config")
 public class SyncConfigEntity {
 
-    @TableField("user_id")
+    /** 每个用户仅一条同步配置，user_id 即主键。 */
+    @TableId("user_id")
     private String userId;
 
     private String provider;

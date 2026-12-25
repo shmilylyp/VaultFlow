@@ -75,11 +75,68 @@ public class SyncConfigService {
         applyInput(current.getS3(), req.getS3());
         applyInput(current.getWebdav(), req.getWebdav());
 
+        validateInput(provider, current, req);
         if (!"NONE".equals(provider) && !current.isConfigured(provider)) {
-            throw new IllegalArgumentException("请填写 " + provider + " 的仓库/项目与访问令牌");
+            throw new IllegalArgumentException("请填写 " + provider + " 的仓库/项目与访问令牌；令牌留空表示沿用已保存令牌");
         }
         persist(userId, current);
         return view(userId);
+    }
+
+    /** 保存前校验字段语义，避免把仓库克隆地址误填到 API 地址等常见错误。 */
+    private static void validateInput(String provider, SyncProperties current, SyncConfigDto.SaveReq req) {
+        if ("GITEE".equals(provider) || req.getGitee() != null) {
+            validateApiRoot(current.getGitee().getApiRoot(), "https://gitee.com/api/v5");
+            validateRepo(current.getGitee().getRepo(), "Gitee「仓库」");
+        }
+        if ("GITHUB".equals(provider) || req.getGithub() != null) {
+            validateRepo(current.getGithub().getRepo(), "GitHub「仓库」");
+        }
+        if ("GITLAB".equals(provider) || req.getGitlab() != null) {
+            validateApiRoot(current.getGitlab().getApiRoot(), "https://gitlab.com/api/v4");
+            validateRepo(current.getGitlab().getProject(), "GitLab「项目」");
+        }
+        if ("S3".equals(provider) || req.getS3() != null) {
+            validateHttpUrl(current.getS3().getEndpoint(), "S3「Endpoint」");
+        }
+        if ("WEBDAV".equals(provider) || req.getWebdav() != null) {
+            validateHttpUrl(current.getWebdav().getUrl(), "WebDAV「URL」");
+        }
+    }
+
+    private static void validateApiRoot(String value, String example) {
+        if (value == null || value.isBlank()) return;
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains(".git")) {
+            throw new IllegalArgumentException("「API 地址」不能填写仓库克隆地址（.git），应填 REST API 根地址，例如 " + example);
+        }
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            throw new IllegalArgumentException("「API 地址」需以 http:// 或 https:// 开头，例如 " + example);
+        }
+        String path;
+        try {
+            path = java.net.URI.create(value).getPath();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("「API 地址」格式不正确，例如 " + example);
+        }
+        int segments = path == null ? 0 : (int) java.util.Arrays.stream(path.split("/")).filter(s -> !s.isEmpty()).count();
+        if (segments > 2) {
+            throw new IllegalArgumentException("「API 地址」应为 REST API 根地址，例如 " + example + "，不要填仓库页面或克隆地址");
+        }
+    }
+
+    private static void validateRepo(String value, String label) {
+        if (value == null || value.isBlank()) return;
+        if (value.contains("://") || value.endsWith(".git") || !value.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
+            throw new IllegalArgumentException(label + "需填 owner/repo（不含 https:// 与 .git），例如 gaoshuai0419/vault-flow");
+        }
+    }
+
+    private static void validateHttpUrl(String value, String label) {
+        if (value == null || value.isBlank()) return;
+        if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            throw new IllegalArgumentException(label + "需以 http:// 或 https:// 开头");
+        }
     }
 
     /** 切换当前生效的同步源并持久化；要求目标凭据已齐备。 */

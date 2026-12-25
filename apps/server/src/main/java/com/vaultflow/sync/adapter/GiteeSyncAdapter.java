@@ -24,6 +24,7 @@ public class GiteeSyncAdapter extends AbstractManifestSyncAdapter {
 
     private final SyncProperties properties;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private volatile String diagnostic = "";
 
     public GiteeSyncAdapter(ObjectMapper objectMapper, SyncProperties properties) {
         super(objectMapper, properties);
@@ -37,9 +38,79 @@ public class GiteeSyncAdapter extends AbstractManifestSyncAdapter {
 
     @Override
     public boolean testConnection() {
-        if (!properties.isConfigured("GITEE")) return false;
-        String body = request("GET", URI.create(root() + "/user?access_token=" + token()), null);
-        return body != null && body.contains("\"login\"");
+        diagnostic = "";
+        if (!properties.isConfigured("GITEE")) {
+            diagnostic = "缺少仓库（owner/repo）或私人令牌";
+            return false;
+        }
+        String apiRoot = root();
+        String repo = properties.getGitee().getRepo();
+        String branch = properties.getGitee().getBranch();
+        if (apiRoot.toLowerCase(java.util.Locale.ROOT).contains(".git")) {
+            diagnostic = "「API 地址」填成了仓库克隆地址（.git），应填 Gitee REST API 根地址 https://gitee.com/api/v5";
+            return false;
+        }
+        if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+") || repo.endsWith(".git")) {
+            diagnostic = "「仓库」应填 owner/repo（不带 https:// 与 .git），例如 gaoshuai0419/vault-flow；当前为 " + repo;
+            return false;
+        }
+        try {
+            String user = request("GET", URI.create(apiRoot + "/user?access_token=" + queryToken()), null);
+            if (user == null || !user.contains("\"login\"")) {
+                diagnostic = "API 地址无效或返回 404，请确认填写 https://gitee.com/api/v5（不是仓库克隆地址）";
+                return false;
+            }
+            JsonNode userNode = objectMapper.readTree(user);
+            String login = userNode.path("login").asText("");
+            String displayName = userNode.path("name").asText("");
+            String repoInfo = request("GET", URI.create(apiRoot + "/repos/" + repo + "?access_token=" + queryToken()), null);
+            if (repoInfo == null || !repoInfo.contains("\"full_name\"")) {
+                // Gitee 对无权访问或路径错误的私有仓库统一返回 404 Not Found Project
+                String owner = repo.substring(0, repo.indexOf('/'));
+                String repoName = repo.substring(repo.indexOf('/') + 1);
+                String account = login.isBlank() ? "" : "当前令牌属于 Gitee 账号「" + login + "」；";
+                // 常见坑：Gitee 仓库页头部显示的是昵称（name），但 API 的 owner 是空间地址（login）
+                if (!login.isBlank() && (!login.equalsIgnoreCase(displayName))
+                        && displayName.equalsIgnoreCase(owner)
+                        && !login.equalsIgnoreCase(owner)) {
+                    String expected = login + "/" + repoName;
+                    String candidate = request("GET", URI.create(apiRoot + "/repos/" + expected + "?access_token=" + queryToken()), null);
+                    if (candidate != null && candidate.contains("\"full_name\"")) {
+                        diagnostic = "「仓库」填成了页面显示的昵称 " + repo + "，应填空间地址 " + expected
+                                + "（Gitee 头部显示的 " + displayName + " 是昵称，不是仓库路径）。已按 " + expected + " 验证可访问，请改填后重新测试";
+                        return false;
+                    }
+                }
+                if (!login.isBlank() && !login.equalsIgnoreCase(owner)) {
+                    diagnostic = "令牌所属账号与仓库所有者不一致：" + account
+                            + "但填写的仓库属于「" + owner + "」。请改用 " + owner + " 账号生成的私人令牌（勾选 repo 权限），"
+                            + "或把仓库改为 " + login + " 账号下的仓库";
+                } else {
+                    diagnostic = account + "读取不到私有仓库 " + repo
+                            + "（无权限时 Gitee 统一返回 404）。请确认仓库名无误，且生成令牌时勾选 repo 权限后重新粘贴";
+                }
+                return false;
+            }
+            String defaultBranch = objectMapper.readTree(repoInfo).path("default_branch").asText("");
+            if (!defaultBranch.isBlank() && !defaultBranch.equals(branch)) {
+                diagnostic = "令牌与仓库可用；仓库默认分支为 " + defaultBranch + "，当前填写 " + branch
+                        + "。如该分支不存在，请把分支改为 " + defaultBranch;
+            } else {
+                diagnostic = "令牌、仓库与分支校验通过";
+            }
+            return true;
+        } catch (RuntimeException e) {
+            diagnostic = "Gitee API 请求失败：" + e.getMessage();
+            return false;
+        } catch (java.io.IOException e) {
+            diagnostic = "Gitee 仓库信息解析失败：" + e.getMessage();
+            return false;
+        }
+    }
+
+    @Override
+    public String diagnostic() {
+        return diagnostic;
     }
 
     @Override
@@ -97,12 +168,16 @@ public class GiteeSyncAdapter extends AbstractManifestSyncAdapter {
         return properties.getGitee().getToken() == null ? "" : properties.getGitee().getToken();
     }
 
+    private String queryToken() {
+        return URLEncoder.encode(token(), StandardCharsets.UTF_8);
+    }
+
     private URI contentsUri(String key) {
         String encodedPath = Arrays.stream(key.split("/"))
                 .map(segment -> URLEncoder.encode(segment, StandardCharsets.UTF_8))
                 .collect(Collectors.joining("/"));
         String url = root() + "/repos/" + properties.getGitee().getRepo()
-                + "/contents/" + encodedPath + "?access_token=" + token();
+                + "/contents/" + encodedPath + "?access_token=" + queryToken();
         return URI.create(url);
     }
 

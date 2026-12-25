@@ -43,7 +43,7 @@ docker compose up -d --build
 
 echo "等待后端就绪..."
 for _ in $(seq 1 30); do
-  if curl -fsS "http://127.0.0.1:${VF_PORT:-8080}/api/version" >/dev/null 2>&1; then
+  if curl -fsS "http://127.0.0.1:${VF_PORT:-8090}/api/version" >/dev/null 2>&1; then
     break
   fi
   sleep 2

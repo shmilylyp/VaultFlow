@@ -8,27 +8,47 @@ import AiPanel from './components/AiPanel.vue';
 import PublishPanel from './components/PublishPanel.vue';
 import AuthView from './components/AuthView.vue';
 import LocalFilePanel from './components/LocalFilePanel.vue';
-import SyncConfigPanel from './components/SyncConfigPanel.vue';
+import SettingsModal from './components/SettingsModal.vue';
+import DashboardPanel from './components/DashboardPanel.vue';
+import ExportModal from './components/ExportModal.vue';
+import HelpPanel from './components/HelpPanel.vue';
+import type { HelpTab } from './components/HelpPanel.vue';
+import type { SettingsLayout, SettingsSection } from './components/SettingsModal.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
 import type { ShareLink, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 import { useLocalFiles } from './stores/localFiles';
-import { getApiBaseUrl } from './apiBase';
+import { detectApiBaseUrl, getApiBaseUrl } from './apiBase';
 
-type MenuKey = 'notes' | 'ai' | 'publish' | 'sync' | 'shares';
+type MenuKey = 'dashboard' | 'notes' | 'ai' | 'publish' | 'sync' | 'shares' | 'help';
+type StartView = 'dashboard' | 'notes';
+const START_VIEW_KEY = 'vaultflow.start-view.v1';
+function loadStartView(): StartView {
+  try { return localStorage.getItem(START_VIEW_KEY) === 'notes' ? 'notes' : 'dashboard'; }
+  catch { return 'dashboard'; }
+}
+const startView = ref<StartView>(loadStartView());
+function setStartView(view: StartView): void {
+  startView.value = view;
+  try { localStorage.setItem(START_VIEW_KEY, view); } catch { /* 忽略存储受限 */ }
+  activeMenu.value = view;
+  showNotice(`已切换启动视图：${view === 'dashboard' ? '首页看板' : '笔记工作台'}`);
+}
 
 const menus: { key: MenuKey; icon: string; label: string; en: string }[] = [
+  { key: 'dashboard', icon: 'M3.5 9.5L10 4l6.5 5.5M5.5 8.5V16h9V8.5M8 16v-4h4v4', label: '首页看板', en: 'OVERVIEW' },
   { key: 'notes', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v13a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5zM7 8h6M7 11h6M7 14h4', label: '笔记工作台', en: 'DESK' },
   { key: 'ai', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6zM15.5 14l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z', label: 'AI 助手', en: 'INTELLIGENCE' },
   { key: 'publish', icon: 'M4 12.5l8-8 3.5 3.5-8 8L4 17l1-4.5zM11 5.5l3.5 3.5M4 17h12', label: '多平台发布', en: 'PUBLISH' },
   { key: 'sync', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13', label: '同步与本地', en: 'SYNC' },
   { key: 'shares', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1', label: '分享管理', en: 'SHARE' },
+  { key: 'help', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16H8l-4 3zM7 8h6M7 11h4', label: '使用与系统说明', en: 'GUIDE' },
 ];
-const activeMenu = ref<MenuKey>('notes');
+const activeMenu = ref<MenuKey>(startView.value);
 
 const shareApi = new ApiClient({
-  baseUrl: getApiBaseUrl(),
+  baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
 
@@ -67,14 +87,13 @@ const {
   lastSyncAt,
   loggedIn,
   localMode,
+  remoteConfigured,
   statusLabel,
+  status,
   providers,
   loadStatus,
   loadProviders,
-  switchProvider,
-  testProvider,
   login,
-  logout,
   pull,
   schedulePush,
   syncNow,
@@ -83,23 +102,63 @@ const {
 const {
   busy: localFileBusy,
   lastFilePath,
+  defaultDirectory: localFileDefaultDirectory,
   loadConfig: loadLocalFileConfig,
   saveNote: saveLocalNote,
   reveal: revealLocalDir,
 } = useLocalFiles();
 
+// 导出中心（单篇 / 批量 / 多格式）
+const exportOpen = ref(false);
+const exportInitialIds = ref<string[]>([]);
+const selectionMode = ref(false);
+const selectedNoteIds = ref<string[]>([]);
+function openExportModal(ids: string[] = []): void {
+  exportInitialIds.value = ids;
+  exportOpen.value = true;
+  settingsOpen.value = false;
+}
+function toggleNoteSelection(id: string): void {
+  selectedNoteIds.value = selectedNoteIds.value.includes(id)
+    ? selectedNoteIds.value.filter((item) => item !== id)
+    : [...selectedNoteIds.value, id];
+}
+function selectAllVisibleNotes(): void {
+  const ids = filteredNotes.value.map((note) => note.id);
+  selectedNoteIds.value = ids.every((id) => selectedNoteIds.value.includes(id)) ? [] : ids;
+}
+function handleExportSelected(): void {
+  openExportModal(selectedNoteIds.value);
+}
+function openSettingsLocalExport(): void {
+  settingsOpen.value = false;
+  openExportModal([]);
+}
+function handleDashboardGoto(key: MenuKey | 'export'): void {
+  if (key === 'export') openExportModal([]);
+  else gotoMenu(key);
+}
+
 const newTag = ref('');
-const syncSettingsOpen = ref(true);
+const settingsOpen = ref(false);
+const settingsSection = ref<SettingsSection>('profile');
+function openSettings(section: SettingsSection = 'profile'): void {
+  settingsSection.value = section;
+  settingsOpen.value = true;
+}
+const helpTab = ref<HelpTab>('remote');
+function openHelp(tab: HelpTab = 'remote'): void {
+  helpTab.value = tab;
+  settingsOpen.value = false;
+  exportOpen.value = false;
+  activeMenu.value = 'help';
+}
+const displayName = computed(() => currentUser.value?.username || account.value || '本地用户');
+const avatarLetter = computed(() => displayName.value.trim().charAt(0).toUpperCase() || 'V');
 
 // 三栏折叠状态（菜单导轨 / 目录标签 / 笔记列表），持久化到 localStorage
 const LAYOUT_KEY = 'vaultflow.layout.v1';
-type LayoutState = {
-  railCollapsed: boolean;
-  sidebarCollapsed: boolean;
-  notesCollapsed: boolean;
-  directoryCollapsed: boolean;
-  tagsCollapsed: boolean;
-};
+type LayoutState = SettingsLayout;
 const defaultLayout: LayoutState = {
   railCollapsed: false,
   sidebarCollapsed: false,
@@ -193,6 +252,31 @@ function handleOpenNoteFromAi(id: string): void {
   selectedTag.value = null;
   searchQuery.value = '';
   selectNote(id);
+  activeMenu.value = 'notes';
+}
+
+function handleDashboardOpenNote(id: string): void {
+  handleOpenNoteFromAi(id);
+}
+
+function handleDashboardCreate(): void {
+  handleCreate();
+  activeMenu.value = 'notes';
+}
+
+function handleDashboardSelectTag(name: string): void {
+  selectedFolderId.value = null;
+  selectedTag.value = name;
+  searchQuery.value = '';
+  ensureVisibleSelection();
+  activeMenu.value = 'notes';
+}
+
+function handleDashboardSelectFolder(id: string): void {
+  selectedFolderId.value = id;
+  selectedTag.value = null;
+  searchQuery.value = '';
+  ensureVisibleSelection();
   activeMenu.value = 'notes';
 }
 
@@ -354,10 +438,11 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && editorFullscreen.value) void toggleEditorFullscreen();
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('keydown', onGlobalKeydown);
+  await detectApiBaseUrl();
   void loadStatus();
   void checkUpdate();
   if (loggedIn.value) void pull();
@@ -430,9 +515,12 @@ onBeforeUnmount(() => {
               :class="{ offline: health === 'idle', error: health === 'error' }"
               :title="lastSyncAt ? `上次同步 ${new Date(lastSyncAt).toLocaleString('zh-CN')}` : '尚未同步'"
             >{{ statusLabel }}</span>
-            <button class="sync-btn" :disabled="syncing" @click="syncNow">立即同步</button>
-            <span class="account-chip" :title="currentUser?.email || account">{{ currentUser?.email || account }}</span>
-            <button class="text-btn" @click="logout">退出</button>
+            <button
+              class="sync-btn"
+              :disabled="syncing || !remoteConfigured"
+              :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
+              @click="syncNow"
+            >立即同步</button>
           </template>
           <template v-else>
             <span class="local-chip">本地模式</span>
@@ -482,12 +570,50 @@ onBeforeUnmount(() => {
             <span class="menu-en">{{ item.en }}</span>
           </span>
         </button>
+        <button
+          class="rail-account"
+          :class="{ collapsed: layout.railCollapsed }"
+          title="个人信息与系统设置"
+          @click="openSettings('profile')"
+        >
+          <span class="rail-avatar">{{ avatarLetter }}</span>
+          <span class="rail-account-text">
+            <strong>{{ displayName }}</strong>
+            <em>{{ loggedIn ? '个人信息 · 系统设置' : '本地模式 · 系统设置' }}</em>
+          </span>
+          <svg class="rail-gear" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" />
+          </svg>
+        </button>
         <div class="rail-foot">VAULTFLOW <span>v{{ localVersion }}</span></div>
       </nav>
 
       <main class="menu-content">
+        <!-- 首页看板 -->
+        <DashboardPanel
+          v-if="activeMenu === 'dashboard'"
+          :notes="notes"
+          :folders="folders"
+          :tag-counts="tagCounts"
+          :folder-paths="folderPaths"
+          :display-name="displayName"
+          :logged-in="loggedIn"
+          :status-label="statusLabel"
+          :last-sync-at="lastSyncAt"
+          :local-version="localVersion"
+          :syncing="syncing"
+          @create-note="handleDashboardCreate"
+          @open-note="handleDashboardOpenNote"
+          @select-tag="handleDashboardSelectTag"
+          @select-folder="handleDashboardSelectFolder"
+          @sync-now="syncNow"
+          @login-entry="handleLoginEntry"
+          @open-settings="openSettings('profile')"
+          @goto="handleDashboardGoto"
+        />
+
         <!-- 笔记页 -->
-        <div v-if="activeMenu === 'notes'" class="workspace">
+        <div v-else-if="activeMenu === 'notes'" class="workspace">
           <aside v-if="!layout.sidebarCollapsed" class="sidebar">
             <FolderTree
               :folders="folders"
@@ -526,10 +652,16 @@ onBeforeUnmount(() => {
             :selected-note-id="selectedNoteId"
             :search-query="searchQuery"
             :folder-paths="folderPaths"
+            :selection-mode="selectionMode"
+            :selected-ids="selectedNoteIds"
             @select="selectNote"
             @create="handleCreate"
             @fold="layout.notesCollapsed = true"
             @update:search-query="searchQuery = $event"
+            @update:selection-mode="selectionMode = $event; selectedNoteIds = []"
+            @toggle-select="toggleNoteSelection"
+            @select-all="selectAllVisibleNotes"
+            @export-selected="handleExportSelected"
           />
           <button
             v-else
@@ -560,7 +692,8 @@ onBeforeUnmount(() => {
                     <option value="">未分类</option>
                     <option v-for="(path, id) in folderPaths" :key="id" :value="id">{{ path }}</option>
                   </select>
-                  <button class="text-btn" title="保存为本地 .md 文件" :disabled="localFileBusy" @click="handleSaveLocal">存为本地文件</button>
+                  <button class="text-btn" title="导出当前笔记（支持多格式）" @click="openExportModal([selectedNote.id])">导出笔记</button>
+                  <button class="text-btn" title="保存为本地 .md 文件" :disabled="localFileBusy" @click="handleSaveLocal">存为 .md</button>
                   <button v-if="lastFilePath" class="text-btn" title="打开最近保存文件所在目录" :disabled="localFileBusy" @click="handleRevealDir">打开目录</button>
                   <button
                     class="fullscreen-btn"
@@ -684,37 +817,24 @@ onBeforeUnmount(() => {
               <h2>同步与本地文件</h2>
               <p>管理同步源、立即同步，以及把笔记保存为本地文件和打开所在目录。</p>
             </div>
-            <button class="sync-btn" :disabled="syncing || !loggedIn" @click="syncNow">立即同步</button>
-          </div>
-
-          <div class="section-card">
-            <SyncConfigPanel
-              :logged-in="loggedIn"
-              @notify="showNotice"
-              @changed="onSyncConfigChanged"
-            />
+            <button
+              class="sync-btn"
+              :disabled="syncing || !loggedIn || !remoteConfigured"
+              :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
+              @click="syncNow"
+            >立即同步</button>
           </div>
 
           <div class="section-card">
             <div class="settings-head">
-              <strong>同步源总览</strong>
-              <button class="text-btn" @click="syncSettingsOpen = !syncSettingsOpen">{{ syncSettingsOpen ? '收起' : '展开' }}</button>
+              <strong>远程同步配置</strong>
+              <button class="text-btn" @click="openSettings('sync')">打开配置与连接诊断 →</button>
             </div>
-            <p class="settings-hint">状态：{{ statusLabel }}。可在上方配置任意远程同步源，并在此快速切换或测试已配置的源。</p>
-            <table v-if="syncSettingsOpen" class="provider-table">
-              <thead><tr><th>提供者</th><th>状态</th><th>连通</th><th>操作</th></tr></thead>
-              <tbody>
-                <tr v-for="item in providers" :key="item.type" :class="{ active: item.active }">
-                  <td>{{ item.type }}<span v-if="item.active" class="active-tag">当前</span></td>
-                  <td>{{ item.configured ? '已配置' : '未配置' }}</td>
-                  <td>{{ item.connected ? '✓' : '—' }}</td>
-                  <td>
-                    <button class="mini-btn" :disabled="!item.configured || item.active || !loggedIn" @click="switchProvider(item.type)">切换</button>
-                    <button class="mini-btn" :disabled="!item.configured || !loggedIn" @click="testProvider(item.type)">测试</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <p class="settings-hint">
+              当前生效：<code>{{ status?.providerType || 'NONE' }}</code> · {{ statusLabel }}
+              <span v-if="status?.message && status.enabled">（{{ status.message }}）</span>
+              。远程同步配置已统一收至「左下角头像 → 系统设置 → 远程同步」，含逐项填写步骤、令牌权限说明与连接诊断结果；本页仅保留同步状态与本地文件操作。
+            </p>
           </div>
 
           <div class="section-card">
@@ -729,7 +849,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 分享管理页 -->
-        <div v-else class="single-page">
+        <div v-else-if="activeMenu === 'shares'" class="single-page">
           <div class="page-header">
             <div>
               <span class="eyebrow">05 / SHARE</span>
@@ -765,8 +885,53 @@ onBeforeUnmount(() => {
             </template>
           </div>
         </div>
+
+        <!-- 使用与系统说明 -->
+        <HelpPanel
+          v-else
+          :initial-tab="helpTab"
+          :version="localVersion"
+          @open-settings="openSettings"
+          @open-export="openExportModal([])"
+          @open-notes="activeMenu = 'notes'"
+        />
       </main>
     </div>
+
+    <SettingsModal
+      :open="settingsOpen"
+      :initial-section="settingsSection"
+      :logged-in="loggedIn"
+      :layout="layout"
+      :version="localVersion"
+      :note="selectedNote"
+      :notes="notes"
+      :folder-paths="folderPaths"
+      :syncing="syncing"
+      :status-label="statusLabel"
+      :providers="providers"
+      :start-view="startView"
+      @close="settingsOpen = false"
+      @update:start-view="setStartView"
+      @notify="showNotice"
+      @changed="onSyncConfigChanged"
+      @update:layout="layout = { ...layout, ...$event }"
+      @open-export="openSettingsLocalExport"
+      @open-help="openHelp"
+    />
+
+    <ExportModal
+      :open="exportOpen"
+      :notes="notes"
+      :filtered-notes="filteredNotes"
+      :initial-ids="exportInitialIds"
+      :folder-paths="folderPaths"
+      :logged-in="loggedIn"
+      :default-directory="localFileDefaultDirectory"
+      @close="exportOpen = false"
+      @notify="showNotice"
+      @saved="loadLocalFileConfig(loggedIn)"
+    />
   </div>
 </template>
 
@@ -818,12 +983,10 @@ onBeforeUnmount(() => {
 .sync-status { color: var(--leaf-deep); font-weight: 500; }
 .sync-status.offline { color: var(--ink-4); }
 .sync-status.error { color: #c96a5b; }
-.account-chip, .local-chip {
-  max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 3px 10px; border-radius: 20px; background: var(--sky-1);
-  border: 1px solid var(--line); color: var(--ink-2); font-size: 11px;
+.local-chip {
+  padding: 3px 10px; border-radius: 20px; background: var(--leaf-soft);
+  border: 1px solid #cce8d6; color: var(--leaf-deep); font-size: 11px;
 }
-.local-chip { background: var(--leaf-soft); border-color: #cce8d6; color: var(--leaf-deep); }
 .sync-btn {
   height: 28px; border: 0; border-radius: 8px;
   background: linear-gradient(135deg, #3aa6b8 0%, #2b90a3 100%);
@@ -901,8 +1064,28 @@ onBeforeUnmount(() => {
 }
 .menu-item.active .menu-en { color: rgba(255, 255, 255, .75); }
 .menu-rail.collapsed .menu-text { display: none; }
+.rail-account {
+  margin-top: auto; display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 8px 9px; border: 1px solid var(--line); border-radius: 11px;
+  background: rgba(255, 255, 255, .82); color: var(--ink-2); text-align: left;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.rail-account:hover { border-color: var(--sea); background: var(--sea-soft); color: var(--sea-deep); }
+.rail-avatar {
+  width: 29px; height: 29px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; background: linear-gradient(135deg, #45aebd, #2b90a3);
+  color: #fff; font-family: var(--font-display); font-size: 13px;
+  box-shadow: 0 2px 8px rgba(43, 144, 163, .22);
+}
+.rail-account-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.rail-account-text strong { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-account-text em { font-style: normal; font-size: 9px; color: var(--ink-3); }
+.rail-gear { width: 15px; height: 15px; flex: none; margin-left: auto; color: var(--ink-3); }
+.rail-account:hover .rail-gear { color: var(--sea-deep); }
+.rail-account.collapsed { justify-content: center; padding: 6px 0; }
+.rail-account.collapsed .rail-account-text, .rail-account.collapsed .rail-gear { display: none; }
 .rail-foot {
-  margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line);
+  margin-top: 8px; padding: 8px 10px 0; border-top: 1px solid var(--line);
   font-family: var(--font-mono); font-size: 9px; letter-spacing: .14em; color: var(--ink-4);
 }
 .rail-foot span { display: block; margin-top: 3px; letter-spacing: .04em; }

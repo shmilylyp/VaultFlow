@@ -52,5 +52,23 @@ public class AuthDto {
         private String username;
         private String email;
         private String plan;
+        private Long quotaUsed;
+        private Long quotaTotal;
+    }
+
+    /** 邮件通道状态：前端据此决定注册/登录是否需要验证码。 */
+    @Data
+    public static class MailStatusVo {
+        private boolean mailEnabled;
+    }
+
+    /** 个人信息修改：昵称与密码可单独或同时更新。 */
+    @Data
+    public static class ProfileUpdateReq {
+        @Size(max = 64, message = "昵称最长 64 个字符")
+        private String username;
+        private String currentPassword;
+        @Size(min = 6, max = 64, message = "新密码长度需为 6~64 位")
+        private String newPassword;
     }
 }

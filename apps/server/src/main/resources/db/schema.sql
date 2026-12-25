@@ -27,16 +27,6 @@ CREATE TABLE IF NOT EXISTS t_note (
 CREATE INDEX IF NOT EXISTS idx_note_user ON t_note(user_id);
 CREATE INDEX IF NOT EXISTS idx_note_updated ON t_note(updated_at);
 
-CREATE TABLE IF NOT EXISTS t_sync_config (
-  id VARCHAR(36) PRIMARY KEY,
-  user_id VARCHAR(36) NOT NULL,
-  provider_type VARCHAR(16) NOT NULL,
-  encrypted_config_json CLOB,
-  last_sync_cursor VARCHAR(255),
-  enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS t_ai_provider_config (
   id VARCHAR(36) PRIMARY KEY,
   user_id VARCHAR(36) NOT NULL,

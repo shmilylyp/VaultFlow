@@ -30,6 +30,11 @@ public class AuthService {
         this.emailCodeService = emailCodeService;
     }
 
+    /** 邮件通道是否可用。 */
+    public boolean isMailEnabled() {
+        return emailCodeService.isMailEnabled();
+    }
+
     /** 发送邮箱验证码。 */
     public void sendCode(String email, String clientIp) {
         emailCodeService.sendCode(email, clientIp);
@@ -124,13 +129,57 @@ public class AuthService {
         AuthDto.LoginResp resp = new AuthDto.LoginResp();
         resp.setToken(token);
         resp.setExpiresIn(jwtUtil.getExpirationMs());
+        resp.setUser(toUserVo(user));
+        return resp;
+    }
+
+    private AuthDto.UserVo toUserVo(User user) {
         AuthDto.UserVo vo = new AuthDto.UserVo();
         vo.setId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setEmail(user.getEmail());
         vo.setPlan(user.getPlan());
-        resp.setUser(vo);
-        return resp;
+        vo.setQuotaUsed(user.getQuotaUsed());
+        vo.setQuotaTotal(user.getQuotaTotal());
+        return vo;
+    }
+
+    /** 查询当前登录用户的个人信息。 */
+    public AuthDto.UserVo profile(String userId) {
+        User user = requireUser(userId);
+        return toUserVo(user);
+    }
+
+    /** 更新昵称与/或密码，成功后重新签发 JWT 以同步用户名声明。 */
+    public synchronized AuthDto.LoginResp updateProfile(String userId, AuthDto.ProfileUpdateReq req) {
+        User user = requireUser(userId);
+        boolean changed = false;
+        String newName = req.getUsername() == null ? null : req.getUsername().trim();
+        if (newName != null && !newName.isEmpty() && !newName.equals(user.getUsername())) {
+            Long exists = userMapper.selectCount(new LambdaQueryWrapper<User>()
+                    .eq(User::getUsername, newName)
+                    .ne(User::getId, userId));
+            if (exists != null && exists > 0) throw new IllegalArgumentException("该昵称已被使用");
+            user.setUsername(newName);
+            changed = true;
+        }
+        String newPassword = req.getNewPassword();
+        if (newPassword != null && !newPassword.isBlank()) {
+            if (req.getCurrentPassword() == null || !passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {
+                throw new IllegalArgumentException("当前密码不正确");
+            }
+            user.setPasswordHash(passwordEncoder.encode(newPassword));
+            changed = true;
+        }
+        if (!changed) throw new IllegalArgumentException("没有需要更新的内容");
+        userMapper.updateById(user);
+        return buildLoginResp(user);
+    }
+
+    private User requireUser(String userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) throw new IllegalArgumentException("用户不存在");
+        return user;
     }
 
     public User currentUser(String userId) {

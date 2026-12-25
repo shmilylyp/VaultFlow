@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { LoginResponse, SyncChange, SyncConfigSaveRequest, SyncConfigView, SyncProviderInfo, SyncStatus, User } from '@vaultflow/shared-types';
+import type { LoginResponse, ProfileUpdateRequest, SyncChange, SyncConfigSaveRequest, SyncConfigView, SyncProviderInfo, SyncStatus, SyncTestResult, User, UserProfile } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 import { getApiBaseUrl } from '../apiBase';
 
@@ -19,7 +19,8 @@ const account = ref<string>(localStorage.getItem(ACCOUNT_KEY) ?? localStorage.ge
 const username = ref<string>(localStorage.getItem('workbench.username.v1') ?? '');
 const password = ref('');
 const verificationCode = ref('');
-const currentUser = ref<Pick<User, 'id' | 'username' | 'email' | 'plan'> | null>(null);
+const currentUser = ref<Partial<UserProfile> | Pick<User, 'id' | 'username' | 'email' | 'plan'> | null>(null);
+const profile = ref<UserProfile | null>(null);
 try {
   const raw = localStorage.getItem(USER_KEY);
   if (raw) currentUser.value = JSON.parse(raw);
@@ -35,14 +36,18 @@ const health = ref<'idle' | 'ok' | 'error'>('idle');
 const lastSyncAt = ref<string | null>(localStorage.getItem('vaultflow.sync.lastSyncAt.v1'));
 /** 本地模式：未登录也可使用本地笔记，登录页可随时再进入 */
 const localMode = ref(false);
+/** null=尚未探测；false=服务端未配置 SMTP，注册时可免验证码 */
+const mailEnabled = ref<boolean | null>(null);
 let retryCount = 0;
 
 const api = new ApiClient({
-  baseUrl: getApiBaseUrl(),
+  baseUrl: () => getApiBaseUrl(),
   getToken: () => token.value,
 });
 
 const loggedIn = computed(() => Boolean(token.value));
+/** 远程同步是否已配置：未配置时只读本地笔记，不触发拉取/推送 */
+const remoteConfigured = computed(() => status.value?.enabled === true);
 const statusLabel = computed(() => {
   if (!status.value?.enabled) return '同步未配置';
   if (syncing.value) return '同步中…';
@@ -80,12 +85,23 @@ function markFailed(error: unknown, action: string): void {
   message.value = `${action}失败（第 ${retryCount} 次）：${errorText(error)}`;
 }
 
-async function loadStatus(): Promise<void> {
+async function loadStatus(): Promise<SyncStatus | null> {
   try {
     status.value = await api.syncStatus();
+    return status.value;
   } catch {
     // 本地优先：后端未启动时静默降级为离线态，不打扰登录与写作
+    status.value = null;
+    return null;
   }
+}
+
+/** 触发同步前确认远程已配置，避免未配置时产生拉取/推送报错。 */
+async function ensureRemoteConfigured(): Promise<boolean> {
+  if (status.value !== null && !remoteConfigured.value) return false;
+  if (remoteConfigured.value) return true;
+  await loadStatus();
+  return remoteConfigured.value;
 }
 
 /** 加载同步提供者列表（设置面板展示各 provider 配置与连通状态）。 */
@@ -136,20 +152,73 @@ function testSyncProvider(type: string): Promise<boolean> {
   return api.testSyncProvider(type);
 }
 
+function diagnoseSyncProvider(type: string): Promise<SyncTestResult> {
+  return api.diagnoseSyncProvider(type);
+}
+
+function cacheUser(user: Partial<UserProfile> | null): void {
+  currentUser.value = user;
+  if (user?.username) {
+    username.value = user.username;
+    localStorage.setItem('workbench.username.v1', user.username);
+  }
+  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  else localStorage.removeItem(USER_KEY);
+}
+
 function applyAuth(result: LoginResponse, display: string): void {
   storeToken(result.token);
   account.value = display;
-  username.value = result.user?.username ?? display;
-  currentUser.value = result.user ?? null;
+  cacheUser(result.user ?? null);
+  if (!username.value) username.value = display;
   localStorage.setItem(ACCOUNT_KEY, display);
-  localStorage.setItem('workbench.username.v1', username.value);
-  localStorage.setItem(USER_KEY, JSON.stringify(result.user ?? {}));
   password.value = '';
   verificationCode.value = '';
   localMode.value = false;
-  message.value = '登录成功，已连接同步服务';
-  void loadStatus();
-  void pull();
+  message.value = '登录成功';
+  void loadStatus().then((current) => {
+    if (current?.enabled === false) {
+      message.value = '登录成功；远程同步未配置，笔记仅保存在本机（可在系统设置中配置同步源）';
+      return;
+    }
+    void pull();
+  });
+}
+
+/** 从服务端读取个人信息（设置弹窗打开时同步最新昵称/额度）。 */
+async function loadProfile(): Promise<UserProfile | null> {
+  if (!token.value) {
+    profile.value = null;
+    return null;
+  }
+  try {
+    profile.value = await api.profile();
+    cacheUser(profile.value);
+    return profile.value;
+  } catch {
+    return profile.value ?? currentUser.value as UserProfile | null;
+  }
+}
+
+/** 修改昵称与/或密码，成功后立即替换本地 JWT 与个人缓存。 */
+async function saveProfile(data: ProfileUpdateRequest): Promise<void> {
+  const result = await api.updateProfile(data);
+  storeToken(result.token);
+  account.value = result.user?.email ?? account.value;
+  cacheUser(result.user ?? null);
+  await loadProfile();
+  message.value = '个人信息已更新';
+}
+
+/** 探测邮件通道是否可用，供注册表单决定是否要求验证码。 */
+async function loadMailStatus(): Promise<boolean | null> {
+  try {
+    const result = await api.mailStatus();
+    mailEnabled.value = Boolean(result.mailEnabled);
+  } catch {
+    mailEnabled.value = null;
+  }
+  return mailEnabled.value;
 }
 
 /** 发送邮箱验证码；成功返回 true，失败写入 message。 */
@@ -195,7 +264,7 @@ async function register(nickname = ''): Promise<void> {
     message.value = '请输入有效的邮箱地址';
     return;
   }
-  if (!code) {
+  if (!code && mailEnabled.value !== false) {
     message.value = '请输入邮箱验证码';
     return;
   }
@@ -205,7 +274,7 @@ async function register(nickname = ''): Promise<void> {
   }
   try {
     const result = await api.register({
-      email, password: password.value, username: nickname.trim() || undefined, code,
+      email, password: password.value, username: nickname.trim() || undefined, code: code || undefined,
     });
     applyAuth(result, email);
   } catch (error) {
@@ -221,6 +290,7 @@ function enterLocalMode(): void {
 function logout(): void {
   storeToken(null);
   currentUser.value = null;
+  profile.value = null;
   localStorage.removeItem(USER_KEY);
   localMode.value = false;
   if (pushTimer) clearTimeout(pushTimer);
@@ -231,6 +301,7 @@ function logout(): void {
 
 async function pull(): Promise<void> {
   if (!token.value) return;
+  if (!(await ensureRemoteConfigured())) return;
   syncing.value = true;
   try {
     const result = await api.pullNotes(cursor.value);
@@ -263,6 +334,7 @@ function schedulePush(noteId: string, op: 'UPSERT' | 'DELETE' = 'UPSERT'): void 
 async function flushPush(): Promise<void> {
   pushTimer = null;
   if (!token.value || pending.size === 0) return;
+  if (!(await ensureRemoteConfigured())) return;
   const queued = [...pending.entries()];
   pending.clear();
   const changes: SyncChange[] = queued.map(([noteId, op]) => {
@@ -307,6 +379,10 @@ async function flushPush(): Promise<void> {
 }
 
 async function syncNow(): Promise<void> {
+  if (!(await ensureRemoteConfigured())) {
+    message.value = '远程同步未配置，仅使用本地笔记；请在「系统设置 → 远程同步」中填写凭据';
+    return;
+  }
   await flushPush();
   await pull();
   await loadStatus();
@@ -320,6 +396,7 @@ export function useSyncStore() {
     password,
     verificationCode,
     currentUser,
+    profile,
     status,
     providers,
     syncing,
@@ -329,6 +406,7 @@ export function useSyncStore() {
     lastSyncAt,
     loggedIn,
     localMode,
+    remoteConfigured,
     statusLabel,
     loadStatus,
     loadProviders,
@@ -338,9 +416,14 @@ export function useSyncStore() {
     saveSyncConfig,
     resetSyncConfig,
     testSyncProvider,
+    diagnoseSyncProvider,
     login,
     register,
     sendVerificationCode,
+    mailEnabled,
+    loadMailStatus,
+    loadProfile,
+    saveProfile,
     enterLocalMode,
     logout,
     pull,

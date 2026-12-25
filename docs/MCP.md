@@ -6,7 +6,7 @@
 
 ## 1. 端点与鉴权
 
-- URL：`POST http://localhost:8080/mcp`
+- URL：`POST http://localhost:8090/mcp`
 - 协议：JSON-RPC 2.0（Streamable HTTP 风格）
 - Header：`Authorization: Bearer <JWT 或 vf_pat_ 个人访问令牌>`、`Content-Type: application/json`
 - 身份隔离：所有工具只访问该凭据对应用户的数据；只读 PAT 无法调用写工具。
@@ -18,7 +18,7 @@
 {
   "mcpServers": {
     "vaultflow": {
-      "url": "http://localhost:8080/mcp",
+      "url": "http://localhost:8090/mcp",
       "headers": { "Authorization": "Bearer <你的 JWT>" }
     }
   }
@@ -40,14 +40,14 @@
 示例：
 
 ```bash
-curl -X POST http://localhost:8080/mcp \
+curl -X POST http://localhost:8090/mcp \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 ```bash
-curl -X POST http://localhost:8080/mcp \
+curl -X POST http://localhost:8090/mcp \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_notes","arguments":{"query":"周报"}}}'

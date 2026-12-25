@@ -133,6 +133,21 @@ public class SyncDto {
         private String message;
     }
 
+    /** 远程连接诊断结果：给出成功/失败原因与可执行的修复提示，不含任何密钥。 */
+    @Data
+    public static class TestResult {
+        private String provider;
+        private boolean ok;
+        /** 短标题：连接成功 / 连接失败 / 尚未配置 */
+        private String message;
+        /** 具体原因（已脱敏） */
+        private String detail;
+        /** 下一步操作建议 */
+        private String hint;
+        /** 被检测的目标（不带凭据） */
+        private String endpoint;
+    }
+
     /** 同步提供者视图（第 8 周）：只暴露是否配置/连通，不含任何密钥。 */
     @Data
     public static class ProviderInfo {

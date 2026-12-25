@@ -11,7 +11,7 @@ WORKDIR /app
 RUN useradd -m -u 10001 vaultflow && mkdir -p /data/vaultflow && chown -R vaultflow:vaultflow /data /app
 COPY --from=build /build/target/vaultflow-server-1.0.0.jar /app/app.jar
 USER vaultflow
-EXPOSE 8080
+EXPOSE 8090
 VOLUME ["/data/vaultflow"]
 ENV JAVA_OPTS=""
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

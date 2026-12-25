@@ -17,8 +17,11 @@ import type {
   LocalFileExportResult,
   LocalFileRevealResult,
   LocalFileSaveResult,
+  MailStatus,
   Note,
+  ProfileUpdateRequest,
   RegisterRequest,
+  UserProfile,
   NotificationView,
   PublishDraft,
   ShareComment,
@@ -31,12 +34,14 @@ import type {
   SyncPullResult,
   SyncPushResult,
   SyncStatus,
+  SyncTestResult,
   ToolCallResult,
   VersionInfo,
 } from '@vaultflow/shared-types';
 
 export interface ApiClientOptions {
-  baseUrl: string;
+  /** 静态地址，或动态返回地址的函数（用于运行时自动探测/切换后端） */
+  baseUrl: string | (() => string);
   getToken?: () => string | null;
   onUnauthorized?: () => void;
   timeoutMs?: number;
@@ -78,6 +83,10 @@ export class ApiClient {
 
   constructor(private options: ApiClientOptions) {}
 
+  private get base(): string {
+    return typeof this.options.baseUrl === 'function' ? this.options.baseUrl() : this.options.baseUrl;
+  }
+
   setToken(token: string | null): void {
     this.token = token;
   }
@@ -91,7 +100,7 @@ export class ApiClient {
       : { 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const url = `${this.options.baseUrl}${path}`;
+    const url = `${this.base}${path}`;
     const fetcher = this.options.fetcher;
     let res: { status: number; ok: boolean; json: () => Promise<unknown> };
     if (fetcher) {
@@ -100,7 +109,7 @@ export class ApiClient {
         const raw = await fetcher(url, { ...init, headers });
         res = { ...raw, ok: raw.status >= 200 && raw.status < 300 };
       } catch (e) {
-        throw new ApiError(-1, `网络错误: ${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
       }
     } else {
       const controller = new AbortController();
@@ -109,7 +118,7 @@ export class ApiClient {
         res = await fetch(url, { ...init, headers, signal: controller.signal });
       } catch (e) {
         clearTimeout(timer);
-        throw new ApiError(-1, `网络错误: ${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
       }
       clearTimeout(timer);
     }
@@ -120,16 +129,28 @@ export class ApiClient {
     }
     if (!res.ok) {
       let reason = `HTTP ${res.status}`;
+      let hasReason = false;
       try {
         const errBody = await res.json() as { message?: unknown };
-        if (typeof errBody?.message === 'string' && errBody.message.trim()) reason = errBody.message;
+        if (typeof errBody?.message === 'string' && errBody.message.trim()) {
+          reason = errBody.message;
+          hasReason = true;
+        }
       } catch { /* 非 JSON 错误响应保留 HTTP 状态 */ }
+      if (res.status === 403 && !hasReason) {
+        reason = 'HTTP 403：登录已失效，或当前后端地址连到了其他服务。请重新登录，或到「系统设置 → 界面与服务」点「重新检测」核对后端地址。';
+      }
       throw new ApiError(res.status, reason);
     }
 
     const body = (await res.json()) as ApiResponse<T>;
     if (body.code !== 0) throw new ApiError(body.code, body.message);
     return body.data;
+  }
+
+  /** 邮件通道是否可用；未配置 SMTP 时注册可免验证码 */
+  mailStatus(): Promise<MailStatus> {
+    return this.request('/api/auth/mail-status');
   }
 
   /** 发送邮箱验证码（6 位数字，TTL 10 分钟，60 秒冷却） */
@@ -146,6 +167,16 @@ export class ApiClient {
     return this.request('/api/auth/register', { method: 'POST', body: JSON.stringify(data) });
   }
 
+  /** 当前登录用户个人信息（需 JWT）。 */
+  profile(): Promise<UserProfile> {
+    return this.request('/api/auth/profile');
+  }
+
+  /** 修改昵称与/或密码，成功后返回新 JWT。 */
+  updateProfile(data: ProfileUpdateRequest): Promise<LoginResponse> {
+    return this.request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(data) });
+  }
+
   // ---- 本地文件与打开所在目录 ----
 
   localFilesConfig(): Promise<LocalFileConfig> {
@@ -156,7 +187,13 @@ export class ApiClient {
     return this.request('/api/local-files/save', { method: 'POST', body: JSON.stringify(data) });
   }
 
-  exportLocalNotes(data: { directory?: string; notes: { title: string; contentMd: string; folderPath?: string }[] }): Promise<LocalFileExportResult> {
+  exportLocalNotes(data: {
+    directory?: string;
+    notes?: { title: string; contentMd: string; folderPath?: string }[];
+    bundle?: 'FILES' | 'ZIP';
+    zipName?: string;
+    files?: { path: string; content: string }[];
+  }): Promise<LocalFileExportResult> {
     return this.request('/api/local-files/export', { method: 'POST', body: JSON.stringify(data) });
   }
 
@@ -229,6 +266,11 @@ export class ApiClient {
 
   testSyncProvider(type: string): Promise<boolean> {
     return this.request(`/api/sync/provider/${encodeURIComponent(type)}/test`, { method: 'POST' });
+  }
+
+  /** 带具体原因与修复建议的远程连接诊断 */
+  diagnoseSyncProvider(type: string): Promise<SyncTestResult> {
+    return this.request(`/api/sync/provider/${encodeURIComponent(type)}/diagnose`, { method: 'POST' });
   }
 
   pullNotes(cursor: string): Promise<SyncPullResult> {
@@ -440,7 +482,7 @@ export class ApiClient {
         return body.data;
       } catch (e) {
         if (e instanceof ApiError) throw e;
-        throw new ApiError(-1, `网络错误: ${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
       }
     }
     const form = new FormData();
@@ -474,11 +516,11 @@ export class ApiClient {
     } else {
       let response: Response;
       try {
-        response = await fetch(`${this.options.baseUrl}${path}`, {
+        response = await fetch(`${this.base}${path}`, {
           method: 'POST', headers, body: payload,
         });
       } catch (e) {
-        throw new ApiError(-1, `网络错误: ${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
       }
       if (response.status === 401) {
         this.options.onUnauthorized?.();

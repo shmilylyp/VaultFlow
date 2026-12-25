@@ -17,7 +17,7 @@ export APP_CRYPTO_KEY="$(openssl rand -hex 32)"
 ```bash
 TOKEN="<登录得到的 JWT>"
 
-curl -X POST http://localhost:8080/api/ai/providers \
+curl -X POST http://localhost:8090/api/ai/providers \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{

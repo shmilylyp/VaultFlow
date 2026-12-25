@@ -11,7 +11,7 @@ VaultFlow 提供两条接入路径：
 | 标准 MCP（Streamable HTTP / JSON-RPC 2.0） | `POST /mcp` | WorkBuddy 自定义 MCP、扣子空间 MCP、Qwen Code、Cursor、Claude Desktop |
 | 简化 HTTP 工具调用 | `POST /api/tools/call` | 仅支持 HTTP 插件 / Function Calling 的平台 |
 
-**网络前提**：云端 AI 工具无法访问 `localhost`。本机调试可用 `http://localhost:8080`；正式接入 WorkBuddy/豆包/千问需把后端部署到 HTTPS 公网地址（见 [DEPLOYMENT.md](DEPLOYMENT.md)，Caddy 已配置 `/mcp` 与 `/api/tools/*` 反代）。
+**网络前提**：云端 AI 工具无法访问 `localhost`。本机调试可用 `http://localhost:8090`；正式接入 WorkBuddy/豆包/千问需把后端部署到 HTTPS 公网地址（见 [DEPLOYMENT.md](DEPLOYMENT.md)，Caddy 已配置 `/mcp` 与 `/api/tools/*` 反代）。
 
 ## 2. 创建个人访问令牌（PAT）
 
@@ -25,7 +25,7 @@ JWT 会过期，不适合长期配置在外部工具里。用 PAT 代替：
 也可用 API 创建：
 
 ```bash
-curl -X POST http://localhost:8080/api/tokens \
+curl -X POST http://localhost:8090/api/tokens \
   -H "Authorization: Bearer <JWT>" \
   -H 'Content-Type: application/json' \
   -d '{"name":"我的豆包","client":"doubao","scopes":["read","write"]}'

@@ -9,7 +9,7 @@ import { getApiBaseUrl } from '../apiBase';
 const props = defineProps<{ noteId: string; title: string; content: string }>();
 
 const api = new ApiClient({
-  baseUrl: getApiBaseUrl(),
+  baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
 

@@ -9,10 +9,10 @@ openssl rand -hex 32   # 填 VF_CRYPTO_KEY
 openssl rand -hex 32   # 填 VF_JWT_SECRET
 docker compose up -d --build
 docker compose ps
-curl http://localhost:8080/api/sync/status
+curl http://localhost:8090/api/sync/status
 ```
 
-- 服务端口：`${VF_PORT:-8080}`。
+- 服务端口：`${VF_PORT:-8090}`。
 - 数据卷：`vaultflow-data`，内含文件型 H2 库（`/data/vaultflow/vaultflow`）与分片上传目录（`/data/vaultflow/uploads`）。
 - 健康检查：`GET /api/sync/status`，30s 间隔。
 - 镜像标签：`vaultflow-server:1.0.0`。
@@ -23,7 +23,7 @@ curl http://localhost:8080/api/sync/status
 
 | 变量 | 必填 | 说明 |
 | :--- | :--- | :--- |
-| `VF_PORT` | 否 | 对外端口，默认 8080 |
+| `VF_PORT` | 否 | 对外端口，默认 8090 |
 | `VF_CRYPTO_KEY` | 是 | BYOK 密钥 AES-GCM 主密钥，32 字节随机串 |
 | `VF_JWT_SECRET` | 是 | JWT 签名密钥 |
 | `VF_DB_PASSWORD` | 否 | 文件型 H2 密码 |

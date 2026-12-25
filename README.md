@@ -49,7 +49,7 @@ pnpm install
 pnpm dev
 ```
 
-后端见 `apps/server/README.md`。
+后端见 `apps/server/README.md`。本地直接运行 jar 时会自动读取仓库根目录的 `.env.local`（或 `.env`）中的配置项，例如 `APP_MAIL_*` SMTP 凭据；显式环境变量优先，凭据不会打印到日志。
 
 ## Docker 一键部署（第 15 周）
 
@@ -59,12 +59,14 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-服务默认 `http://localhost:8080`，数据落在 `vaultflow-data` 卷（文件型 H2 + 上传分片目录）。
+服务默认 `http://localhost:8090`，数据落在 `vaultflow-data` 卷（文件型 H2 + 上传分片目录）。
 安全配置：接口限流（`APP_RATE_*`）、JWT 鉴权、BYOK 密钥 AES-GCM 落库加密、凭据仅环境变量注入。
 
 ## 文档（v1.0）
 
 - [用户指南](docs/USER_GUIDE.md)：桌面端 / 小程序 / 同步 / AI / 分享 / 发布
+- [远程配置与其他功能使用说明](docs/REMOTE_AND_FEATURES.md)：五种同步源配置、看板、编辑、多格式导出、AI、分享与常见问题
+- [系统说明](docs/SYSTEM_OVERVIEW.md)：产品定位、架构、目录、存储、安全与工程规范
 - [部署手册](docs/DEPLOYMENT.md)：Docker Compose、环境变量、备份升级
 - [BYOK 配置](docs/BYOK.md)：密钥加密、 providers、OCR/ASR/LLM
 - [MCP 接入](docs/MCP.md)：七工具与 JSON-RPC 示例

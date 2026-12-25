@@ -70,6 +70,13 @@ public class SyncController {
         return ApiResponse.ok(syncService.testProvider(userId, type));
     }
 
+    /** 对指定同步源做连通性诊断，返回具体原因、修复建议与检测目标（均已脱敏）。 */
+    @PostMapping("/provider/{type}/diagnose")
+    public ApiResponse<SyncDto.TestResult> diagnoseProvider(@AuthenticationPrincipal String userId,
+                                                            @PathVariable String type) {
+        return ApiResponse.ok(syncService.testProviderDetail(userId, type));
+    }
+
     @GetMapping("/pull")
     public ApiResponse<SyncDto.PullResult> pull(@AuthenticationPrincipal String userId,
                                                 @RequestParam(required = false) String cursor) {

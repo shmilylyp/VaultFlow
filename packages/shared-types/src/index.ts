@@ -95,6 +95,16 @@ export interface SyncProviderInfo {
   message: string;
 }
 
+/** 远程连接诊断结果：含具体原因、修复建议与检测目标（已脱敏） */
+export interface SyncTestResult {
+  provider: string;
+  ok: boolean;
+  message: string;
+  detail: string;
+  hint: string;
+  endpoint: string;
+}
+
 /** 远程同步配置单源视图：仅含脱敏的令牌提示，不含明文凭据 */
 export interface SyncProviderConfigView {
   repo?: string;
@@ -313,6 +323,11 @@ export interface ApiResponse<T> {
   timestamp: number;
 }
 
+/** 邮件通道状态：未启用时注册无需邮箱验证码 */
+export interface MailStatus {
+  mailEnabled: boolean;
+}
+
 /** 邮箱注册请求（邮箱为登录账号，昵称可选；邮件通道启用时 code 必填） */
 export interface RegisterRequest {
   email: string;
@@ -337,6 +352,23 @@ export interface LoginResponse {
   user: User;
 }
 
+/** 当前登录用户个人信息视图 */
+export interface UserProfile {
+  id: string;
+  username: string;
+  email: string;
+  plan: 'FREE' | 'PRO';
+  quotaUsed: number;
+  quotaTotal: number;
+}
+
+/** 个人信息修改请求（昵称与密码可单独或同时提交） */
+export interface ProfileUpdateRequest {
+  username?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 /** 本地文件保存配置 */
 export interface LocalFileConfig {
   defaultDirectory: string;
@@ -356,6 +388,7 @@ export interface LocalFileExportResult {
   directory: string;
   count: number;
   files: string[];
+  zip?: string | null;
 }
 
 /** 打开所在目录结果 */

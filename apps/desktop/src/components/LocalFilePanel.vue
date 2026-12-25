@@ -10,7 +10,7 @@ const props = defineProps<{
   loggedIn: boolean;
 }>();
 
-const emit = defineEmits<{ notify: [message: string] }>();
+const emit = defineEmits<{ notify: [message: string]; 'export-request': [] }>();
 const { directory, defaultDirectory, lastFilePath, status, busy, loadConfig, saveNote, exportNotes, reveal } = useLocalFiles();
 
 watch(() => props.loggedIn, () => { void loadConfig(props.loggedIn); });
@@ -58,7 +58,8 @@ async function handleReveal(): Promise<void> {
       <button class="primary-btn" :disabled="busy || !note" @click="handleSave">
         {{ busy ? '处理中…' : '保存当前笔记' }}
       </button>
-      <button class="secondary-btn" :disabled="busy || notes.length === 0" @click="handleExport">导出全部笔记</button>
+      <button class="secondary-btn" :disabled="busy || notes.length === 0" @click="handleExport">导出全部 .md</button>
+      <button class="primary-btn" :disabled="notes.length === 0" @click="emit('export-request')">多格式导出…</button>
       <button class="secondary-btn" :disabled="busy || !lastFilePath" @click="handleReveal">打开所在目录</button>
     </div>
 

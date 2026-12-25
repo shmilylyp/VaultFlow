@@ -119,10 +119,14 @@ public class SyncService {
                 String message = configured ? "已配置" : "未配置凭据";
                 if (configured) {
                     try {
-                        connected = adapterFor(type).testConnection();
-                        message = connected ? "连接正常" : "连接失败";
+                        SyncStorageAdapter adapter = adapterFor(type);
+                        connected = adapter.testConnection();
+                        String detail = redact(adapter.diagnostic(), secretFor(type));
+                        message = connected
+                                ? (detail.isBlank() ? "连接正常" : detail)
+                                : (detail.isBlank() ? "连接失败" : detail);
                     } catch (Exception e) {
-                        message = "连接失败：" + e.getMessage();
+                        message = "连接失败：" + redact(e.getMessage(), secretFor(type));
                     }
                 }
                 infos.add(SyncDto.ProviderInfo.of(type, configured, connected,
@@ -146,6 +150,118 @@ public class SyncService {
             }
             return adapterFor(type).testConnection();
         });
+    }
+
+    /** 对指定 provider 做带原因与修复建议的诊断，不改变当前生效配置。 */
+    public SyncDto.TestResult testProviderDetail(String userId, String type) {
+        return withConfig(userId, () -> {
+            SyncDto.TestResult result = new SyncDto.TestResult();
+            String normalized = type == null || type.isBlank() ? properties.getProvider() : type.trim().toUpperCase(java.util.Locale.ROOT);
+            result.setProvider(normalized);
+            result.setEndpoint(endpointFor(normalized));
+            if (!PROVIDER_TYPES.contains(normalized)) {
+                result.setOk(false);
+                result.setMessage("未提供有效的同步源类型");
+                result.setDetail("支持 GITEE / GITHUB / GITLAB / S3 / WEBDAV");
+                result.setHint("选择同步源页签并保存配置后再测试");
+                return result;
+            }
+            if (!properties.isConfigured(normalized)) {
+                result.setOk(false);
+                result.setMessage("尚未配置完整凭据");
+                result.setDetail("缺少必填字段或访问令牌");
+                result.setHint(hintFor(normalized));
+                return result;
+            }
+            try {
+                SyncStorageAdapter adapter = adapterFor(normalized);
+                boolean ok = adapter.testConnection();
+                String detail = redact(adapter.diagnostic(), secretFor(normalized));
+                result.setOk(ok);
+                result.setMessage(ok ? "连接成功" : "连接失败");
+                result.setDetail(detail.isBlank()
+                        ? (ok ? "凭据与远端存储校验通过" : "远端返回失败，请检查配置")
+                        : detail);
+                result.setHint(ok ? hintOnSuccess(detail) : hintFor(normalized));
+            } catch (Exception e) {
+                result.setOk(false);
+                result.setMessage("连接失败");
+                result.setDetail(redact(e.getMessage(), secretFor(normalized)));
+                result.setHint(hintFor(normalized));
+            }
+            return result;
+        });
+    }
+
+    private String endpointFor(String type) {
+        if ("GITEE".equals(type)) {
+            return properties.getGitee().getApiRoot() + " · " + properties.getGitee().getRepo()
+                    + " @" + properties.getGitee().getBranch();
+        }
+        if ("GITHUB".equals(type)) {
+            return "https://api.github.com · " + properties.getGithub().getRepo()
+                    + " @" + properties.getGithub().getBranch();
+        }
+        if ("GITLAB".equals(type)) {
+            return properties.getGitlab().getApiRoot() + " · " + properties.getGitlab().getProject()
+                    + " @" + properties.getGitlab().getBranch();
+        }
+        if ("S3".equals(type)) {
+            return properties.getS3().getEndpoint() + " · " + properties.getS3().getBucket();
+        }
+        if ("WEBDAV".equals(type)) {
+            return properties.getWebdav().getUrl();
+        }
+        return "";
+    }
+
+    private String secretFor(String type) {
+        if ("GITEE".equals(type)) return properties.getGitee().getToken();
+        if ("GITHUB".equals(type)) return properties.getGithub().getToken();
+        if ("GITLAB".equals(type)) return properties.getGitlab().getToken();
+        if ("S3".equals(type)) return properties.getS3().getSecretKey();
+        if ("WEBDAV".equals(type)) return properties.getWebdav().getPassword();
+        return "";
+    }
+
+    private static String redact(String text, String secret) {
+        if (text == null || text.isBlank()) return "";
+        String safe = text.length() > 360 ? text.substring(0, 360) + "…" : text;
+        if (secret != null && !secret.isBlank()) {
+            safe = safe.replace(secret, "***");
+            String encoded = java.net.URLEncoder.encode(secret, java.nio.charset.StandardCharsets.UTF_8);
+            if (!encoded.equals(secret)) safe = safe.replace(encoded, "***");
+        }
+        return safe;
+    }
+
+    private static String hintOnSuccess(String detail) {
+        if (detail != null && detail.contains("默认分支")) return "建议把「分支」改为仓库默认分支，避免推送时找不到分支";
+        return "配置可用；点击「保存配置并启用」即可生效，随后可点「立即同步」";
+    }
+
+    private static String hintFor(String type) {
+        if ("GITEE".equals(type)) {
+            return "Gitee 检查清单：① API 地址填 https://gitee.com/api/v5（不是 .git 克隆地址）"
+                    + " ② 仓库填地址栏中的「空间地址/仓库名」，不是页面左上角显示的昵称 ③ 分支与仓库实际分支一致（master/main）"
+                    + " ④ 令牌须由仓库所属账号在 gitee.com/profile/personal_access_tokens 创建并勾选 repo 权限"
+                    + "（私有仓库路径或权限不对时 Gitee 均返回 404，请核对结果卡中的令牌所属账号与建议路径）";
+        }
+        if ("GITHUB".equals(type)) {
+            return "GitHub 检查清单：① 仓库填 owner/repo ② 分支已存在"
+                    + " ③ Token 需 Contents 读写权限 ④ 若是私有仓库请确认账号有访问权限";
+        }
+        if ("GITLAB".equals(type)) {
+            return "GitLab 检查清单：① 项目填 group/project 或数字 ID ② API 地址填 https://gitlab.com/api/v4（自建实例改域名）"
+                    + " ③ 分支已存在 ④ Token 需 api 权限";
+        }
+        if ("S3".equals(type)) {
+            return "S3 检查清单：① Endpoint 与 Region 正确 ② Bucket 已创建 ③ Access Key / Secret Key 具备对象读写权限";
+        }
+        if ("WEBDAV".equals(type)) {
+            return "WebDAV 检查清单：① URL 指向可读写目录 ② 用户名、密码正确 ③ 服务允许来自本机的连接";
+        }
+        return "请先在设置中填写完整的远程同步凭据";
     }
 
     private SyncStorageAdapter adapter() {

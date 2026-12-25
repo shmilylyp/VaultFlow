@@ -4,7 +4,7 @@ import * as cloudBackend from './cloudClient';
 // #endif
 
 /**
- * 后端地址优先级：VITE_API_BASE_URL > 运行时 localStorage > URL ?api= > 同源（网关反代）> localhost:8080。
+ * 后端地址优先级：VITE_API_BASE_URL > 运行时 localStorage > URL ?api= > 同源（网关反代）> localhost:8090。
  * 手机安装 PWA 后可在地址后可加 ?api=https://你的后端域名 一次性绑定后端，无需重新打包。
  */
 const API_BASE_KEY = 'vaultflow.apiBase.v1';
@@ -23,10 +23,10 @@ function resolveBaseUrl(): string {
       }
     }
   } catch { /* 隐私模式忽略 */ }
-  return HOST && HOST !== 'localhost' && HOST !== '127.0.0.1' ? '' : 'http://localhost:8080';
+  return HOST && HOST !== 'localhost' && HOST !== '127.0.0.1' ? '' : 'http://localhost:8090';
 }
 const BASE_URL = resolveBaseUrl();
-const FULL_BASE_URL = BASE_URL || (typeof location !== 'undefined' ? location.origin : 'http://localhost:8080');
+const FULL_BASE_URL = BASE_URL || (typeof location !== 'undefined' ? location.origin : 'http://localhost:8090');
 const TOKEN_KEY = 'vaultflow.token.v1';
 
 /** 把 uni.request 包装成 api-sdk 可消费的 fetch 形态。 */

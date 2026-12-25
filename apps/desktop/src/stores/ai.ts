@@ -9,7 +9,7 @@ import { getApiBaseUrl } from '../apiBase';
 const TOKEN_KEY = 'workbench.token.v1';
 
 const api = new ApiClient({
-  baseUrl: getApiBaseUrl(),
+  baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
 });
 

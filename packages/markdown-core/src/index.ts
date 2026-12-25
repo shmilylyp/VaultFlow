@@ -130,9 +130,31 @@ const PLATFORM_STYLES: Record<TargetPlatform, PlatformStyle> = {
   },
 };
 
+/** 将编辑器生成的引用式图片定义还原为内联图片，供平台发布解析。 */
+function expandImageReferences(source: string): string {
+  const defs = new Map<string, string>();
+  const kept: string[] = [];
+  let inFence = false;
+  for (const line of source.split('\n')) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      kept.push(line);
+      continue;
+    }
+    const def = !inFence && line.match(/^\s*\[(vf-img-\d+)\]:\s*(\S+)\s*$/);
+    if (def) defs.set(def[1], def[2]);
+    else kept.push(line);
+  }
+  if (!defs.size) return source;
+  return kept.join('\n').replace(/!\[([^\]]*)\]\[(vf-img-\d+)\]/g, (all, alt: string, id: string) => {
+    const url = defs.get(id);
+    return url ? `![${alt}](${url})` : all;
+  });
+}
+
 /** 将 Markdown 解析为 HTML。styled=true 时注入平台内联样式。 */
 function parseMarkdown(markdown: string, styled: boolean): string {
-  const source = (markdown || '').replace(/\r\n?/g, '\n');
+  const source = expandImageReferences((markdown || '').replace(/\r\n?/g, '\n'));
   const style = PLATFORM_STYLES.wechat;
   const lines = source.split('\n');
   const out: string[] = [];

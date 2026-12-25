@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * 本地文件保存与「打开所在目录」。
@@ -67,11 +69,13 @@ public class LocalFileService {
     }
 
     public ExportResp exportNotes(String userId, ExportReq req) {
-        if (req == null || req.getNotes() == null || req.getNotes().isEmpty()) {
-            throw new IllegalArgumentException("没有可导出的笔记");
-        }
+        if (req == null) throw new IllegalArgumentException("导出参数不完整");
+        boolean hasFiles = req.getFiles() != null && !req.getFiles().isEmpty();
+        boolean hasNotes = req.getNotes() != null && !req.getNotes().isEmpty();
+        if (!hasFiles && !hasNotes) throw new IllegalArgumentException("没有可导出的笔记");
         Path root = resolveDirectory(req.getDirectory());
         allow(userId, root);
+        if (hasFiles) return exportRenderedFiles(userId, req, root);
         List<String> written = new ArrayList<>();
         for (NoteItem item : req.getNotes()) {
             if (item == null) continue;
@@ -97,6 +101,74 @@ public class LocalFileService {
         resp.setCount(written.size());
         resp.setFiles(written);
         return resp;
+    }
+
+    /** 落盘前端已按目标格式渲染好的文件列表，支持按目录散落或打成 ZIP。 */
+    private ExportResp exportRenderedFiles(String userId, ExportReq req, Path root) {
+        ExportResp resp = new ExportResp();
+        resp.setDirectory(root.toString());
+        List<String> written = new ArrayList<>();
+        int count = 0;
+
+        if ("ZIP".equalsIgnoreCase(req.getBundle())) {
+            String base = req.getZipName() == null || req.getZipName().isBlank()
+                    ? "VaultFlow-export.zip" : safeSegment(req.getZipName());
+            if (!base.toLowerCase(Locale.ROOT).endsWith(".zip")) base += ".zip";
+            String zipFileName = uniqueFileName(root, base);
+            Path zip = root.resolve(zipFileName);
+            try (ZipOutputStream zos = new ZipOutputStream(
+                    Files.newOutputStream(zip, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE),
+                    StandardCharsets.UTF_8)) {
+                for (FileItem item : req.getFiles()) {
+                    if (item == null) continue;
+                    String entry = normalizeRelative(item.getPath());
+                    if (entry == null) continue;
+                    zos.putNextEntry(new ZipEntry(entry));
+                    zos.write((item.getContent() == null ? "" : item.getContent()).getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                    count += 1;
+                }
+            } catch (IOException e) {
+                throw new IllegalArgumentException("写入 ZIP 失败：" + e.getMessage());
+            }
+            written.add(zip.toString());
+            lastFiles.put(userId, zip.toString());
+            resp.setZip(zip.getFileName().toString());
+        } else {
+            for (FileItem item : req.getFiles()) {
+                if (item == null) continue;
+                String entry = normalizeRelative(item.getPath());
+                if (entry == null) continue;
+                Path target = root;
+                String[] parts = entry.split("/");
+                for (int i = 0; i < parts.length - 1; i += 1) {
+                    target = target.resolve(parts[i]);
+                }
+                target = target.normalize();
+                if (!target.startsWith(root)) target = root;
+                createDirectory(target);
+                allow(userId, target);
+                String fileName = uniqueFileName(target, parts[parts.length - 1]);
+                Path saved = writeFile(target, fileName, item.getContent());
+                written.add(saved.toString());
+                lastFiles.put(userId, saved.toString());
+                count += 1;
+            }
+        }
+        resp.setCount(count);
+        resp.setFiles(written);
+        return resp;
+    }
+
+    private String normalizeRelative(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        List<String> segments = new ArrayList<>();
+        for (String part : raw.replace('\\', '/').split("/")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty() || ".".equals(trimmed) || "..".equals(trimmed)) continue;
+            segments.add(safeSegment(trimmed));
+        }
+        return segments.isEmpty() ? null : String.join("/", segments);
     }
 
     public RevealResp reveal(String userId, RevealReq req) {
@@ -235,9 +307,20 @@ public class LocalFileService {
     }
 
     @Data
+    public static class FileItem {
+        private String path;
+        private String content;
+    }
+
+    @Data
     public static class ExportReq {
         private String directory;
         private List<NoteItem> notes;
+        /** FILES：按目录散落；ZIP：打成压缩包。 */
+        private String bundle;
+        private String zipName;
+        /** 前端已按目标格式渲染好的文件列表。 */
+        private List<FileItem> files;
     }
 
     @Data
@@ -245,6 +328,7 @@ public class LocalFileService {
         private String directory;
         private int count;
         private List<String> files;
+        private String zip;
     }
 
     @Data

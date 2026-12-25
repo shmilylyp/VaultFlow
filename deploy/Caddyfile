@@ -5,7 +5,7 @@
 	encode zstd gzip
 
 	@backend path /api/* /mcp /s/*
-	reverse_proxy @backend vaultflow-server:8080
+	reverse_proxy @backend vaultflow-server:8090
 
 	try_files {path} /index.html
 	file_server

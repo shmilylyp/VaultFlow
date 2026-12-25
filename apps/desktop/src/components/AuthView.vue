@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useSyncStore } from '../stores/sync';
 
 const {
   account, password, verificationCode, currentUser, loggedIn, message,
+  mailEnabled, loadMailStatus,
   login, register, sendVerificationCode, enterLocalMode,
 } = useSyncStore();
+
+onMounted(() => { void loadMailStatus(); });
 
 const mode = ref<'login' | 'register'>('login');
 const nickname = ref('');
@@ -47,12 +50,12 @@ async function submit(): Promise<void> {
   }
   const code = verificationCode.value.trim();
   if (mode.value === 'register') {
-    if (!code) {
-      localError.value = '请输入邮箱验证码';
+    if (code && !/^\d{6}$/.test(code)) {
+      localError.value = '验证码为 6 位数字';
       return;
     }
-    if (!/^\d{6}$/.test(code)) {
-      localError.value = '验证码为 6 位数字';
+    if (!code && mailEnabled.value !== false) {
+      localError.value = '请输入邮箱验证码';
       return;
     }
     if (password.value.length < 6) {
@@ -158,7 +161,7 @@ function handleLocalMode(): void {
                 :disabled="busy"
               />
             </label>
-            <label class="field">
+            <label v-if="mailEnabled !== false || mode === 'login'" class="field">
               <span>邮箱验证码 <em v-if="mode === 'login'">（选填，填了可免密码登录）</em></span>
               <div class="code-wrap">
                 <input
@@ -170,11 +173,12 @@ function handleLocalMode(): void {
                   placeholder="6 位数字验证码"
                   :disabled="busy"
                 />
-                <button type="button" class="code-btn" :disabled="busy || sendingCode || countdown > 0" @click="requestCode">
-                  {{ sendingCode ? '发送中…' : countdown > 0 ? `${countdown}s 后重发` : '获取验证码' }}
+                <button type="button" class="code-btn" :disabled="busy || sendingCode || countdown > 0 || mailEnabled === false" @click="requestCode">
+                  {{ mailEnabled === false ? '邮件未启用' : sendingCode ? '发送中…' : countdown > 0 ? `${countdown}s 后重发` : '获取验证码' }}
                 </button>
               </div>
             </label>
+            <p v-if="mailEnabled === false && mode === 'register'" class="form-note">当前服务端未开启邮件验证码，注册无需验证码，直接填写邮箱与密码即可。</p>
             <label v-if="mode === 'register'" class="field">
               <span>昵称 <em>（可选）</em></span>
               <input v-model="nickname" type="text" autocomplete="nickname" placeholder="怎么称呼你" :disabled="busy" />
@@ -310,6 +314,7 @@ function handleLocalMode(): void {
 }
 .eye-btn:hover { color: var(--sea); }
 .error { padding: 8px 10px; border-radius: 9px; background: #fff4f2; border: 1px solid #f2d5d0; color: #b65445; font-size: 12px; line-height: 1.5; }
+.form-note { margin: -2px 0 0; padding: 8px 10px; border-radius: 9px; background: #eef8fc; border: 1px solid #cfe6ee; color: var(--sea-deep); font-size: 12px; line-height: 1.5; }
 .primary-btn {
   height: 42px; border: 0; border-radius: 10px;
   background: linear-gradient(135deg, #3aa6b8 0%, #2b90a3 100%); color: #fff;

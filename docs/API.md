@@ -2,7 +2,7 @@
 
 ## 1. 通用约定
 
-- Base URL：`http://localhost:8080`。
+- Base URL：`http://localhost:8090`。
 - 除标注「公开」的接口外，均需 `Authorization: Bearer <JWT>`；外部 AI 工具可用 `Authorization: Bearer <PAT>`（`vf_pat_` 开头），但 PAT 仅限 `/mcp` 与 `/api/tools/*`，不能调用账号 API。
 - 响应包装：`{ "code": 0, "message": "ok", "data": ..., "timestamp": 1730000000000 }`；`code != 0` 为业务错误。
 - 错误：401 登录过期、403 无权限、429 限流、5xx 服务端异常。
@@ -76,7 +76,7 @@
 ## 6. 返回示例
 
 ```bash
-curl -X POST http://localhost:8080/api/auth/login \
+curl -X POST http://localhost:8090/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"demo","password":"demo"}'
 ```

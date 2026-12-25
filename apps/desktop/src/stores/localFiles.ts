@@ -6,7 +6,7 @@ import { getApiBaseUrl } from '../apiBase';
 /** 本地文件保存与「打开所在目录」的桌面端共享状态。 */
 const TOKEN_KEY = 'workbench.token.v1';
 const api = new ApiClient({
-  baseUrl: getApiBaseUrl(),
+  baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
 });
 

@@ -9,7 +9,7 @@ services:
     container_name: vaultflow-server
     restart: unless-stopped
     ports:
-      - "${VF_PORT:-8080}:8080"
+      - "${VF_PORT:-8090}:8090"
     environment:
       SPRING_DATASOURCE_URL: "jdbc:h2:file:/data/vaultflow/vaultflow;MODE=MySQL;AUTO_SERVER=TRUE"
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.h2.Driver"
@@ -58,7 +58,7 @@ services:
     volumes:
       - vaultflow-data:/data/vaultflow
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/api/sync/status || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8090/api/sync/status || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
