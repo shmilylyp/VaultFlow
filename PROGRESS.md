@@ -46,3 +46,7 @@
 - 新增 `POST /api/tools/call` 供仅支持 HTTP 插件/Function Calling 的平台免握手调用。
 - 桌面端「AI 助手 → 外部接入」：工具选择、令牌创建/撤销、MCP 配置与 HTTP 插件模板一键复制；文档 `docs/EXTERNAL_AI.md`，回归脚本增补契约检查。
 - 验证：`pnpm regression` 全通过；JDK21 `mvn package` + 启动实测 PAT/MCP/HTTP 工具/权限隔离/撤销全链路通过。
+
+## v1.0.1 桌面安装包更新（2026-12-25）
+- 合并 2026-12-24 全部工作区改动（52 文件，`8a46eb1`），统一版本升至 `1.0.1` 并打 tag 触发 CI 重新构建 Windows NSIS 安装包。
+- 修复旧 exe 邮件验证码失败：新版前端默认后端 8090 + 自动探测、未配 SMTP 时降级免验证码注册、后端启动自动加载 `.env.local`；实测 8090 `/api/auth/mail-status` 为 `mailEnabled:true` 且 `/api/auth/send-code` 发送成功。

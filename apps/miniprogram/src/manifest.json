@@ -2,7 +2,7 @@
   "name": "VaultFlow · 墨流",
   "appid": "",
   "description": "墨流 · 本地优先的 AI 知识与发布工作台",
-  "versionName": "1.0.0",
+  "versionName": "1.0.1",
   "versionCode": "100",
   "vueVersion": "3",
   "mp-weixin": {
