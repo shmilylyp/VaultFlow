@@ -24,6 +24,7 @@ import { useLocalFiles } from './stores/localFiles';
 import { detectApiBaseUrl, getApiBaseUrl } from './apiBase';
 import { checkTauriUpdate, type TauriUpdate } from './updater';
 import { installDiagnosticsHooks, recordError, recordInfo } from './diagnostics';
+import { flushTelemetry, track } from './telemetry';
 import { cacheCredential, getDeviceFingerprint, getDeviceName, isEntitlementError } from './license';
 import { runFullBackup } from './stores/fullExport';
 
@@ -563,6 +564,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 
 onMounted(async () => {
   installDiagnosticsHooks();
+  track('app_start');
   window.addEventListener('beforeunload', onBeforeUnload);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('keydown', onGlobalKeydown);
@@ -587,6 +589,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onGlobalKeydown);
+  void flushTelemetry();
 });
 </script>
 

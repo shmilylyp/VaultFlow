@@ -35,9 +35,13 @@ import type {
   KnowledgeHit,
   LicenseKeyBatchReq,
   LicenseKeyBatchResp,
+  LicenseClaimReq,
+  LicenseClaimResp,
   LicenseKeyImportReq,
   LicenseKeyView,
   LicenseStatusView,
+  TelemetryBatchReq,
+  TelemetryBatchResp,
   LoginResponse,
   LocalFileConfig,
   LocalFileExportResult,
@@ -472,7 +476,15 @@ export class ApiClient {
     return this.request('/api/tools/call', { method: 'POST', body: JSON.stringify({ name, arguments: args }) });
   }
 
-  // ---- 授权与权益（License Key / 设备指纹 / 离线凭证）----
+  // ---- 授权与权益（免费领码 / License Key / 设备指纹 / 离线凭证）----
+
+  claimLicense(req: LicenseClaimReq): Promise<LicenseClaimResp> {
+    return this.request('/api/license/claim', { method: 'POST', body: JSON.stringify(req) });
+  }
+
+  sendTelemetry(req: TelemetryBatchReq): Promise<TelemetryBatchResp> {
+    return this.request('/api/telemetry/batch', { method: 'POST', body: JSON.stringify(req) });
+  }
 
   licensePublicKey(): Promise<string> {
     return this.request('/api/license/public-key');

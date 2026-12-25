@@ -1,5 +1,8 @@
 package com.vaultflow.account;
 
+import com.vaultflow.entity.User;
+import com.vaultflow.license.FreeLicenseClaimService;
+import com.vaultflow.mapper.UserMapper;
 import com.vaultflow.sync.SyncConfigService;
 import com.vaultflow.upload.UploadService;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,17 +25,19 @@ public class AccountDeletionService {
             "t_note", "t_ai_provider_config", "t_share_page", "t_publish_draft",
             "t_notification", "t_agent_config", "t_api_call_log", "t_billing_account",
             "t_sync_config", "t_access_token", "t_license_device", "t_diagnostic_log",
-            "t_ai_usage_daily", "t_ai_topup_order", "t_sync_conflict");
+            "t_ai_usage_daily", "t_ai_topup_order", "t_sync_conflict", "t_telemetry_event");
 
     private final JdbcTemplate jdbc;
     private final UploadService uploadService;
     private final SyncConfigService syncConfigService;
+    private final UserMapper userMapper;
 
     public AccountDeletionService(JdbcTemplate jdbc, UploadService uploadService,
-                                  SyncConfigService syncConfigService) {
+                                  SyncConfigService syncConfigService, UserMapper userMapper) {
         this.jdbc = jdbc;
         this.uploadService = uploadService;
         this.syncConfigService = syncConfigService;
+        this.userMapper = userMapper;
     }
 
     @Transactional
@@ -46,6 +51,12 @@ public class AccountDeletionService {
         deleted.put("comments", ownComments + sharedComments);
         // 释放已激活的兑换码绑定，避免个人标识残留
         jdbc.update("UPDATE t_license_key SET activated_by = NULL, status = 'UNUSED', activated_at = NULL, expires_at = NULL WHERE activated_by = ?", userId);
+        // 删除领码问卷与加密兑换码副本（按邮箱哈希匹配，不落明文邮箱）
+        User user = userMapper.selectById(userId);
+        if (user != null && user.getEmail() != null && !user.getEmail().isBlank()) {
+            deleted.put("t_license_claim", jdbc.update("DELETE FROM t_license_claim WHERE email_hash = ?",
+                    FreeLicenseClaimService.sha256(user.getEmail().trim().toLowerCase(java.util.Locale.ROOT))));
+        }
         for (String table : USER_TABLES) {
             deleted.put(table, jdbc.update("DELETE FROM " + table + " WHERE user_id = ?", userId));
         }

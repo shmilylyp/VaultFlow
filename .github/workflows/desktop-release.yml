@@ -100,7 +100,19 @@ jobs:
           projectPath: apps/desktop
           tagName: v__VERSION__
           releaseName: 'VaultFlow v__VERSION__'
-          releaseBody: 'Windows: 下载 VaultFlow_*_x64-setup.exe 双击安装；macOS: 下载对应架构 .dmg 拖拽安装（Apple Silicon 选 aarch64，Intel 选 x64）。'
+          releaseBody: |
+            VaultFlow 免费放量版：三档全部免费（FREE_BASE 本地基础 / CLAUDE_TRIAL 全量 MCP + 自带 Key / FREE_PRO 五源同步限时试用），暂不收费，可在「设置 → 权益与许可」填写 5 题以内问卷限时领码。
+
+            **安装**
+            - Windows：下载 `VaultFlow_*_x64-setup.exe` 双击安装。
+            - macOS：下载对应架构 `.dmg` 拖拽安装（Apple Silicon 选 aarch64，Intel 选 x64）。
+
+            **未签名拦截绕过（未购置 Apple Developer / Windows EV 证书时）**
+            - Windows：SmartScreen 提示「未知发布者」时点「更多信息 → 仍要运行」；若被策略拦截，可在 PowerShell 执行 `Unblock-File .\VaultFlow_*_x64-setup.exe`。
+            - macOS：提示「无法打开，因为来自身份不明的开发者」时到「系统设置 → 隐私与安全性 → 仍要打开」；或执行 `xattr -cr "/Applications/VaultFlow.app"`。
+            - 证书注入步骤见 [代码签名指南](https://github.com/shmilylyp/VaultFlow/blob/main/docs/CODE_SIGNING.md)；未配置 Secrets 时 CI 仍可正常打包，不阻断发版。
+
+            **自部署**：单机 Docker Compose 默认 8090 + `vaultflow-data` 卷，环境变量仅从 `.env` 注入，见 [部署手册](https://github.com/shmilylyp/VaultFlow/blob/main/docs/DEPLOYMENT.md)。
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

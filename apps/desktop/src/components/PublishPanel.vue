@@ -5,6 +5,7 @@ import { PLATFORM_LABELS, renderForPlatform, toPlainText } from '@vaultflow/mark
 import type { TargetPlatform } from '@vaultflow/markdown-core';
 import type { PublishCheckItem, PublishDraft, PublishPlatformGuide } from '@vaultflow/shared-types';
 import { getApiBaseUrl } from '../apiBase';
+import { track } from '../telemetry';
 
 const props = defineProps<{ noteId: string; title: string; content: string }>();
 
@@ -69,6 +70,7 @@ async function copyHtml(): Promise<void> {
 }
 
 async function pushDraft(target: TargetPlatform = platform.value): Promise<boolean> {
+  const started = Date.now();
   try {
     await api.saveDraft({
       noteId: props.noteId,
@@ -77,8 +79,10 @@ async function pushDraft(target: TargetPlatform = platform.value): Promise<boole
       markdown: props.content,
       html: renderForPlatform(props.content, { platform: target }),
     });
+    track('publish_result', { durationMs: Date.now() - started });
     return true;
   } catch (e) {
+    track('publish_result', { durationMs: Date.now() - started, errorCode: 'PUBLISH_FAILED' });
     showNotice(`${PLATFORM_LABELS[target]} 推送失败：${e instanceof Error ? e.message : String(e)}`, true);
     return false;
   }

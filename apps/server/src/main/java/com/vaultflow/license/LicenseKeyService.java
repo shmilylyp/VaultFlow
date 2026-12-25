@@ -3,6 +3,7 @@ package com.vaultflow.license;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.entitlement.Entitlement;
 import com.vaultflow.entitlement.EntitlementException;
+import com.vaultflow.entitlement.EntitlementService;
 import com.vaultflow.entity.User;
 import com.vaultflow.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,14 +35,17 @@ public class LicenseKeyService {
     private final UserMapper userMapper;
     private final LicenseSigningService signing;
     private final Set<String> adminEmails;
+    private final EntitlementService entitlementService;
 
     public LicenseKeyService(LicenseKeyMapper keyMapper, LicenseDeviceMapper deviceMapper,
                              UserMapper userMapper, LicenseSigningService signing,
+                             EntitlementService entitlementService,
                              @Value("${app.admin.emails:}") String adminEmails) {
         this.keyMapper = keyMapper;
         this.deviceMapper = deviceMapper;
         this.userMapper = userMapper;
         this.signing = signing;
+        this.entitlementService = entitlementService;
         Set<String> parsed = new HashSet<>();
         if (adminEmails != null) {
             for (String email : adminEmails.split(",")) {
@@ -141,30 +145,30 @@ public class LicenseKeyService {
     @Transactional
     public LicenseDto.StatusView activate(String userId, LicenseDto.ActivateReq req) {
         String code = req.getKey() == null ? "" : req.getKey().trim().toUpperCase(Locale.ROOT);
-        if (code.length() < 8) throw new IllegalArgumentException("请输入有效的 License Key");
+        if (code.length() < 8) throw new LicenseException(400, "INVALID_LICENSE_KEY", "请输入有效的 License Key");
         String fingerprint = normalizeFingerprint(req.getDeviceFingerprint());
         String deviceName = req.getDeviceName() == null || req.getDeviceName().isBlank()
                 ? "桌面端" : req.getDeviceName().trim().substring(0, Math.min(128, req.getDeviceName().trim().length()));
 
         LicenseKey key = keyMapper.selectOne(new LambdaQueryWrapper<LicenseKey>()
                 .eq(LicenseKey::getCodeHash, sha256(code)));
-        if (key == null) throw new IllegalArgumentException("License Key 无效");
-        if ("REVOKED".equals(key.getStatus())) throw new IllegalArgumentException("该 License Key 已撤销");
+        if (key == null) throw new LicenseException(400, "INVALID_LICENSE_KEY", "License Key 无效");
+        if ("REVOKED".equals(key.getStatus())) throw new LicenseException(400, "LICENSE_REVOKED", "该 License Key 已撤销");
         if ("USED".equals(key.getStatus()) && !userId.equals(key.getActivatedBy())) {
-            throw new IllegalArgumentException("该 License Key 已被其他账号激活");
+            throw new LicenseException(400, "LICENSE_OWNED_BY_OTHER", "该 License Key 已被其他账号激活");
         }
         if (key.getExpiresAt() != null && key.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("该 License Key 已过期");
+            throw new LicenseException(400, "LICENSE_EXPIRED", "该 License Key 已过期，请重新领取体验码");
         }
 
         User user = userMapper.selectById(userId);
-        if (user == null) throw new IllegalArgumentException("用户不存在");
+        if (user == null) throw new LicenseException(400, "USER_NOT_FOUND", "用户不存在");
         List<LicenseDevice> devices = deviceMapper.selectList(new LambdaQueryWrapper<LicenseDevice>()
                 .eq(LicenseDevice::getUserId, userId));
         int quota = key.getQuota() == null || key.getQuota() < 1 ? 3 : key.getQuota();
         boolean known = devices.stream().anyMatch(d -> fingerprint.equals(d.getDeviceFingerprint()));
         if (!known && devices.size() >= quota) {
-            throw new EntitlementException("已绑定 " + devices.size() + " 台设备（上限 " + quota
+            throw new LicenseException(403, "DEVICE_LIMIT_EXCEEDED", "已绑定 " + devices.size() + " 台设备（上限 " + quota
                     + " 台），请先在「权益与许可」解绑旧设备后重新激活。");
         }
 
@@ -208,6 +212,7 @@ public class LicenseKeyService {
         }).toList();
         LicenseDto.StatusView view = new LicenseDto.StatusView();
         view.setPlanType(entitlement.getPlanType());
+        view.setPlanCode(entitlementService.planCode(userId));
         view.setExpireAt(entitlement.getExpireAt());
         view.setQuota(entitlement.getQuota());
         view.setActive(entitlement.isPaid());
@@ -335,7 +340,7 @@ public class LicenseKeyService {
     /** 设备指纹由客户端生成并 SHA-256 摘要，服务端再校验格式避免脏数据。 */
     private static String normalizeFingerprint(String raw) {
         if (raw == null || !raw.matches("^[A-Fa-f0-9]{16,128}$")) {
-            throw new IllegalArgumentException("设备指纹格式不合法（需为 16~128 位十六进制）");
+            throw new LicenseException(400, "INVALID_DEVICE_FINGERPRINT", "设备指纹格式不合法（需为 16~128 位十六进制）");
         }
         return raw.toUpperCase(Locale.ROOT);
     }

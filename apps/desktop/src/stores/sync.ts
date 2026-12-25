@@ -3,6 +3,7 @@ import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { LoginResponse, ProfileUpdateRequest, SyncChange, SyncConfigSaveRequest, SyncConfigView, SyncProviderInfo, SyncStatus, SyncTestResult, User, UserProfile } from '@vaultflow/shared-types';
 import { useNoteStore } from './notes';
 import { getApiBaseUrl } from '../apiBase';
+import { track } from '../telemetry';
 
 /**
  * 桌面端同步协调（第 3 周）：登录后按游标增量拉取，本地改动批量防抖推送。
@@ -383,9 +384,16 @@ async function syncNow(): Promise<void> {
     message.value = '远程同步未配置，仅使用本地笔记；请在「系统设置 → 远程同步」中填写凭据';
     return;
   }
-  await flushPush();
-  await pull();
-  await loadStatus();
+  const started = Date.now();
+  try {
+    await flushPush();
+    await pull();
+    await loadStatus();
+    track('sync_result', { durationMs: Date.now() - started });
+  } catch (e) {
+    track('sync_result', { durationMs: Date.now() - started, errorCode: 'SYNC_FAILED' });
+    throw e;
+  }
 }
 
 export function useSyncStore() {

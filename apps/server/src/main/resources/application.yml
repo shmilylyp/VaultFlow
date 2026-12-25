@@ -44,8 +44,11 @@ app:
   version: ${APP_VERSION:1.3.2}
   release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
   release-notes: ${APP_RELEASE_NOTES:}
+  # 凭据仅环境变量注入：优先 VF_*，兼容既有 APP_* 命名，仓库内只留占位默认值
+  jwt:
+    secret: ${VF_JWT_SECRET:${APP_JWT_SECRET:change-this-secret-in-your-environment-before-production}}
   crypto:
-    key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
+    key: ${VF_CRYPTO_KEY:${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}}
   # 授权与权益：管理员邮箱（逗号分隔），用于批量生成/导入兑换码
   admin:
     emails: ${APP_ADMIN_EMAILS:}

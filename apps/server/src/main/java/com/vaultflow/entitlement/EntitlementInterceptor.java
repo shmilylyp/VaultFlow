@@ -31,7 +31,7 @@ public class EntitlementInterceptor implements HandlerInterceptor {
         if (!isProtected(path, request.getMethod())) return true;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String userId = auth != null && auth.getPrincipal() instanceof String id ? id : null;
-        entitlementService.requirePaid(userId, "多源同步适配器");
+        entitlementService.requireSyncAdapter(userId, "多源同步适配器");
         return true;
     }
 

@@ -64,7 +64,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/profile").authenticated()
-                        .requestMatchers("/api/auth/**", "/api/sync/status", "/api/version", "/api/license/public-key", "/api/diagnostics/report", "/api/billing/webhook/**", "/s/**", "/legal/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/sync/status", "/api/version", "/api/license/public-key", "/api/license/claim", "/api/telemetry/batch", "/api/diagnostics/report", "/api/billing/webhook/**", "/s/**", "/legal/**").permitAll()
                         // 第 13 周：公开分享只读页与评论允许匿名访问（管理接口仍需 JWT）
                         .requestMatchers(HttpMethod.GET, "/api/billing/packs").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/share/view/**").permitAll()

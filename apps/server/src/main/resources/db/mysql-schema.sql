@@ -248,3 +248,36 @@ CREATE TABLE IF NOT EXISTS t_sync_conflict (
   resolved_at TIMESTAMP
 );
 CREATE INDEX idx_conflict_user ON t_sync_conflict(user_id, status);
+
+-- v1.3.2 免费放量：领码问卷与幂等发码记录（email 仅存 SHA-256，兑换码仅存 AES-GCM 密文）
+CREATE TABLE IF NOT EXISTS t_license_claim (
+  id VARCHAR(36) PRIMARY KEY,
+  email_hash VARCHAR(64) NOT NULL,
+  nickname VARCHAR(32),
+  scene VARCHAR(32),
+  primary_client VARCHAR(32),
+  batch_code VARCHAR(32) NOT NULL,
+  plan_code VARCHAR(32) NOT NULL,
+  key_id VARCHAR(36) NOT NULL,
+  code_cipher VARCHAR(512) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_claim_email_batch ON t_license_claim(email_hash, batch_code);
+
+-- v1.3.2 脱敏遥测：仅枚举事件、耗时、错误码；不含笔记正文、附件或密钥；保留 90 天
+CREATE TABLE IF NOT EXISTS t_telemetry_event (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36),
+  anonymous_id VARCHAR(64),
+  event VARCHAR(32) NOT NULL,
+  duration_ms INT NOT NULL DEFAULT 0,
+  error_code VARCHAR(32),
+  app_version VARCHAR(32),
+  platform VARCHAR(32),
+  plan_code VARCHAR(32),
+  occurred_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_telemetry_created ON t_telemetry_event(created_at);
+CREATE INDEX idx_telemetry_event ON t_telemetry_event(event, created_at);

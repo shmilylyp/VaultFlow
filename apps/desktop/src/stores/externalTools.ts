@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { AccessTokenCreateResp, AccessTokenView, ExternalToolId, McpEndpointView, TokenScope } from '@vaultflow/shared-types';
 import { getApiBaseUrl } from '../apiBase';
+import { track } from '../telemetry';
 
 const TOKEN_KEY = 'workbench.token.v1';
 
@@ -137,8 +138,10 @@ async function createToken(): Promise<AccessTokenCreateResp | null> {
     tokenName.value = '';
     await loadTokens();
     notice.value = '令牌已创建，明文仅显示一次，请立即复制到外部工具。';
+    track('mcp_call');
     return resp;
   } catch (e) {
+    track('mcp_call', { errorCode: 'MCP_TOKEN_FAILED' });
     notice.value = `创建失败：${e instanceof ApiError ? e.message : String(e)}`;
     return null;
   } finally {

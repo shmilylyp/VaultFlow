@@ -88,3 +88,12 @@
 - 返回「使用方式选择」按钮统一位于内容区顶部：OnboardingView 的 License 子页与 AuthView 的云端登录页共用 `back-link` 样式与文案「← 返回使用方式选择」。
 - 桌面端在线更新闭环：`tauri.conf.json` 关闭 `dialog` 原生弹窗，改用应用内置顶横幅；`updater.ts` 暴露下载进度与异常（不再吞错）；App.vue 启动 1.2s 后自动检查更新并每 30 分钟复查，发现新版本横幅支持在线下载安装与进度显示，失败可重试，设置 → 个人信息新增「检查更新」按钮。
 - 回归脚本新增 v1.3.2 契约；`pnpm regression` 与 JDK21 `mvn clean package` 通过。
+
+## v1.3.2 免费放量与轻量数据采集（2026-12-25）
+- 商业策略：暂不收费，三档全免费（`FREE_BASE` 本地基础、`CLAUDE_TRIAL` 全量 MCP + 外部 AI 接入指引 + 自带 Key、`FREE_PRO` 五源同步适配器限时试用）；官网三档价格表改「三档免费体验」，CTA 统一「免费体验 / 限时领码」，零残留付费按钮。
+- 领码与激活：`com.vaultflow.license` 新增 `POST /api/license/claim`（邮箱 SHA-256 + 批次幂等，兑换码 AES-GCM 加密落 `t_license_claim`，问卷仅 5 项标签）；`POST /api/license/activate` 与 `ApiResponse.errorCode` 统一错误码（`INVALID_LICENSE_KEY` / `DEVICE_LIMIT_EXCEEDED` / `INVALID_BATCH_CODE` / `RATE_LIMITED` 等）。三套 DDL 由 `scripts/generate-db-ddl.mjs` 同步派生。
+- 脱敏遥测：`com.vaultflow.telemetry` 新增 `POST /api/telemetry/batch` 与 `t_telemetry_event`，严格白名单仅 6 类枚举事件、耗时与错误码，拒绝敏感/未知字段与超长文本，90 天自动清理；桌面 `src/telemetry.ts` 与 Web Clipper 按白名单上报并尊重关闭开关。
+- 权益拦截：`EntitlementService` 按 `planCode` + `expireAt` 区分三档，多源同步（`EntitlementInterceptor`）仅 `FREE_PRO`/`CLOUD`，高级 MCP 工具（`McpService`）仅 `CLAUDE_TRIAL`/`FREE_PRO`/旧 PRO；过期降级 `FREE_BASE`。
+- 客户端：桌面「权益与许可」新增免费领码表单、planCode 展示、遥测开关（离线签名 30 天宽限、一键全量导出、一键复制脱敏诊断保留）；shared-types/api-sdk 增补领码/激活/遥测类型与方法；Web Clipper 增遥测开关与 `clip_result`/`mcp_call` 埋点。
+- 合规与发布：`docs/PRIVACY.md` 与服务端 `legal/privacy.md` 同步披露遥测字段、90 天保留、撤回与注销入口；`docs/TERMS.md` 改为免费体验条款；`docs/LAUNCH_KIT.md` 含社区首发帖与 5 题问卷草案；CI Release 说明附未签名拦截绕过步骤；Compose 8090 + `vaultflow-data` 卷核对无变更；凭据兼容 `VF_JWT_SECRET` / `VF_CRYPTO_KEY` 环境变量。
+- 验证：`pnpm regression` 全通过（86 SDK 路径 / 96 后端端点 / 20 Mapper / 20 表 / 292 文本文件密钥扫描）；JDK 21 `mvn test` 7 项单测通过、`mvn package` 成功；E2E 实测领码幂等、错误码、遥测白名单、三档权益拦截、超 3 设备与 429 限流全部通过。

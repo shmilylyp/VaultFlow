@@ -416,8 +416,57 @@ export interface LicenseDeviceView {
   current: boolean;
 }
 
+/** 免费放量三档权益码 */
+export type FreePlanCode = 'FREE_BASE' | 'CLAUDE_TRIAL' | 'FREE_PRO';
+export type FreeBatchCode = 'FREE-BASE' | 'CLAUDE-TRIAL' | 'FREE-PRO';
+export type TelemetryEventName =
+  | 'app_start'
+  | 'license_activated'
+  | 'sync_result'
+  | 'clip_result'
+  | 'publish_result'
+  | 'mcp_call';
+
+export interface LicenseClaimReq {
+  email: string;
+  nickname?: string;
+  scene?: string;
+  primaryClient?: string;
+  batchCode: FreeBatchCode;
+}
+
+export interface LicenseClaimResp {
+  key: string;
+  claimId: string;
+  batchCode: FreeBatchCode;
+  planCode: FreePlanCode;
+  durationDays: number;
+  expiresAt: string | null;
+  idempotent: boolean;
+}
+
+export interface TelemetryEventInput {
+  event: TelemetryEventName;
+  durationMs?: number;
+  errorCode?: string;
+  appVersion?: string;
+  platform?: 'desktop' | 'miniprogram' | 'web-clipper' | 'h5';
+  planCode?: FreePlanCode | PlanType;
+}
+
+export interface TelemetryBatchReq {
+  anonymousId?: string;
+  events: TelemetryEventInput[];
+}
+
+export interface TelemetryBatchResp {
+  accepted: number;
+  retainedDays: number;
+}
+
 export interface LicenseStatusView {
   planType: PlanType;
+  planCode?: FreePlanCode | PlanType | null;
   expireAt: string | null;
   quota: number;
   active: boolean;

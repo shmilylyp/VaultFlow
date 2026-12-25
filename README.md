@@ -70,7 +70,7 @@ docker compose up -d --build
 node scripts/build-site.mjs
 ```
 
-产出 `site/index.html`（30 秒工作流演示动图、三档价格表、FAQ、交流群入口）与 `site/docs/*.html`（由 `docs/*.md` 生成，含 BYOK / MCP / EXTERNAL_AI 友好渲染、侧栏搜索与代码复制）。
+产出 `site/index.html`（30 秒工作流演示动图、三档免费体验表、FAQ、限时领码与交流群入口）与 `site/docs/*.html`（由 `docs/*.md` 生成，含 BYOK / MCP / EXTERNAL_AI 友好渲染、侧栏搜索与代码复制）。
 
 ## 文档
 

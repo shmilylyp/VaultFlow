@@ -48,6 +48,27 @@ public class LicenseDto {
     }
 
     @Data
+    public static class ClaimReq {
+        private String email;
+        private String nickname;
+        private String scene;
+        private String primaryClient;
+        private String batchCode;
+    }
+
+    @Data
+    public static class ClaimResp {
+        /** 明文兑换码，仅领码时返回；服务端仅保存 SHA-256 摘要与 AES-GCM 密文 */
+        private String key;
+        private String claimId;
+        private String batchCode;
+        private String planCode;
+        private int durationDays;
+        private LocalDateTime expiresAt;
+        private boolean idempotent;
+    }
+
+    @Data
     public static class ActivateReq {
         private String key;
         private String deviceFingerprint;
@@ -73,6 +94,7 @@ public class LicenseDto {
     @Data
     public static class StatusView {
         private String planType;
+        private String planCode;
         private LocalDateTime expireAt;
         private Integer quota;
         private boolean active;

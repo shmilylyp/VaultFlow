@@ -41,12 +41,18 @@
 
 `node scripts/build-site.mjs` 从 `docs/*.md` 生成零外部依赖静态站点：
 
-- `site/index.html`：30 秒核心工作流演示动图（`assets/workflow-demo.svg`，30s CSS 循环动画）、三档价格表（本地版 / Pro / Cloud 团队版）、FAQ、用户交流群入口（`site/assets/community-qr.png` 可选放置群二维码）。
+- `site/index.html`：30 秒核心工作流演示动图（`assets/workflow-demo.svg`，30s CSS 循环动画）、三档免费体验表（`FREE_BASE` / `CLAUDE_TRIAL` / `FREE_PRO`，CTA 统一「免费体验 / 限时领码」）、FAQ、限时领码与交流群入口（`site/assets/community-qr.png` 可选放置群二维码）。
 - `site/docs/index.html` 与 15 篇 HTML：侧栏分类与搜索、代码一键复制、表格与链接友好渲染（含 BYOK / MCP / EXTERNAL_AI）。
 - 站点使用相对路径，可直接静态托管或本地打开预览。
 
-## 7. 验证与限制
+## 7. 三档免费放量与脱敏遥测
 
-- `pnpm regression` 全通过；JDK 21 `mvn clean package` 产出 `vaultflow-server-1.3.0.jar`。
+- 商业策略：暂不收费，三档均以免费体验放量换取用户数据（`FREE_BASE` 本地基础、`CLAUDE_TRIAL` 全量 MCP + 外部 AI 接入指引 + 自带 Key、`FREE_PRO` 五源同步适配器限时试用）；零额外采购，不代付 LLM/OCR/ASR。
+- 领码：`POST /api/license/claim` 按邮箱/昵称 + 问卷标签（`scene`、`primaryClient`、`batchCode`）幂等下发 `FREE-BASE` / `CLAUDE-TRIAL` / `FREE-PRO`；`POST /api/license/activate` 校验 Key 并绑定设备指纹（上限 3 台）。
+- 遥测：`POST /api/telemetry/batch` 仅接收枚举事件（`app_start`、`license_activated`、`sync_result`、`clip_result`、`publish_result`、`mcp_call`）、耗时与错误码，保留 90 天，客户端可关闭；严禁笔记正文、附件内容、BYOK 明文密钥与敏感凭据落库。详见 `docs/PRIVACY.md` 与 `docs/TERMS.md`。
+
+## 8. 验证与限制
+
+- `pnpm regression` 全通过；JDK 21 `mvn clean package` 产出当前版本 jar。
 - E2E 实测：协议页 200、内容安全拦截发布/分享/评论（451）、合规内容放行、发布工作流与检查、MCP 工具含 `summarize_content`、账号注销级联删除并撤销分享链接。
-- 限制：Apple/Windows 证书需实际采购后才能消除系统警告；微信 `msg_sec_check` 需注入真实 AppID/Secret 联调；官网交流群二维码由运营者放置；价格表为建议定价，可按实际收银台调整。
+- 限制：Apple/Windows 证书需实际采购后才能消除系统警告；微信 `msg_sec_check` 需注入真实 AppID/Secret 联调；官网交流群二维码由运营者放置；真实支付渠道与公网 HTTPS 域名未联调。

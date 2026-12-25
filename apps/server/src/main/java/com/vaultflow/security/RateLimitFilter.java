@@ -65,7 +65,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 response.setCharacterEncoding("UTF-8");
                 objectMapper.writeValue(response.getWriter(),
-                        ApiResponse.fail(429, "请求过于频繁，请稍后再试"));
+                        ApiResponse.fail(429, "RATE_LIMITED", "请求过于频繁，请稍后再试"));
                 return;
             }
             hits.addLast(now);

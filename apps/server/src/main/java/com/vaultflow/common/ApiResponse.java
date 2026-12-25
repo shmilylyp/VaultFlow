@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class ApiResponse<T> {
     private int code;
+    private String errorCode;
     private String message;
     private T data;
     private long timestamp = System.currentTimeMillis();
@@ -18,8 +19,13 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> fail(int code, String message) {
+        return fail(code, null, message);
+    }
+
+    public static <T> ApiResponse<T> fail(int code, String errorCode, String message) {
         ApiResponse<T> r = new ApiResponse<>();
         r.setCode(code);
+        r.setErrorCode(errorCode);
         r.setMessage(message);
         return r;
     }

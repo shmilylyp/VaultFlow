@@ -12,6 +12,7 @@ import {
   verifyCredential,
 } from '../license';
 import { copyDiagnosticsText, diagnosticsUploadEnabled, setDiagnosticsUploadEnabled } from '../diagnostics';
+import { setActivePlanCode, setTelemetryEnabled, telemetryEnabled, track } from '../telemetry';
 
 const props = defineProps<{ active: boolean; loggedIn: boolean }>();
 const emit = defineEmits<{ notify: [message: string]; changed: []; 'open-full-backup': [] }>();
@@ -29,13 +30,30 @@ const keyInput = ref('');
 const busy = ref(false);
 const error = ref('');
 const allowUpload = ref(diagnosticsUploadEnabled());
+const allowTelemetry = ref(telemetryEnabled());
+const claimForm = ref({
+  email: '',
+  nickname: '',
+  scene: '写作与知识整理',
+  primaryClient: 'VaultFlow 桌面端',
+  batchCode: 'CLAUDE-TRIAL' as 'FREE-BASE' | 'CLAUDE-TRIAL' | 'FREE-PRO',
+});
+const claimedKey = ref('');
+const claimBusy = ref(false);
 const adminKeys = ref<LicenseKeyView[]>([]);
 const batchForm = ref({ count: 10, planType: 'PRO' as 'PRO' | 'CLOUD', durationDays: 365, quota: 3, batch: '' });
 const importText = ref('');
 const generatedCodes = ref<string[]>([]);
 const adminBusy = ref(false);
 
+const FREE_PLAN_LABELS: Record<string, string> = {
+  FREE_BASE: 'FREE_BASE · 本地基础',
+  CLAUDE_TRIAL: 'CLAUDE_TRIAL · MCP 全量体验',
+  FREE_PRO: 'FREE_PRO · 五源同步试用',
+};
 const planLabel = computed(() => {
+  const code = status.value?.planCode;
+  if (code && FREE_PLAN_LABELS[code]) return FREE_PLAN_LABELS[code];
   const plan = status.value?.planType || offline.value?.planType || 'FREE';
   return plan === 'CLOUD' ? '官方云端 · CLOUD' : plan === 'PRO' ? '专业版 · PRO' : '免费版 · FREE';
 });
@@ -49,6 +67,7 @@ async function loadStatus(): Promise<void> {
   try {
     const view = await api.licenseStatus(fingerprint.value);
     status.value = view;
+    setActivePlanCode(view.planCode || 'FREE_BASE');
     const pem = await api.licensePublicKey();
     await cacheCredential(view.credential, pem);
     signedValid.value = view.credential ? Boolean(await verifyCredential(view.credential, pem)) : false;
@@ -85,7 +104,9 @@ async function activate(): Promise<void> {
     status.value = view;
     keyInput.value = '';
     signedValid.value = Boolean(view.credential && await verifyCredential(view.credential, pem));
-    emit('notify', `已激活 ${view.planType}，有效期至 ${view.expireAt?.slice(0, 10) || '长期'}`);
+    setActivePlanCode(view.planCode || 'FREE_BASE');
+    track('license_activated');
+    emit('notify', `已激活 ${view.planCode || view.planType}，有效期至 ${view.expireAt?.slice(0, 10) || '长期'}`);
     emit('changed');
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : String(e);
@@ -115,6 +136,36 @@ async function copyDiagnostics(): Promise<void> {
 function toggleUpload(): void {
   setDiagnosticsUploadEnabled(allowUpload.value);
   emit('notify', allowUpload.value ? '已开启匿名崩溃上报' : '已关闭匿名崩溃上报');
+}
+
+function toggleTelemetry(): void {
+  setTelemetryEnabled(allowTelemetry.value);
+  emit('notify', allowTelemetry.value ? '已开启脱敏遥测（仅枚举事件/耗时/错误码）' : '已关闭脱敏遥测');
+}
+
+async function claimFreeKey(): Promise<void> {
+  error.value = '';
+  const form = claimForm.value;
+  if (!form.email.trim()) { error.value = '请填写邮箱（仅存 SHA-256 摘要，用于幂等发码）'; return; }
+  claimBusy.value = true;
+  try {
+    const resp = await api.claimLicense({
+      email: form.email.trim(),
+      nickname: form.nickname.trim() || undefined,
+      scene: form.scene.trim(),
+      primaryClient: form.primaryClient.trim(),
+      batchCode: form.batchCode,
+    });
+    claimedKey.value = resp.key;
+    keyInput.value = resp.key;
+    emit('notify', resp.idempotent
+      ? `已领取过 ${resp.planCode} 体验码，已为你回填`
+      : `已免费领取 ${resp.planCode} 体验码（有效期至 ${resp.expiresAt?.slice(0, 10) || '长期'}）`);
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : String(e);
+  } finally {
+    claimBusy.value = false;
+  }
 }
 
 async function generateBatch(): Promise<void> {
@@ -182,8 +233,28 @@ onMounted(() => { void loadStatus(); });
     <div v-if="error" class="lic-msg">{{ error }}</div>
 
     <div class="lic-block">
+      <h4>免费领取体验码（限时放量）</h4>
+      <p class="lic-hint">5 题以内问卷，按邮箱哈希 + 批次幂等下发，不采集笔记正文与密钥。三档全免费：<code>FREE_BASE</code> 本地基础 / <code>CLAUDE_TRIAL</code> 全量 MCP + 自带 Key / <code>FREE_PRO</code> 五源同步限时试用。</p>
+      <div class="lic-grid">
+        <label>邮箱 *<input v-model="claimForm.email" type="email" placeholder="仅存 SHA-256 摘要" /></label>
+        <label>昵称<input v-model="claimForm.nickname" placeholder="选填" /></label>
+        <label>使用场景<input v-model="claimForm.scene" /></label>
+        <label>主客户端<input v-model="claimForm.primaryClient" /></label>
+        <label>体验档位<select v-model="claimForm.batchCode">
+          <option value="FREE-BASE">FREE-BASE · 本地基础</option>
+          <option value="CLAUDE-TRIAL">CLAUDE-TRIAL · MCP 全量体验</option>
+          <option value="FREE-PRO">FREE-PRO · 五源同步试用</option>
+        </select></label>
+      </div>
+      <div class="lic-row">
+        <button class="lic-btn" :disabled="claimBusy" @click="claimFreeKey">{{ claimBusy ? '领取中…' : '免费领码' }}</button>
+        <span v-if="claimedKey" class="lic-fp">已下发：<code>{{ claimedKey }}</code>（可点击下方直接激活）</span>
+      </div>
+    </div>
+
+    <div class="lic-block">
       <h4>激活 License Key</h4>
-      <p class="lic-hint">兑换码可在面包多 / 爱发电 / Gumroad 发码后导入。激活绑定当前设备指纹，Pro 默认最多 3 台桌面端。</p>
+      <p class="lic-hint">输入领码或管理员兑换码即可激活。绑定当前设备指纹，默认最多 3 台桌面端；权益过期自动降级为 FREE_BASE。</p>
       <div class="lic-row">
         <input v-model="keyInput" placeholder="VF-PRO-XXXX-XXXX-XXXX" :disabled="!loggedIn || busy" />
         <button class="lic-btn" :disabled="!loggedIn || busy" @click="activate">{{ busy ? '激活中…' : '激活' }}</button>
@@ -213,6 +284,7 @@ onMounted(() => { void loadStatus(); });
         <button class="lic-btn ghost" @click="copyDiagnostics">一键复制诊断信息</button>
       </div>
       <label class="lic-check"><input v-model="allowUpload" type="checkbox" @change="toggleUpload" /> 允许匿名崩溃上报（仅错误类型与脱敏摘要，默认关闭）</label>
+      <label class="lic-check"><input v-model="allowTelemetry" type="checkbox" @change="toggleTelemetry" /> 允许脱敏遥测（6 类枚举事件、耗时与错误码，保留 90 天；不含笔记正文/附件/密钥，可随时关闭）</label>
     </div>
 
     <div v-if="isAdmin" class="lic-block admin">

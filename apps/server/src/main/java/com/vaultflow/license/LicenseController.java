@@ -14,10 +14,19 @@ public class LicenseController {
 
     private final LicenseKeyService service;
     private final LicenseSigningService signing;
+    private final FreeLicenseClaimService claimService;
 
-    public LicenseController(LicenseKeyService service, LicenseSigningService signing) {
+    public LicenseController(LicenseKeyService service, LicenseSigningService signing,
+                             FreeLicenseClaimService claimService) {
         this.service = service;
         this.signing = signing;
+        this.claimService = claimService;
+    }
+
+    /** 免费三档领码（公开、幂等、问卷标签最小必要，不含笔记正文或密钥）。 */
+    @PostMapping("/claim")
+    public ApiResponse<LicenseDto.ClaimResp> claim(@Valid @RequestBody LicenseDto.ClaimReq req) {
+        return ApiResponse.ok(claimService.claim(req));
     }
 
     /** 离线验签公钥（PEM），无需登录。 */

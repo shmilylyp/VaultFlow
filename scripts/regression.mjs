@@ -308,8 +308,8 @@ await check('v1.3.0 合规、剪藏与官网契约', () => {
   const publish = read('apps/server/src/main/java/com/vaultflow/publish/PublishWorkflowService.java');
   for (const p of ['wechat', 'zhihu', 'juejin', 'csdn']) assert(publish.includes(p), `发布工作流缺少 ${p}`);
   const site = read('scripts/build-site.mjs');
-  assert(site.includes('workflow-demo.svg') && site.includes('三档价格表') && site.includes('FAQ'),
-          '官网生成脚本缺少演示动图/价格表/FAQ');
+  assert(site.includes('workflow-demo.svg') && site.includes('三档免费体验') && site.includes('FAQ'),
+          '官网生成脚本缺少演示动图/免费三档/FAQ');
   for (const doc of ['BYOK.html', 'MCP.html', 'EXTERNAL_AI.html']) {
     assert(existsSync(join(root, 'site/docs', doc)), `文档站缺少 ${doc}`);
   }
@@ -329,6 +329,61 @@ await check('v1.3.2 引导回退与启动在线更新契约', () => {
   assert(app.includes('setTimeout(() => { void checkUpdate(); }, 1200)') && app.includes('setInterval(() => { void checkUpdate(); }'), '启动时未自动检查更新');
   assert(updater.includes('downloadAndInstall') && app.includes('installTauriUpdate'), '缺少在线下载安装更新流程');
   return '统一返回按钮 / 启动自动检查 / 应用内一键在线更新';
+});
+
+await check('免费三档放量与脱敏遥测契约', () => {
+  const schema = read('apps/server/src/main/resources/db/schema.sql');
+  for (const table of ['t_license_claim', 't_telemetry_event']) {
+    assert(schema.includes(`CREATE TABLE IF NOT EXISTS ${table}`), `缺少 ${table} 建表`);
+    for (const ddl of ['postgresql-schema.sql', 'mysql-schema.sql']) {
+      assert(read(`apps/server/src/main/resources/db/${ddl}`).includes(table), `${ddl} 缺少 ${table}`);
+    }
+  }
+  const claim = read('apps/server/src/main/java/com/vaultflow/license/FreeLicenseClaimService.java');
+  for (const batch of ['FREE-BASE', 'CLAUDE-TRIAL', 'FREE-PRO']) {
+    assert(claim.includes(batch), `领码服务缺少批次 ${batch}`);
+  }
+  assert(claim.includes('crypto.encrypt(code)') && claim.includes('emailHash'), '领码未加密存储或邮箱未摘要');
+  const telemetry = read('apps/server/src/main/java/com/vaultflow/telemetry/TelemetryService.java');
+  for (const event of ['app_start', 'license_activated', 'sync_result', 'clip_result', 'publish_result', 'mcp_call']) {
+    assert(telemetry.includes(event), `遥测白名单缺少事件 ${event}`);
+  }
+  assert(telemetry.includes('SENSITIVE_FIELD_REJECTED') && telemetry.includes('minusDays(90)'),
+          '遥测未拒绝敏感字段或未设置 90 天保留');
+  const entitlement = read('apps/server/src/main/java/com/vaultflow/entitlement/EntitlementService.java');
+  assert(entitlement.includes('requireSyncAdapter') && entitlement.includes('PLAN_SYNC_REQUIRED')
+          && entitlement.includes('PLAN_MCP_REQUIRED'), '权益未按 planCode / expireAt 统一拦截');
+  const siteSrc = read('scripts/build-site.mjs');
+  for (const keyword of ['三档免费体验', 'FREE_BASE', 'CLAUDE_TRIAL', 'FREE_PRO', '免费体验 / 限时领码']) {
+    assert(siteSrc.includes(keyword), `官网生成脚本缺少 ${keyword}`);
+  }
+  for (const paid of ['立即付款', '¥29', '¥99', '联系开通']) {
+    assert(!siteSrc.includes(paid), `官网残留付费文案 ${paid}`);
+  }
+  const privacy = read('docs/PRIVACY.md');
+  assert(privacy.includes('脱敏遥测与领码问卷') && privacy.includes('90 天')
+          && privacy.includes('账号注销与彻底删除'), '隐私政策未披露遥测字段/保留期/撤回入口');
+  assert(read('apps/server/src/main/resources/legal/privacy.md') === privacy, '服务端 legal 隐私政策与 docs 不同步');
+  const panel = read('apps/desktop/src/components/LicensePanel.vue');
+  for (const keyword of ['claimLicense', '免费领取体验码', 'allowTelemetry', '一键全量导出', 'copyDiagnostics']) {
+    assert(panel.includes(keyword), `桌面权益面板缺少 ${keyword}`);
+  }
+  const desktopTelemetry = read('apps/desktop/src/telemetry.ts');
+  assert(desktopTelemetry.includes('sendTelemetry') && desktopTelemetry.includes('telemetryEnabled'),
+          '桌面端遥测网关或关闭开关缺失');
+  const clipper = read('apps/web-clipper/clipper.js');
+  assert(clipper.includes('trackTelemetry') && clipper.includes('clip_result'),
+          'Web Clipper 未接入白名单遥测');
+  assert(read('apps/web-clipper/clipper.html').includes('telemetryEnabled'), 'Web Clipper 缺少遥测开关');
+  const launch = read('docs/LAUNCH_KIT.md');
+  assert(launch.includes('首发帖') && launch.includes('领码问卷草案'), '缺少首发素材与问卷草案');
+  const ci = read('.github/workflows/desktop-release.yml');
+  assert(ci.includes('仍要运行') && ci.includes('仍要打开') && ci.includes('CODE_SIGNING.md'),
+          'Release 说明未附未签名拦截绕过步骤');
+  const compose = read('docker-compose.yml');
+  assert(compose.includes('8090}:8090') && compose.includes('vaultflow-data:/data/vaultflow'),
+          'Compose 8090 或数据卷挂载变更');
+  return '领码 / 激活 / 遥测 / 三档免费文案 / 开关 / 首发素材 / 发布门禁';
 });
 
 function collectSdkPaths(source) {
