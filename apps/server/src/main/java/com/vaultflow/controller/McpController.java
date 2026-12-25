@@ -100,7 +100,7 @@ public class McpController {
         capabilities.putObject("tools").put("listChanged", false);
         ObjectNode info = result.putObject("serverInfo");
         info.put("name", "vaultflow-mcp");
-        info.put("version", "1.1.0");
+        info.put("version", "1.1.1");
         return result;
     }
 

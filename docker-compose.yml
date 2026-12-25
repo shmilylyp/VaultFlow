@@ -23,7 +23,7 @@ services:
       APP_HOSTED_MODEL: "${VF_HOSTED_MODEL:-gpt-4o-mini}"
       APP_DEFAULT_QUOTA: "${VF_DEFAULT_QUOTA:-1000000}"
       APP_WEEKLY_CRON: "${VF_WEEKLY_CRON:-0 0 9 * * MON}"
-      APP_VERSION: "${VF_VERSION:-1.1.0}"
+      APP_VERSION: "${VF_VERSION:-1.1.1}"
       APP_RELEASE_URL: "${VF_RELEASE_URL:-https://github.com/shmilylyp/VaultFlow/releases}"
       APP_RELEASE_NOTES: "${VF_RELEASE_NOTES:-}"
       APP_RATE_LIMIT_ENABLED: "${VF_RATE_LIMIT:-true}"

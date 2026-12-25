@@ -61,3 +61,4 @@
 - 零配置与运维：桌面端首次启动三选项引导（纯本地 / License 或自部署 / 官方云端）；Tauri 2 updater 插件 + 公钥内置 + CI 签名配置 + 桌面端一键更新；后端数据源切 PostgreSQL/MySQL 可配（新增 `db/postgresql-schema.sql`、`db/mysql-schema.sql` 与 `scripts/generate-db-ddl.mjs`）；附件切换 S3 兼容对象存储（`ObjectStorageService`，LOCAL 默认）。
 - 数据保障：一键全量导出（标准 Markdown 文件夹 + 附件 + README/manifest ZIP，桌面本地与 `/api/export/full` 双通道）；脱敏诊断日志（前端环形缓冲 + 一键复制 + 可选匿名上报，服务端二次脱敏落 `t_diagnostic_log`）。
 - 验证：`pnpm regression`（含新契约检查）、JDK21 `mvn clean package`、端到端 API 实测通过；文档 `docs/ENTITLEMENT_AND_OPERATIONS.md`。
+- v1.1.1：配置 GitHub Secret `TAURI_SIGNING_PRIVATE_KEY` 启用 CI 签名；补 `bundle.createUpdaterArtifacts` 与 capabilities `updater:default`，使桌面端 Tauri 2 一键更新真正生效。
