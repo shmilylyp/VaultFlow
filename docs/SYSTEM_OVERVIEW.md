@@ -1,6 +1,6 @@
 # VaultFlow 系统说明
 
-> 版本 v1.3.0 · 墨流 · 本地优先的 AI 知识与发布工作台。
+> 版本 v1.3.1 · 墨流 · 本地优先的 AI 知识与发布工作台。
 
 ## 0. 普通使用者先看这里
 
@@ -79,7 +79,7 @@ Java 根包 `com.vaultflow`；同步适配器 `com.vaultflow.sync.adapter`；AI/
 ## 6. 版本与工程规范
 
 - Author：`shmilylyp`；全仓 UTF-8；分支 `main`（发布）/ `develop`（集成）/ `feat/*` / `fix/*`。
-- 统一版本 `1.3.0`，由 `scripts/regression.mjs` 校验 7 处版本声明一致。
+- 统一版本 `1.3.1`，由 `scripts/regression.mjs` 校验 7 处版本声明一致。
 - 后端需 **JDK 21**；若本机 `java` 为 JDK 8，编译时显式指定 JDK 21（如 `C:/Users/GaoShuai02/.jdks/openjdk-21.0.2`），勿降级 `pom.xml`。
 - 前端版本 `__VAULTFLOW_VERSION__` 注入，启动检查 `/api/version` 提示更新。
 

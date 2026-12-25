@@ -43,6 +43,12 @@ function finishOnboarding(mode: string): void {
   onboardingDone.value = true;
   recordInfo(`onboarding:${mode}`, 'startup');
 }
+function reopenOnboarding(): void {
+  try { localStorage.removeItem(ONBOARDING_KEY); } catch { /* 忽略 */ }
+  settingsOpen.value = false;
+  onboardingDone.value = false;
+  recordInfo('onboarding:reopen', 'startup');
+}
 
 const startView = ref<StartView>(loadStartView());
 function setStartView(view: StartView): void {
@@ -555,7 +561,7 @@ onBeforeUnmount(() => {
     @notify="showNotice"
   />
 
-  <AuthView v-else-if="authVisible" />
+  <AuthView v-else-if="authVisible" @back="reopenOnboarding" />
 
   <div v-else class="app-shell" :class="{ 'editor-fullscreen': editorFullscreen }">
     <header class="topbar">
@@ -1036,6 +1042,7 @@ onBeforeUnmount(() => {
       @open-export="openSettingsLocalExport"
       @open-full-backup="handleFullBackup"
       @open-help="openHelp"
+      @reopen-onboarding="reopenOnboarding"
     />
 
     <ExportModal

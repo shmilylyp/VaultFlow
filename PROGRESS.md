@@ -79,3 +79,7 @@
 - 营销与官网：`scripts/build-site.mjs` 生成 `site/` 静态官网（30 秒工作流演示动图、三档价格表、FAQ、交流群入口）与 16 篇友好文档站。
 - 验证：`pnpm regression` 全通过（84 SDK 路径 / 94 后端端点 / 18 Mapper / 18 表）；JDK21 `mvn clean package` 成功；E2E 实测协议页、内容安全 451 拦截、发布检查、MCP 工具列表与账号注销级联删除全部通过。
 - 限制：真实微信内容安全凭据、Apple/Windows 代码签名证书、真实支付渠道与公网 HTTPS 域名未联调。
+
+## v1.3.1 首次启动引导可回退（2026-12-25）
+- 修复「选择云端后无法返回使用方式选择」：AuthView 新增「← 返回使用方式选择」按钮，App.vue 提供 `reopenOnboarding()` 清除 `vaultflow.onboarding.v1` 并回到三选一引导；设置 → 个人信息新增「重新选择使用方式」入口，覆盖本地模式/License 流程后的回退。
+- 统一升版 1.3.1；`pnpm regression` 与 JDK21 `mvn clean package` 通过。

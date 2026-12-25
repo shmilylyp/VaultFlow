@@ -47,6 +47,7 @@ const emit = defineEmits<{
   'update:startView': [view: 'dashboard' | 'notes'];
   'open-export': [];
   'open-full-backup': [];
+  'reopen-onboarding': [];
   'open-help': [tab: 'remote' | 'system'];
 }>();
 
@@ -511,6 +512,11 @@ function onSyncChanged(): void {
               <p v-if="profileError" class="s-status error">{{ profileError }}</p>
               <p v-else-if="profileSaved" class="s-status ok">{{ profileSaved }}</p>
             </template>
+
+            <div class="pane-divider"><span>启动方式</span></div>
+            <div class="s-actions">
+              <button class="s-secondary" @click="emit('reopen-onboarding')">重新选择使用方式</button>
+            </div>
           </div>
 
           <!-- 账号与隐私 / 合规 -->
