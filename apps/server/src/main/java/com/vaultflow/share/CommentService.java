@@ -3,6 +3,7 @@ package com.vaultflow.share;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.entity.User;
 import com.vaultflow.mapper.UserMapper;
+import com.vaultflow.moderation.ModerationService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -21,19 +22,23 @@ public class CommentService {
     private final ShareService shareService;
     private final NotificationMapper notificationMapper;
     private final UserMapper userMapper;
+    private final ModerationService moderation;
 
     public CommentService(CommentMapper commentMapper, ShareService shareService,
-                          NotificationMapper notificationMapper, UserMapper userMapper) {
+                          NotificationMapper notificationMapper, UserMapper userMapper,
+                          ModerationService moderation) {
         this.commentMapper = commentMapper;
         this.shareService = shareService;
         this.notificationMapper = notificationMapper;
         this.userMapper = userMapper;
+        this.moderation = moderation;
     }
 
     /** 发表评论。userId 可为空（匿名读者）；parentId 指定则为楼中楼回复。 */
     public Comment post(String shareId, String parentId, String userId, String content) {
         shareService.get(shareId);
         if (content == null || content.isBlank()) throw new IllegalArgumentException("评论内容不能为空");
+        moderation.require(content, "COMMENT");
         if (parentId != null && !parentId.isBlank()) {
             Comment parent = commentMapper.selectById(parentId);
             if (parent == null || !shareId.equals(parent.getShareId())) {

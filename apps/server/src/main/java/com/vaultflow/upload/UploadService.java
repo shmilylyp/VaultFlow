@@ -42,6 +42,25 @@ public class UploadService {
         return storage.isRemote();
     }
 
+    /** 账号注销：清理该用户全部上传会话、临时分片与已存附件。 */
+    public void deleteAllForUser(String userId) {
+        String prefix = "attachments/" + safeId(userId) + "/";
+        java.util.Set<String> uploadIds = new java.util.HashSet<>();
+        sessions.entrySet().removeIf(e -> {
+            if (!userId.equals(e.getValue().getUserId())) return false;
+            uploadIds.add(e.getKey());
+            return true;
+        });
+        try (var stream = Files.list(root)) {
+            for (Path path : stream.filter(Files::isRegularFile).toList()) {
+                String name = path.getFileName().toString();
+                boolean owned = uploadIds.stream().anyMatch(id -> name.startsWith(id + ".part") || name.equals(id + ".merged"));
+                if (owned) Files.deleteIfExists(path);
+            }
+        } catch (IOException ignored) { /* 临时分片可选 */ }
+        storage.deletePrefix(prefix);
+    }
+
     @Data
     public static class AttachmentView {
         private String id;

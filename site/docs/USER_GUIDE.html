@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用指南 · VaultFlow</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="topbar"><div class="topbar-in">
+<a class="brand" href="../index.html"><img src="../assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
+<nav class="nav"><a href="../index.html">首页</a><a href="../docs/index.html">文档</a><a href="../docs/BYOK.html">BYOK</a><a href="../docs/MCP.html">MCP</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_1.3.0_x64-setup.exe">下载 v1.3.0</a>
+</div></header>
+<div class="doc-layout"><aside class="sidebar"><input id="docSearch" placeholder="筛选文档…" oninput="filterDocs(this.value)"><h4>快速上手</h4><a href="./USER_GUIDE.html" data-name="使用指南 user_guide" class="active">使用指南</a><a href="./SYSTEM_OVERVIEW.html" data-name="系统总览 system_overview" class="">系统总览</a><a href="./REMOTE_AND_FEATURES.html" data-name="远程同步与功能 remote_and_features" class="">远程同步与功能</a><a href="./RELEASE_NOTES.html" data-name="版本说明 release_notes" class="">版本说明</a><h4>AI 与 MCP</h4><a href="./BYOK.html" data-name="byok ai 配置 byok" class="">BYOK AI 配置</a><a href="./MCP.html" data-name="mcp 接入 mcp" class="">MCP 接入</a><a href="./EXTERNAL_AI.html" data-name="外部 ai 接入 external_ai" class="">外部 AI 接入</a><a href="./BILLING_AND_WORKFLOW.html" data-name="计费与工作流 billing_and_workflow" class="">计费与工作流</a><h4>部署与运维</h4><a href="./DEPLOYMENT.html" data-name="部署指南 deployment" class="">部署指南</a><a href="./ENTITLEMENT_AND_OPERATIONS.html" data-name="权益与运维 entitlement_and_operations" class="">权益与运维</a><a href="./CODE_SIGNING.html" data-name="代码签名 code_signing" class="">代码签名</a><a href="./POST_RELEASE.html" data-name="发布后清单 post_release" class="">发布后清单</a><h4>开发与合规</h4><a href="./API.html" data-name="api 参考 api" class="">API 参考</a><a href="./PRIVACY.html" data-name="隐私政策 privacy" class="">隐私政策</a><a href="./TERMS.html" data-name="用户服务协议 terms" class="">用户服务协议</a></aside><main class="doc-body"><h1 id="s-vaultflow-使用说明-给每一位使用者-">VaultFlow 使用说明（给每一位使用者）</h1>
+<blockquote><p>不需要懂技术。打开软件，照着下面的顺序做，就会用。</p><p>软件里也内置了同样的说明：左侧导航「使用与系统说明」。</p></blockquote>
+<h2 id="s-一-第一次打开-三步就能用起来">一、第一次打开：三步就能用起来</h2>
+<ol><li>点左侧「笔记」→「新建笔记」，在中间白色区域直接打字。内容会自动保存在这台电脑上。</li><li>想分类，就建「目录」（如工作、生活、读书），再给笔记贴几个「标签」。</li><li>写完点「导出笔记」，选 Markdown 或网页 HTML 下载一份备份。</li></ol>
+<p><strong>只用一台电脑记笔记，到这一步就够了。</strong> 账号、同步、AI 都可以以后再配。</p>
+<h2 id="s-二-界面上每个位置是干什么的">二、界面上每个位置是干什么的</h2>
+<div class="table-wrap"><table><thead><tr><th>位置</th><th>作用</th></tr></thead><tbody><tr><td>最上方标题栏</td><td>新建笔记、查看同步状态、收起/展开侧栏</td></tr><tr><td>左侧竖条导航</td><td>首页看板、笔记、AI 助手、分享、多平台发布、本地文件、使用与系统说明</td></tr><tr><td>目录与标签栏</td><td>按文件夹和标签找笔记；顶栏按钮可收起，给正文留更多空间</td></tr><tr><td>笔记列表</td><td>按最近修改排序，可勾选多篇批量导出</td></tr><tr><td>中间编辑区</td><td>左边写字、右边实时预览，也可只看一边</td></tr><tr><td>左下角头像 / 昵称</td><td>改昵称和密码、打开「系统设置」、退出登录</td></tr></tbody></table></div>
+<p>第一次打开默认显示「首页看板」；想直接进编辑器，可在「系统设置 → 界面与服务」把启动页改回「笔记工作台」。</p>
+<h2 id="s-三-写字-贴图片-复制排版">三、写字、贴图片、复制排版</h2>
+<ul><li><strong>保存</strong>：边写边自动保存；按 <code>Ctrl + S</code>（Mac：<code>Command + S</code>）立即保存，顶部会显示「已保存到本地」。</li><li><strong>贴图片</strong>：<code>Ctrl + V</code> 粘贴截图，或把图片拖进编辑区。图片自动压缩，正文只占一行，不会把后面的内容顶得很远。</li><li><strong>看效果</strong>：预览区上方切换「桌面端 / 平板 / 微信」三种宽度。</li><li><strong>发到公众号 / 知乎</strong>：点预览区右侧「复制到公众号」「复制到知乎」，带好样式后去对应后台直接粘贴。</li><li><strong>不会 Markdown 也没关系</strong>：当普通记事本写就行，需要加标题、加粗时用工具栏按钮。</li></ul>
+<h2 id="s-四-导出与备份-建议定期做-">四、导出与备份（建议定期做）</h2>
+<p>入口：编辑器「导出笔记」、笔记列表勾选后「批量导出」、首页看板「多格式导出」。</p>
+<ol><li>选范围：当前这一篇 / 当前列表 / 全部笔记。</li><li>选格式：Markdown、网页 HTML、纯文本 TXT、JSON，或公众号 / 知乎 / 掘金 / CSDN 排版。</li><li>选输出：下载 ZIP 包最省事，也可以合并成一个文件，或写到电脑指定文件夹（需登录）。</li></ol>
+<blockquote><p><strong>重要</strong>：笔记默认保存在当前浏览器里。换电脑、换浏览器或清理浏览器数据前，请先导出备份，或配置远程同步。</p></blockquote>
+<h2 id="s-五-登录与多设备同步-可选-">五、登录与多设备同步（可选）</h2>
+<p><strong>只有想让多台设备看到同一批笔记时才需要。</strong> 唯一入口：左下角头像 → 系统设置 → 远程同步。</p>
+<ol><li>点左下角头像登录 / 注册账号。如果页面显示「当前服务端未开启邮件验证码」，注册时不用填验证码，直接填邮箱和密码即可；只有服务端配置了邮件服务才需要 6 位验证码。</li><li>左下角头像 →「系统设置」→「远程同步」，选一个存放笔记的地方：Gitee、GitHub、GitLab、S3 云存储或 WebDAV（如坚果云）。</li><li>按页面「填写步骤」填好，点「保存配置并启用」，再点「测试连接」。</li><li>看按钮下方的<strong>结果卡</strong>：绿色「连接成功」才算配好；红色就按「修复建议」逐条改完再测。</li><li>顶栏变成「远端已连接」后，多台设备会自动保持一致。</li></ol>
+<div class="table-wrap"><table><thead><tr><th>顶栏显示</th><th>意思</th></tr></thead><tbody><tr><td>本地模式</td><td>未登录，笔记只在本机，照常可用</td></tr><tr><td>同步未配置</td><td>已登录但没配远端；不会拉取，也不报错</td></tr><tr><td>同步中</td><td>正在上传 / 下载改动</td></tr><tr><td>远端已连接</td><td>已配好，多设备自动同步</td></tr><tr><td>远端连接失败</td><td>填错或网络不通，点「测试连接」看原因</td></tr></tbody></table></div>
+<h3 id="s-连不上时按顺序检查-以-gitee-为例-">连不上时按顺序检查（以 Gitee 为例）</h3>
+<ul><li><strong>API 根地址</strong>：填 <code>https://gitee.com/api/v5</code>，<strong>不要</strong>填 <code>https://gitee.com/xxx/yyy.git</code> 克隆地址或仓库网页地址。</li><li><strong>仓库</strong>：填浏览器地址栏 <code>gitee.com/空间地址/仓库名</code> 里的「空间地址/仓库名」（如 <code>gaoshuai0419/VaultFlow</code>），不带 <code>.git</code>；<strong>不要填页面左上角显示的昵称</strong>（昵称可能和空间地址不同）；仓库要提前建好。</li><li><strong>分支</strong>：和仓库实际分支一致，通常是 <code>master</code> 或 <code>main</code>。</li><li><strong>私人令牌</strong>：用【仓库所属的那个 Gitee 账号】在 <code>gitee.com/profile/personal_access_tokens</code> 生成，勾选 <code>repo</code> 读写权限。</li><li><strong>还是失败</strong>：看结果卡里的原因 —— 401 多半是令牌/权限；私有仓库报 404 多半是令牌账号和仓库主人不是同一个，或没勾 <code>repo</code> 权限，结果卡会告诉你「当前令牌属于 Gitee 账号 X」。</li></ul>
+<p>更多同步源和详细排查见 <a href="./REMOTE_AND_FEATURES.html">远程配置与其他功能使用说明</a>。</p>
+<h2 id="s-六-ai-分享-发布与手机端">六、AI、分享、发布与手机端</h2>
+<ul><li><strong>AI 助手</strong>：先在「系统设置 → AI 模型」填自己的模型密钥；之后可总结、扩写、润色、翻译，也能问「我的笔记里关于 XX 写了什么」，回答会标出出处并可跳回原笔记。</li><li><strong>分享</strong>：选中笔记点「分享」，生成公开链接或密码链接发给别人阅读、留言；可随时删除。</li><li><strong>多平台发布</strong>：在「多平台发布」预览公众号 / 知乎 / 掘金 / CSDN 排版，复制内容或存草稿。</li><li><strong>本地文件</strong>：登录后可在「系统设置 → 本地文件」设定电脑文件夹，把笔记存成 <code>.md</code> 文件。</li><li><strong>手机 / 网页版</strong>：随手速记、拍照识别文字、录音转文字、阅读分享；浏览器打开网页版可「安装为应用」。</li></ul>
+<h2 id="s-七-我的数据会不会丢-">七、我的数据会不会丢？</h2>
+<ul><li>笔记先保存在<strong>当前这台设备的浏览器本地</strong>，不上传，断网也能写；配好远程同步后才会另有远端副本。</li><li>换电脑、换浏览器、清缓存前，请<strong>导出备份</strong>或配置同步。</li><li>两端同时改了同一篇笔记时，系统会保留一份「冲突副本」，不会悄悄覆盖任何一方。</li><li>更多说明见软件内「使用与系统说明 → 系统说明（数据与隐私）」。</li></ul>
+<h2 id="s-八-给开发者-部署者">八、给开发者 / 部署者</h2>
+<p>以下内容面向技术人员，普通使用者可忽略：</p>
+<ul><li><a href="./REMOTE_AND_FEATURES.html">远程配置与其他功能使用说明（技术细节）</a></li><li><a href="./SYSTEM_OVERVIEW.html">系统架构与说明</a></li><li><a href="./BYOK.html">BYOK 密钥配置</a> · <a href="./MCP.html">MCP 客户端接入</a> · <a href="./API.html">API 清单</a> · <a href="./DEPLOYMENT.html">部署与备份</a></li></ul></main></div>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.3.0 · 本地优先，数据归你所有</span><span><a href="../docs/PRIVACY.html">隐私政策</a> · <a href="../docs/TERMS.html">用户协议</a> · <a href="../docs/API.html">API</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}function filterDocs(q){q=q.trim().toLowerCase();document.querySelectorAll('.sidebar a[data-name]').forEach(a=>{a.style.display=!q||a.dataset.name.includes(q)?'':'none'});document.querySelectorAll('.sidebar h4').forEach(h=>{let n=h.nextElementSibling,c=0;while(n&&n.tagName==='A'){if(n.style.display!=='none')c++;n=n.nextElementSibling}h.style.display=c?'':'none'})}</script>
+</body></html>

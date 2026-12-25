@@ -12,7 +12,7 @@ public class EntitlementService {
 
     /** 高级 MCP 工具：知识库问答与写操作需 Pro；基础只读检索免费。 */
     public static final Set<String> ADVANCED_TOOLS = Set.of(
-            "knowledge_ask", "create_note", "append_daily_note");
+            "knowledge_ask", "create_note", "append_daily_note", "summarize_content");
 
     private final UserMapper userMapper;
 

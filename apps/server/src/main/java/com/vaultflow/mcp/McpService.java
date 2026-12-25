@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.vaultflow.ai.AiService;
 import com.vaultflow.dto.NoteDto;
 import com.vaultflow.entitlement.EntitlementException;
 import com.vaultflow.entitlement.EntitlementService;
@@ -34,13 +35,15 @@ public class McpService {
     private final NoteService noteService;
     private final KnowledgeService knowledgeService;
     private final EntitlementService entitlementService;
+    private final AiService aiService;
 
     public McpService(ObjectMapper mapper, NoteService noteService, KnowledgeService knowledgeService,
-                      EntitlementService entitlementService) {
+                      EntitlementService entitlementService, AiService aiService) {
         this.mapper = mapper;
         this.noteService = noteService;
         this.knowledgeService = knowledgeService;
         this.entitlementService = entitlementService;
+        this.aiService = aiService;
     }
 
     public static boolean isWriteTool(String name) {
@@ -65,6 +68,8 @@ public class McpService {
                     "{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\"},\"contentMd\":{\"type\":\"string\"},\"folderId\":{\"type\":\"string\"},\"tags\":{\"type\":\"string\"}},\"required\":[\"title\",\"contentMd\"]}"));
             tools.add(tool("append_daily_note", "向当天 Inbox 追加一条带时间戳的速记（Append 不覆盖）",
                     object("text", "string", "要追加的内容").toString()));
+            tools.add(tool("summarize_content", "用 AI 总结剪藏的网页/帖子内容，输出 Markdown 摘要（供浏览器剪藏插件使用）",
+                    object("text", "string", "待总结的原文").toString()));
         }
         return result;
     }
@@ -127,6 +132,7 @@ public class McpService {
             case "knowledge_ask" -> knowledgeAsk(userId, text(args, "question"));
             case "create_note" -> createNote(userId, args);
             case "append_daily_note" -> appendDaily(userId, text(args, "text"));
+            case "summarize_content" -> summarizeContent(userId, text(args, "text"));
             case "list_tags" -> listTags(userId);
             default -> throw new IllegalArgumentException("未知工具: " + name);
         };
@@ -222,6 +228,15 @@ public class McpService {
         req.setTags("速记");
         Note note = noteService.create(userId, req);
         return "已追加到速记：" + note.getId();
+    }
+
+    private String summarizeContent(String userId, String text) {
+        if (text == null || text.isBlank()) throw new IllegalArgumentException("text 不能为空");
+        if (!AuthScopes.hasScope("summarize_content") && !AuthScopes.hasScope("write")) {
+            throw new IllegalArgumentException("当前令牌未授权 summarize_content 权限");
+        }
+        String trimmed = text.length() > 12000 ? text.substring(0, 12000) : text;
+        return aiService.chat("请用简洁的 Markdown 总结以下网页/帖子内容，保留标题、核心观点、关键数据与待办；不要添加原文没有的信息：\n\n" + trimmed, userId);
     }
 
     private String listTags(String userId) {

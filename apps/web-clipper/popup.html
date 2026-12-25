@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>VaultFlow 剪藏</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { width: 360px; margin: 0; font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #1e3a46; background: #f1f9fd; font-size: 12px; }
+    header { padding: 14px 16px; background: linear-gradient(135deg, #5aa8d8, #2b90a3); color: #fff; display: flex; align-items: center; gap: 10px; }
+    header img { width: 28px; height: 28px; border-radius: 8px; }
+    header strong { font-size: 14px; letter-spacing: .03em; }
+    header span { display: block; font-size: 10px; opacity: .85; }
+    main { padding: 14px 16px 16px; }
+    label { display: block; margin-bottom: 9px; }
+    label > span { display: block; margin-bottom: 4px; color: #4b6c7a; font-size: 11px; }
+    input, textarea { width: 100%; padding: 7px 9px; border: 1px solid #cfe4ee; border-radius: 8px; background: #fff; color: #1e3a46; font: inherit; }
+    textarea { min-height: 92px; resize: vertical; line-height: 1.5; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .check { display: flex; align-items: center; gap: 6px; margin: 6px 0 10px; color: #4b6c7a; }
+    .check input { width: auto; }
+    button { padding: 8px 12px; border: 1px solid #cfe4ee; border-radius: 8px; background: #fff; color: #2b90a3; cursor: pointer; font: inherit; }
+    button.primary { border-color: transparent; color: #fff; background: linear-gradient(135deg, #3aa6b8, #2b90a3); font-weight: 600; }
+    button:disabled { opacity: .5; cursor: default; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .actions .primary { flex: 1; }
+    .status { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #e5f4fa; color: #2b90a3; line-height: 1.5; }
+    .status.error { background: #fff0ee; color: #c96a5b; }
+    .meta { display: flex; justify-content: space-between; color: #6b8b99; font-size: 10px; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icon.png" alt="VaultFlow" />
+    <div><strong>VaultFlow Web Clipper</strong><span>网页 / 公众号 / X / 即刻 → 笔记</span></div>
+  </header>
+  <main>
+    <label><span>后端地址</span><input id="baseUrl" placeholder="http://127.0.0.1:8090" /></label>
+    <label><span>个人访问令牌 PAT（vf_pat_ 开头，需 read+write）</span><input id="token" type="password" placeholder="vf_pat_..." /></label>
+    <div class="row">
+      <label><span>笔记本 folderId</span><input id="folderId" placeholder="clippings" /></label>
+      <label><span>标签（逗号分隔）</span><input id="tags" placeholder="剪藏" /></label>
+    </div>
+    <label class="check"><input id="aiSummary" type="checkbox" checked /> 保存前调用 AI 生成 Markdown 摘要（需 Pro 权益）</label>
+    <div class="meta"><span id="site">等待提取当前页面…</span><button id="extract" type="button">重新提取</button></div>
+    <label><span>标题</span><input id="title" placeholder="页面标题" /></label>
+    <label><span>正文 Markdown（可编辑）</span><textarea id="markdown" placeholder="点击「重新提取」获取正文"></textarea></label>
+    <div class="actions">
+      <button id="full" type="button">完整编辑</button>
+      <button id="save" class="primary" type="button">AI 总结并存入 VaultFlow</button>
+    </div>
+    <div id="status" class="status" hidden></div>
+  </main>
+  <script src="mcp-client.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

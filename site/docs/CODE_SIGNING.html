@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>代码签名 · VaultFlow</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="topbar"><div class="topbar-in">
+<a class="brand" href="../index.html"><img src="../assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
+<nav class="nav"><a href="../index.html">首页</a><a href="../docs/index.html">文档</a><a href="../docs/BYOK.html">BYOK</a><a href="../docs/MCP.html">MCP</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_1.3.0_x64-setup.exe">下载 v1.3.0</a>
+</div></header>
+<div class="doc-layout"><aside class="sidebar"><input id="docSearch" placeholder="筛选文档…" oninput="filterDocs(this.value)"><h4>快速上手</h4><a href="./USER_GUIDE.html" data-name="使用指南 user_guide" class="">使用指南</a><a href="./SYSTEM_OVERVIEW.html" data-name="系统总览 system_overview" class="">系统总览</a><a href="./REMOTE_AND_FEATURES.html" data-name="远程同步与功能 remote_and_features" class="">远程同步与功能</a><a href="./RELEASE_NOTES.html" data-name="版本说明 release_notes" class="">版本说明</a><h4>AI 与 MCP</h4><a href="./BYOK.html" data-name="byok ai 配置 byok" class="">BYOK AI 配置</a><a href="./MCP.html" data-name="mcp 接入 mcp" class="">MCP 接入</a><a href="./EXTERNAL_AI.html" data-name="外部 ai 接入 external_ai" class="">外部 AI 接入</a><a href="./BILLING_AND_WORKFLOW.html" data-name="计费与工作流 billing_and_workflow" class="">计费与工作流</a><h4>部署与运维</h4><a href="./DEPLOYMENT.html" data-name="部署指南 deployment" class="">部署指南</a><a href="./ENTITLEMENT_AND_OPERATIONS.html" data-name="权益与运维 entitlement_and_operations" class="">权益与运维</a><a href="./CODE_SIGNING.html" data-name="代码签名 code_signing" class="active">代码签名</a><a href="./POST_RELEASE.html" data-name="发布后清单 post_release" class="">发布后清单</a><h4>开发与合规</h4><a href="./API.html" data-name="api 参考 api" class="">API 参考</a><a href="./PRIVACY.html" data-name="隐私政策 privacy" class="">隐私政策</a><a href="./TERMS.html" data-name="用户服务协议 terms" class="">用户服务协议</a></aside><main class="doc-body"><h1 id="s-桌面端代码签名与采购清单-v1-3-0-">桌面端代码签名与采购清单（v1.3.0）</h1>
+<p>目标：消除 Windows SmartScreen「未知发布者/高风险」与 macOS Gatekeeper「无法验证开发者」拦截。</p>
+<blockquote><p>说明：证书需陛下自行购置，仓库不保存任何私钥、<code>.pfx</code> / <code>.p12</code> 或密码。以下为已经接入 CI 的配置位与采购清单；<strong>未配置 Secrets 时 CI 仍按原流程产出自签名/未公证安装包</strong>，不会构建失败。</p></blockquote>
+<h2 id="s-1-windows-代码签名证书-推荐-ev-其次-ov-">1. Windows 代码签名证书（推荐 EV，其次 OV）</h2>
+<p>采购：</p>
+<ul><li>微软官方合作 CA（DigiCert / Sectigo / GlobalSign / 华为云 / 阿里云等）购买 <strong>代码签名证书（Code Signing）</strong>，SSL 证书无效。</li><li>个人/小团队通常选 OV（价格较低，SmartScreen 需积累声誉或提交人工审核）；企业主体选 <strong>EV</strong>（安装时立即获得 SmartScreen 信任，无警告）。</li><li>2023-06 后多数证书强制硬件 Token 或云签名；若无 <code>.pfx</code> 导出，需改用 CA 提供的云签名工具并调整 <code>scripts/windows-sign.mjs</code> 的 <code>signtool</code> 调用。</li></ul>
+<p>配置 GitHub Secrets（Settings → Secrets and variables → Actions）：</p>
+<div class="table-wrap"><table><thead><tr><th>Secret</th><th>内容</th></tr></thead><tbody><tr><td><code>WINDOWS_CERTIFICATE</code></td><td><code>.pfx</code> 文件 Base64 单行文本（<code>certutil -encode certificate.pfx base64cert.txt</code>）</td></tr><tr><td><code>WINDOWS_CERTIFICATE_PASSWORD</code></td><td><code>.pfx</code> 导出密码</td></tr><tr><td><code>WINDOWS_TIMESTAMP_URL</code></td><td>可选，默认 <code>http://timestamp.digicert.com</code></td></tr></tbody></table></div>
+<p>CI 已通过 <code>tauri.conf.json</code> 的 <code>bundle.windows.signCommand</code> 调用 <code>scripts/windows-sign.mjs %1</code>，对 NSIS 安装包用 SHA-256 + RFC3161 时间戳签名。</p>
+<p>验证：</p>
+<div class="code-wrap"><div class="code-bar"><span>powershell</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>signtool verify /pa /v VaultFlow_1.3.0_x64-setup.exe</code></pre></div>
+<h2 id="s-2-apple-developer-program-developer-id-公证">2. Apple Developer Program + Developer ID 公证</h2>
+<p>采购：</p>
+<ul><li>付费 Apple Developer Program（$99/年），账号持有人创建 <strong>Developer ID Application</strong> 证书（免费账号不能公证）。</li><li>钥匙串导出 <code>.p12</code>（含私钥）并设密码，生成 App 专用密码（appleid.apple.com）。</li></ul>
+<p>配置 GitHub Secrets：</p>
+<div class="table-wrap"><table><thead><tr><th>Secret</th><th>内容</th></tr></thead><tbody><tr><td><code>APPLE_CERTIFICATE</code></td><td><code>.p12</code> 的 Base64 单行文本（<code>openssl base64 -A -in certificate.p12</code>）</td></tr><tr><td><code>APPLE_CERTIFICATE_PASSWORD</code></td><td><code>.p12</code> 导出密码</td></tr><tr><td><code>APPLE_SIGNING_IDENTITY</code></td><td><code>Developer ID Application: Name (TEAMID)</code>，用 <code>security find-identity -v -p codesigning</code> 查看</td></tr><tr><td><code>APPLE_ID</code></td><td>Apple ID 邮箱</td></tr><tr><td><code>APPLE_PASSWORD</code></td><td>App 专用密码（非主密码）</td></tr><tr><td><code>APPLE_TEAM_ID</code></td><td>10 位 Team ID</td></tr><tr><td><code>KEYCHAIN_PASSWORD</code></td><td>CI 临时钥匙串随机密码</td></tr></tbody></table></div>
+<p>CI 在检测到 <code>APPLE_SIGNING_IDENTITY</code> 时自动将 <code>tauri.conf.json</code> 的 <code>signingIdentity</code> 由 <code>-</code>（ad-hoc）替换为真实身份，Tauri 自动导入证书并提交公证。</p>
+<p>验证（macOS）：</p>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>spctl -a -vv -t install VaultFlow_1.3.0_aarch64.dmg
+codesign -dv --verbose=4 /Applications/VaultFlow.app</code></pre></div>
+<h2 id="s-3-与-updater-密钥的区别">3. 与 Updater 密钥的区别</h2>
+<ul><li><code>TAURI_SIGNING_PRIVATE_KEY</code>（已配置）：minisign 密钥，用于 <code>latest.json</code> 更新包完整性校验。</li><li>上述 Apple / Windows 证书：用于操作系统信任开发者身份。</li><li>两套密钥互相独立，不要复用。</li></ul>
+<h2 id="s-4-小程序端提审提示">4. 小程序端提审提示</h2>
+<p>微信小程序审核除代码签名外，还要求：</p>
+<ul><li>《用户服务协议》与《隐私政策》入口与勾选同意（已在 <code>pages/auth/index.vue</code> 实现）。</li><li>内容安全接入（已在服务端实现 <code>LOCAL</code> 词库 + <code>WECHAT msg_sec_check v2</code> 适配器，提审前把 <code>APP_MODERATION_PROVIDER=WECHAT</code> 与 AppID/Secret 注入 Cloud 环境）。</li><li>用户自助注销入口（桌面端「设置 → 账号与隐私」+ <code>DELETE /api/account</code>）。</li></ul></main></div>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.3.0 · 本地优先，数据归你所有</span><span><a href="../docs/PRIVACY.html">隐私政策</a> · <a href="../docs/TERMS.html">用户协议</a> · <a href="../docs/API.html">API</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}function filterDocs(q){q=q.trim().toLowerCase();document.querySelectorAll('.sidebar a[data-name]').forEach(a=>{a.style.display=!q||a.dataset.name.includes(q)?'':'none'});document.querySelectorAll('.sidebar h4').forEach(h=>{let n=h.nextElementSibling,c=0;while(n&&n.tagName==='A'){if(n.style.display!=='none')c++;n=n.nextElementSibling}h.style.display=c?'':'none'})}</script>
+</body></html>

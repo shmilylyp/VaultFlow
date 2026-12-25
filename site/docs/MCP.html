@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP 接入 · VaultFlow</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="topbar"><div class="topbar-in">
+<a class="brand" href="../index.html"><img src="../assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
+<nav class="nav"><a href="../index.html">首页</a><a href="../docs/index.html">文档</a><a href="../docs/BYOK.html">BYOK</a><a href="../docs/MCP.html">MCP</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_1.3.0_x64-setup.exe">下载 v1.3.0</a>
+</div></header>
+<div class="doc-layout"><aside class="sidebar"><input id="docSearch" placeholder="筛选文档…" oninput="filterDocs(this.value)"><h4>快速上手</h4><a href="./USER_GUIDE.html" data-name="使用指南 user_guide" class="">使用指南</a><a href="./SYSTEM_OVERVIEW.html" data-name="系统总览 system_overview" class="">系统总览</a><a href="./REMOTE_AND_FEATURES.html" data-name="远程同步与功能 remote_and_features" class="">远程同步与功能</a><a href="./RELEASE_NOTES.html" data-name="版本说明 release_notes" class="">版本说明</a><h4>AI 与 MCP</h4><a href="./BYOK.html" data-name="byok ai 配置 byok" class="">BYOK AI 配置</a><a href="./MCP.html" data-name="mcp 接入 mcp" class="active">MCP 接入</a><a href="./EXTERNAL_AI.html" data-name="外部 ai 接入 external_ai" class="">外部 AI 接入</a><a href="./BILLING_AND_WORKFLOW.html" data-name="计费与工作流 billing_and_workflow" class="">计费与工作流</a><h4>部署与运维</h4><a href="./DEPLOYMENT.html" data-name="部署指南 deployment" class="">部署指南</a><a href="./ENTITLEMENT_AND_OPERATIONS.html" data-name="权益与运维 entitlement_and_operations" class="">权益与运维</a><a href="./CODE_SIGNING.html" data-name="代码签名 code_signing" class="">代码签名</a><a href="./POST_RELEASE.html" data-name="发布后清单 post_release" class="">发布后清单</a><h4>开发与合规</h4><a href="./API.html" data-name="api 参考 api" class="">API 参考</a><a href="./PRIVACY.html" data-name="隐私政策 privacy" class="">隐私政策</a><a href="./TERMS.html" data-name="用户服务协议 terms" class="">用户服务协议</a></aside><main class="doc-body"><h1 id="s-vaultflow-mcp-接入说明-v1-0-">VaultFlow MCP 接入说明（v1.0）</h1>
+<p>内置 MCP Server 让 WorkBuddy、豆包/扣子、千问/Qwen Code、Cursor、Claude Desktop 等外部 Agent 读写当前用户的笔记。</p>
+<blockquote><p>长期接入请使用个人访问令牌（PAT）而非短期 JWT，详见 <a href="./EXTERNAL_AI.html">EXTERNAL_AI.md</a>。</p></blockquote>
+<h2 id="s-1-端点与鉴权">1. 端点与鉴权</h2>
+<ul><li>URL：<code>POST http://localhost:8090/mcp</code></li><li>协议：JSON-RPC 2.0（Streamable HTTP 风格）</li><li>Header：<code>Authorization: Bearer &lt;JWT 或 vf_pat_ 个人访问令牌&gt;</code>、<code>Content-Type: application/json</code></li><li>身份隔离：所有工具只访问该凭据对应用户的数据；只读 PAT 无法调用写工具。</li><li>协议兼容：支持 <code>2024-11-05</code> / <code>2025-03-26</code> / <code>2025-06-18</code> 版本协商、<code>Mcp-Session-Id</code> 响应头、<code>notifications/initialized</code> 通知（202 空体）、<code>resources/list</code> 与 <code>prompts/list</code>。</li></ul>
+<p>客户端配置示例：</p>
+<div class="code-wrap"><div class="code-bar"><span>json</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>{
+  &quot;mcpServers&quot;: {
+    &quot;vaultflow&quot;: {
+      &quot;url&quot;: &quot;http://localhost:8090/mcp&quot;,
+      &quot;headers&quot;: { &quot;Authorization&quot;: &quot;Bearer &lt;你的 JWT&gt;&quot; }
+    }
+  }
+}</code></pre></div>
+<p>桌面端「AI 助手 → MCP」页可一键复制这段配置。</p>
+<h2 id="s-2-方法">2. 方法</h2>
+<div class="table-wrap"><table><thead><tr><th>method</th><th>说明</th></tr></thead><tbody><tr><td><code>initialize</code></td><td>握手，返回协议版本与能力</td></tr><tr><td><code>ping</code></td><td>存活检查</td></tr><tr><td><code>tools/list</code></td><td>列出当前凭据可用工具及 JSON Schema</td></tr><tr><td><code>resources/list</code> / <code>prompts/list</code></td><td>返回空列表（兼容严格 MCP 客户端）</td></tr><tr><td><code>tools/call</code></td><td>执行工具，参数 <code>{name, arguments}</code></td></tr></tbody></table></div>
+<p>示例：</p>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>curl -X POST http://localhost:8090/mcp \
+  -H &quot;Authorization: Bearer $TOKEN&quot; \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/list&quot;}'</code></pre></div>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>curl -X POST http://localhost:8090/mcp \
+  -H &quot;Authorization: Bearer $TOKEN&quot; \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;tools/call&quot;,&quot;params&quot;:{&quot;name&quot;:&quot;search_notes&quot;,&quot;arguments&quot;:{&quot;query&quot;:&quot;周报&quot;}}}'</code></pre></div>
+<h2 id="s-3-工具清单">3. 工具清单</h2>
+<div class="table-wrap"><table><thead><tr><th>工具</th><th>权限</th><th>参数</th><th>行为</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>read</td><td><code>query: string</code></td><td>知识库检索，返回标题、片段、笔记 ID</td></tr><tr><td><code>list_notes</code></td><td>read</td><td><code>folderId?</code>, <code>tag?</code>, <code>limit?</code></td><td>按目录/标签列出笔记摘要</td></tr><tr><td><code>read_note</code></td><td>read</td><td><code>noteId: string</code></td><td>读取完整 Markdown</td></tr><tr><td><code>knowledge_ask</code></td><td>read</td><td><code>question: string</code></td><td>带 <code>[n]</code> 来源引用的知识库问答</td></tr><tr><td><code>list_tags</code></td><td>read</td><td>无</td><td>列出当前用户全部标签</td></tr><tr><td><code>create_note</code></td><td>write</td><td><code>title</code>, <code>contentMd</code> 必填；<code>folderId</code>, <code>tags</code> 可选</td><td>新建笔记，tags 为逗号分隔字符串</td></tr><tr><td><code>append_daily_note</code></td><td>write</td><td><code>text: string</code></td><td>创建当天 Inbox 笔记，Append 语义不覆盖</td></tr></tbody></table></div>
+<p><code>tools/call</code> 返回 <code>{content:[{type:&quot;text&quot;,text:&quot;...&quot;}], isError:false}</code>；失败时 <code>isError:true</code> 且 text 含错误原因。</p>
+<h2 id="s-4-注意事项">4. 注意事项</h2>
+<ul><li>长期接入请创建 PAT（<code>/api/tokens</code>），JWT 过期后需重新登录并更新客户端配置。</li><li>工具调用计入接口限流；高频 Agent 建议调低并发。</li><li>PAT 仅限 <code>/mcp</code> 与 <code>/api/tools/*</code>，可在桌面端一键撤销。</li><li>豆包/千问等仅支持 HTTP 插件的平台可直接调用 <code>POST /api/tools/call</code>，详见 <a href="./EXTERNAL_AI.html">EXTERNAL_AI.md</a>。</li></ul></main></div>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.3.0 · 本地优先，数据归你所有</span><span><a href="../docs/PRIVACY.html">隐私政策</a> · <a href="../docs/TERMS.html">用户协议</a> · <a href="../docs/API.html">API</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}function filterDocs(q){q=q.trim().toLowerCase();document.querySelectorAll('.sidebar a[data-name]').forEach(a=>{a.style.display=!q||a.dataset.name.includes(q)?'':'none'});document.querySelectorAll('.sidebar h4').forEach(h=>{let n=h.nextElementSibling,c=0;while(n&&n.tagName==='A'){if(n.style.display!=='none')c++;n=n.nextElementSibling}h.style.display=c?'':'none'})}</script>
+</body></html>

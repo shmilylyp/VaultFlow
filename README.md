@@ -27,10 +27,12 @@ apps/
   desktop/      # Tauri 2 + Vue 3
   miniprogram/  # uni-app 小程序 / App / H5
   server/       # vaultflow-server（Spring Boot 3 同步网关）
+  web-clipper/  # Chrome / Edge MV3 浏览器剪藏插件
 packages/
   shared-types/ # @vaultflow/shared-types
   api-sdk/      # @vaultflow/api-sdk
   markdown-core/# @vaultflow/markdown-core
+site/           # 独立官网 + 文档站（node scripts/build-site.mjs 生成）
 ```
 
 后端 Java 根包 `com.vaultflow`；同步适配器位于 `com.vaultflow.sync.adapter`，AI/MCP 规划于 `com.vaultflow.ai`。
@@ -62,8 +64,19 @@ docker compose up -d --build
 服务默认 `http://localhost:8090`，数据落在 `vaultflow-data` 卷（文件型 H2 + 上传分片目录）。
 安全配置：接口限流（`APP_RATE_*`）、JWT 鉴权、BYOK 密钥 AES-GCM 落库加密、凭据仅环境变量注入。
 
-## 文档（v1.0）
+## 独立官网与文档站（v1.3.0）
 
+```bash
+node scripts/build-site.mjs
+```
+
+产出 `site/index.html`（30 秒工作流演示动图、三档价格表、FAQ、交流群入口）与 `site/docs/*.html`（由 `docs/*.md` 生成，含 BYOK / MCP / EXTERNAL_AI 友好渲染、侧栏搜索与代码复制）。
+
+## 文档
+
+- [合规、剪藏与官网说明](docs/COMPLIANCE_AND_ECOSYSTEM.md)：内容安全、账号注销、Web Clipper、发布工作流与官网
+- [代码签名采购与配置](docs/CODE_SIGNING.md)：Apple Developer / Windows EV 证书与 CI Secrets
+- [隐私政策](docs/PRIVACY.md) · [用户服务协议](docs/TERMS.md)
 - [用户指南](docs/USER_GUIDE.md)：桌面端 / 小程序 / 同步 / AI / 分享 / 发布
 - [远程配置与其他功能使用说明](docs/REMOTE_AND_FEATURES.md)：五种同步源配置、看板、编辑、多格式导出、AI、分享与常见问题
 - [系统说明](docs/SYSTEM_OVERVIEW.md)：产品定位、架构、目录、存储、安全与工程规范

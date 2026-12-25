@@ -674,3 +674,41 @@ export interface OpsLicenseEvent {
   deviceFingerprint: string | null;
   at: string | null;
 }
+
+// v1.3.0：合规与风控
+export interface ModerationStatus {
+  provider: 'LOCAL' | 'WECHAT' | 'NONE' | string;
+  enabled: boolean;
+  scenes: string[];
+}
+
+export interface ModerationResult {
+  passed: boolean;
+  provider: string;
+  label: string | null;
+  reason: string | null;
+}
+
+export type AccountDeleteResult = Record<string, number | string>;
+
+// v1.3.0：多平台发布工作流
+export interface PublishCheckItem {
+  code: string;
+  label: string;
+  passed: boolean;
+  hint: string;
+}
+
+export interface PublishPlatformGuide {
+  platform: string;
+  name: string;
+  draftUrl: string;
+  steps: string[];
+  limits: string;
+}
+
+export interface PublishWorkflowView {
+  checks: PublishCheckItem[];
+  guides: PublishPlatformGuide[];
+  moderation: ModerationStatus;
+}

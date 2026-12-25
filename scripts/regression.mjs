@@ -98,6 +98,7 @@ run('TypeScript 全仓类型检查', ['typecheck']);
 run('桌面端生产构建', ['--filter', '@vaultflow/desktop', 'build']);
 run('小程序 H5 生产构建', ['--filter', '@vaultflow/miniprogram', 'build:h5']);
 run('微信小程序生产构建', ['--filter', '@vaultflow/miniprogram', 'build:mp-weixin']);
+run('独立官网与文档站生成', ['exec', 'node', 'scripts/build-site.mjs']);
 
 const files = trackedFiles();
 
@@ -281,6 +282,38 @@ await check('v1.2.0 计量、冲突与运维契约', () => {
     assert(desktop.includes(panel), `设置页未挂载 ${panel}`);
   }
   return '计量 / 加油包 / 冲突三选一 / 导入 / Ops / 三套 DDL';
+});
+
+await check('v1.3.0 合规、剪藏与官网契约', () => {
+  const moderation = read('apps/server/src/main/java/com/vaultflow/moderation/ModerationService.java');
+  assert(moderation.includes('msg_sec_check') && moderation.includes('sensitive-words.txt'),
+          '内容安全审核缺少微信接口或本地词库');
+  const aiService = read('apps/server/src/main/java/com/vaultflow/ai/AiService.java');
+  assert(aiService.includes('moderation.require(prompt') && aiService.includes('GuardedDelta'),
+          'AI 输入/流式输出未接入内容安全');
+  const account = read('apps/server/src/main/java/com/vaultflow/account/AccountDeletionService.java');
+  assert(account.includes('syncConfigService.reset') && account.includes('t_user'),
+          '账号注销未解绑同步源或删除用户');
+  const legal = read('apps/server/src/main/resources/legal/privacy.md');
+  assert(legal.includes('账号注销与彻底删除'), '隐私政策缺少注销条款');
+  const ci = read('.github/workflows/desktop-release.yml');
+  assert(ci.includes('APPLE_SIGNING_IDENTITY') && ci.includes('WINDOWS_CERTIFICATE'),
+          'CI 未预留 Apple/Windows 代码签名 Secrets');
+  const sign = read('scripts/windows-sign.mjs');
+  assert(sign.includes('signtool') && sign.includes('sha256'), 'Windows 签名脚本不完整');
+  const clipper = JSON.parse(read('apps/web-clipper/manifest.json'));
+  assert(clipper.manifest_version === 3 && clipper.permissions.includes('activeTab'), 'Web Clipper 清单不合法');
+  const mcp = read('apps/server/src/main/java/com/vaultflow/mcp/McpService.java');
+  assert(mcp.includes('summarize_content') && mcp.includes('create_note'), 'MCP 缺少剪藏所需工具');
+  const publish = read('apps/server/src/main/java/com/vaultflow/publish/PublishWorkflowService.java');
+  for (const p of ['wechat', 'zhihu', 'juejin', 'csdn']) assert(publish.includes(p), `发布工作流缺少 ${p}`);
+  const site = read('scripts/build-site.mjs');
+  assert(site.includes('workflow-demo.svg') && site.includes('三档价格表') && site.includes('FAQ'),
+          '官网生成脚本缺少演示动图/价格表/FAQ');
+  for (const doc of ['BYOK.html', 'MCP.html', 'EXTERNAL_AI.html']) {
+    assert(existsSync(join(root, 'site/docs', doc)), `文档站缺少 ${doc}`);
+  }
+  return '内容安全 / 账号注销 / 协议 / 代码签名 / Web Clipper / 发布工作流 / 官网与文档站';
 });
 
 function collectSdkPaths(source) {

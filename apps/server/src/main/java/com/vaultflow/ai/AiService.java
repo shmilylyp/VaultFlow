@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.agent.BillingService;
 import com.vaultflow.agent.HostedProvider;
 import com.vaultflow.ai.metering.AiMeteringInterceptor;
+import com.vaultflow.moderation.ModerationService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,15 +20,18 @@ public class AiService {
     private final AiMeteringInterceptor metering;
     private final BillingService billing;
     private final HostedProvider hosted;
+    private final ModerationService moderation;
 
     public AiService(AiProviderMapper mapper, CryptoService crypto, OpenAiCompatibleAdapter adapter,
-                     AiMeteringInterceptor metering, BillingService billing, HostedProvider hosted) {
+                     AiMeteringInterceptor metering, BillingService billing, HostedProvider hosted,
+                     ModerationService moderation) {
         this.mapper = mapper;
         this.crypto = crypto;
         this.adapter = adapter;
         this.metering = metering;
         this.billing = billing;
         this.hosted = hosted;
+        this.moderation = moderation;
     }
 
     public List<AiProviderConfig> list(String userId) {
@@ -92,10 +96,12 @@ public class AiService {
     }
 
     public String chat(String prompt, String userId) {
+        moderation.require(prompt, "AI_PROMPT");
         long estimate = AiMeteringInterceptor.estimateTokens(prompt);
         metering.before(userId, "LLM", estimate, 0, 0);
         AiProviderConfig config = resolveOrHosted(userId, "LLM");
         String result = adapter.chat(prompt, config.getModelName(), config.getBaseUrl(), requireKey(config));
+        moderation.require(result, "AI_OUTPUT");
         metering.after(userId, estimate, AiMeteringInterceptor.estimateTokens(result), 0, 0);
         return result;
     }
@@ -112,17 +118,62 @@ public class AiService {
         };
     }
 
-    /** 流式对话（第 9 周）：可按 providerId 选择具体模型，未指定则用默认 LLM。 */
+    /** 流式对话（第 9 周）：可按 providerId 选择具体模型，未指定则用默认 LLM；v1.3.0 增加内容安全审核。 */
     public String chatStream(String prompt, String scene, String providerId, String userId,
                              java.util.function.Consumer<String> onDelta) {
+        moderation.require(prompt, "AI_PROMPT");
         long estimate = AiMeteringInterceptor.estimateTokens(prompt);
         metering.before(userId, "LLM", estimate, 0, 0);
         AiProviderConfig config = providerId == null || providerId.isBlank()
                 ? resolveOrHosted(userId, "LLM") : resolveById(userId, providerId, "LLM");
-        String result = adapter.chatStream(prompt, systemPrompt(scene), config.getModelName(),
-                config.getBaseUrl(), requireKey(config), onDelta);
+        String result;
+        if (moderation.requiresFullBufferBeforeStreaming()) {
+            // 微信审核是整段接口：先收齐并审核通过再下发，避免先吐出违规片段
+            StringBuilder buffer = new StringBuilder();
+            result = adapter.chatStream(prompt, systemPrompt(scene), config.getModelName(),
+                    config.getBaseUrl(), requireKey(config), buffer::append);
+            moderation.require(result, "AI_OUTPUT");
+            if (!buffer.isEmpty()) onDelta.accept(buffer.toString());
+        } else {
+            GuardedDelta guarded = new GuardedDelta(onDelta, moderation);
+            result = adapter.chatStream(prompt, systemPrompt(scene), config.getModelName(),
+                    config.getBaseUrl(), requireKey(config), guarded);
+            guarded.flush();
+        }
         metering.after(userId, estimate, AiMeteringInterceptor.estimateTokens(result), 0, 0);
         return result;
+    }
+
+    /** 流式增量审核：保留 24 字尾巴防止敏感词被切块绕过，逐段审核后再下发。 */
+    private static final class GuardedDelta implements java.util.function.Consumer<String> {
+        private static final int TAIL = 24;
+        private final java.util.function.Consumer<String> downstream;
+        private final ModerationService moderation;
+        private final StringBuilder pending = new StringBuilder();
+
+        GuardedDelta(java.util.function.Consumer<String> downstream, ModerationService moderation) {
+            this.downstream = downstream;
+            this.moderation = moderation;
+        }
+
+        @Override
+        public void accept(String delta) {
+            if (delta == null || delta.isEmpty()) return;
+            pending.append(delta);
+            if (pending.length() > TAIL) {
+                String safe = pending.substring(0, pending.length() - TAIL);
+                moderation.require(safe, "AI_OUTPUT");
+                downstream.accept(safe);
+                pending.delete(0, pending.length() - TAIL);
+            }
+        }
+
+        void flush() {
+            if (pending.isEmpty()) return;
+            moderation.require(pending.toString(), "AI_OUTPUT");
+            downstream.accept(pending.toString());
+            pending.setLength(0);
+        }
     }
 
     private AiProviderConfig resolveById(String userId, String id, String capability) {

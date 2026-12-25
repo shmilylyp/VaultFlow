@@ -3,6 +3,7 @@ package com.vaultflow.controller;
 import com.vaultflow.common.ApiResponse;
 import com.vaultflow.publish.PublishDraft;
 import com.vaultflow.publish.PublishService;
+import com.vaultflow.publish.PublishWorkflowService;
 import jakarta.validation.Valid;
 import lombok.Data;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,9 +17,23 @@ import java.util.List;
 public class PublishController {
 
     private final PublishService publishService;
+    private final PublishWorkflowService workflowService;
 
-    public PublishController(PublishService publishService) {
+    public PublishController(PublishService publishService, PublishWorkflowService workflowService) {
         this.publishService = publishService;
+        this.workflowService = workflowService;
+    }
+
+    /** v1.3.0：发布工作流指引与内容安全状态。 */
+    @GetMapping("/workflow")
+    public ApiResponse<java.util.Map<String, Object>> workflow() {
+        return ApiResponse.ok(workflowService.workflow());
+    }
+
+    /** v1.3.0：发布前排版质量检查与内容安全预检。 */
+    @PostMapping("/check")
+    public ApiResponse<java.util.List<java.util.Map<String, Object>>> check(@RequestBody CheckReq req) {
+        return ApiResponse.ok(workflowService.check(req.getTitle(), req.getMarkdown(), req.getPlatform()));
     }
 
     @PostMapping("/drafts")
@@ -43,6 +58,13 @@ public class PublishController {
     @PostMapping("/drafts/{id}/published")
     public ApiResponse<PublishDraft> markPublished(@AuthenticationPrincipal String userId, @PathVariable String id) {
         return ApiResponse.ok(publishService.markPublished(userId, id));
+    }
+
+    @Data
+    public static class CheckReq {
+        private String title;
+        private String markdown;
+        private String platform;
     }
 
     @Data

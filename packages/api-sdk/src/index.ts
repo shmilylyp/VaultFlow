@@ -23,6 +23,11 @@ import type {
   OpsOverview,
   OpsUsageRank,
   OpsUserView,
+  ModerationResult,
+  ModerationStatus,
+  PublishWorkflowView,
+  PublishCheckItem,
+  AccountDeleteResult,
   SyncConflictView,
   TopupOrderView,
   TopupPack,
@@ -701,6 +706,28 @@ export class ApiClient {
 
   opsLicenseEvents(): Promise<OpsLicenseEvent[]> {
     return this.request('/api/ops/license-events');
+  }
+
+  // ---- v1.3.0 合规与风控 ----
+  moderationStatus(): Promise<ModerationStatus> {
+    return this.request('/api/moderation/status');
+  }
+
+  moderationCheck(text: string, scene: string): Promise<ModerationResult> {
+    return this.request('/api/moderation/check', { method: 'POST', body: JSON.stringify({ text, scene }) });
+  }
+
+  deleteAccount(password: string, confirm = 'DELETE'): Promise<AccountDeleteResult> {
+    return this.request('/api/account', { method: 'DELETE', body: JSON.stringify({ password, confirm }) });
+  }
+
+  // ---- v1.3.0 发布工作流 ----
+  publishWorkflow(): Promise<PublishWorkflowView> {
+    return this.request('/api/publish/workflow');
+  }
+
+  publishCheck(title: string, markdown: string, platform: string): Promise<PublishCheckItem[]> {
+    return this.request('/api/publish/check', { method: 'POST', body: JSON.stringify({ title, markdown, platform }) });
   }
 }
 

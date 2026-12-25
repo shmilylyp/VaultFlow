@@ -3,6 +3,7 @@ package com.vaultflow.publish;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.entity.Note;
 import com.vaultflow.mapper.NoteMapper;
+import com.vaultflow.moderation.ModerationService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -19,10 +20,12 @@ public class PublishService {
 
     private final PublishDraftMapper draftMapper;
     private final NoteMapper noteMapper;
+    private final ModerationService moderation;
 
-    public PublishService(PublishDraftMapper draftMapper, NoteMapper noteMapper) {
+    public PublishService(PublishDraftMapper draftMapper, NoteMapper noteMapper, ModerationService moderation) {
         this.draftMapper = draftMapper;
         this.noteMapper = noteMapper;
+        this.moderation = moderation;
     }
 
     public PublishDraft save(String userId, String noteId, String platform, String title,
@@ -30,6 +33,8 @@ public class PublishService {
         String p = platform == null ? "" : platform.toLowerCase(Locale.ROOT);
         if (!PLATFORMS.contains(p)) throw new IllegalArgumentException("平台必须为 wechat/zhihu/juejin/csdn");
         if (html == null || html.isBlank()) throw new IllegalArgumentException("排版 HTML 不能为空");
+        moderation.require((title == null ? "" : title) + "\n" + (markdown == null ? "" : markdown)
+                + "\n" + html.replaceAll("<[^>]+>", " "), "PUBLISH");
         if (noteId != null && !noteId.isBlank()) {
             Note note = noteMapper.selectById(noteId);
             if (note == null || !userId.equals(note.getUserId())) throw new IllegalArgumentException("笔记不存在");

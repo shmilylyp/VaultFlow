@@ -3,6 +3,7 @@ package com.vaultflow.share;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.entity.Note;
 import com.vaultflow.mapper.NoteMapper;
+import com.vaultflow.moderation.ModerationService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,11 +21,14 @@ public class ShareService {
     private final SharePageMapper shareMapper;
     private final NoteMapper noteMapper;
     private final PasswordEncoder passwordEncoder;
+    private final ModerationService moderation;
 
-    public ShareService(SharePageMapper shareMapper, NoteMapper noteMapper, PasswordEncoder passwordEncoder) {
+    public ShareService(SharePageMapper shareMapper, NoteMapper noteMapper, PasswordEncoder passwordEncoder,
+                        ModerationService moderation) {
         this.shareMapper = shareMapper;
         this.noteMapper = noteMapper;
         this.passwordEncoder = passwordEncoder;
+        this.moderation = moderation;
     }
 
     public SharePage create(String userId, String noteId, String accessType, String password, Integer expireDays) {
@@ -32,6 +36,7 @@ public class ShareService {
         if (note == null || !userId.equals(note.getUserId()) || Boolean.TRUE.equals(note.getIsDeleted())) {
             throw new IllegalArgumentException("笔记不存在或无权分享");
         }
+        moderation.require((note.getTitle() == null ? "" : note.getTitle()) + "\n" + (note.getContentMd() == null ? "" : note.getContentMd()), "SHARE");
         String type = accessType == null || accessType.isBlank() ? TYPE_PUBLIC : accessType.toUpperCase(java.util.Locale.ROOT);
         if (!TYPE_PUBLIC.equals(type) && !TYPE_PASSWORD.equals(type)) {
             throw new IllegalArgumentException("访问类型必须为 PUBLIC / PASSWORD");

@@ -1,6 +1,6 @@
 # VaultFlow 授权权益、开箱体验与数据保障
 
-> 适用版本：v1.2.0 · 对应后端 `com.vaultflow.entitlement` / `license` / `storage` / `export` / `diagnostics`
+> 适用版本：v1.3.0 · 对应后端 `com.vaultflow.entitlement` / `license` / `storage` / `export` / `diagnostics`
 
 ## 1. 授权与权益控制（Entitlement & License）
 

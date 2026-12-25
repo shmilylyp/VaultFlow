@@ -5,7 +5,7 @@ services:
     build:
       context: ./apps/server
       dockerfile: Dockerfile
-    image: vaultflow-server:1.2.0
+    image: vaultflow-server:1.3.0
     container_name: vaultflow-server
     restart: unless-stopped
     ports:
@@ -23,7 +23,7 @@ services:
       APP_HOSTED_MODEL: "${VF_HOSTED_MODEL:-gpt-4o-mini}"
       APP_DEFAULT_QUOTA: "${VF_DEFAULT_QUOTA:-1000000}"
       APP_WEEKLY_CRON: "${VF_WEEKLY_CRON:-0 0 9 * * MON}"
-      APP_VERSION: "${VF_VERSION:-1.2.0}"
+      APP_VERSION: "${VF_VERSION:-1.3.0}"
       APP_RELEASE_URL: "${VF_RELEASE_URL:-https://github.com/shmilylyp/VaultFlow/releases}"
       APP_RELEASE_NOTES: "${VF_RELEASE_NOTES:-}"
       APP_RATE_LIMIT_ENABLED: "${VF_RATE_LIMIT:-true}"
@@ -44,6 +44,12 @@ services:
       APP_PAYMENT_WEBHOOK_SECRET: "${APP_PAYMENT_WEBHOOK_SECRET:-}"
       APP_PAYMENT_CHECKOUT_URL: "${APP_PAYMENT_CHECKOUT_URL:-}"
       APP_MCP_PUBLIC_URL: "${APP_MCP_PUBLIC_URL:-}"
+      APP_MODERATION_PROVIDER: "${APP_MODERATION_PROVIDER:-LOCAL}"
+      APP_MODERATION_EXTRA_WORDS: "${APP_MODERATION_EXTRA_WORDS:-}"
+      APP_MODERATION_WORDS_FILE: "${APP_MODERATION_WORDS_FILE:-}"
+      APP_MODERATION_WECHAT_APP_ID: "${APP_MODERATION_WECHAT_APP_ID:-}"
+      APP_MODERATION_WECHAT_SECRET: "${APP_MODERATION_WECHAT_SECRET:-}"
+      APP_MODERATION_WECHAT_FAIL_CLOSED: "${APP_MODERATION_WECHAT_FAIL_CLOSED:-true}"
       APP_FREE_DAILY_TOKENS: "${APP_FREE_DAILY_TOKENS:-200000}"
       APP_PRO_DAILY_TOKENS: "${APP_PRO_DAILY_TOKENS:-2000000}"
       SYNC_PROVIDER: "${VF_SYNC_PROVIDER:-NONE}"

@@ -71,3 +71,11 @@
 - 修复：3 个新 Mapper 补 `@Mapper` 注解（否则 MyBatis 不注册）；`/api/billing/packs` 加公开访问；`regression.mjs` 用 TS AST 解析 SDK 模板字符串路径并增补 v1.2.0 契约检查。
 - 验证：`pnpm regression` 全通过；JDK21 `mvn clean package` 通过；实测注册/额度/PACK_1M 下单与 MOCK 回调入账（额度 100 万→200 万）/Obsidian ZIP 预览与导入（2 篇笔记 + 1 附件）/PAT 创建与 MCP 握手、工具列表、路径隔离/Ops 全链路通过；文档 `docs/BILLING_AND_WORKFLOW.md`。
 - 限制：真实支付渠道、PostgreSQL/MySQL 实例、公网 HTTPS 域名尚未联调。
+
+## v1.3.0 合规风控、生态插件与独立官网（2026-12-25）
+- 合规与风控：`com.vaultflow.moderation` 内容安全网关（LOCAL 敏感词库 + WECHAT `msg_sec_check v2` 可插拔，AI 输入/流式输出、分享、评论、发布草稿全覆盖，违规 451）；`AccountDeletionService` + `DELETE /api/account` 自助彻底删除云端 15 张表数据、附件（本地/S3）与同步源绑定；`/legal/privacy`、`/legal/terms` 公开协议页与桌面/小程序勾选同意。
+- 代码签名：CI 预留 Apple Developer / Windows EV 证书 Secrets 与 `scripts/windows-sign.mjs` 签名命令，附采购与验证清单 `docs/CODE_SIGNING.md`（证书需自行购置，未配置时构建不受影响）。
+- 生态与插件：`apps/web-clipper` Chrome/Edge MV3 扩展（公众号/X/即刻/网页文章提取 + AI 总结 + MCP 落库）；新增 MCP 工具 `summarize_content`；`PublishWorkflowService` 六项发布前检查与四平台后台指引，桌面 `PublishPanel.vue` 三步工作流与一键推送。
+- 营销与官网：`scripts/build-site.mjs` 生成 `site/` 静态官网（30 秒工作流演示动图、三档价格表、FAQ、交流群入口）与 16 篇友好文档站。
+- 验证：`pnpm regression` 全通过（84 SDK 路径 / 94 后端端点 / 18 Mapper / 18 表）；JDK21 `mvn clean package` 成功；E2E 实测协议页、内容安全 451 拦截、发布检查、MCP 工具列表与账号注销级联删除全部通过。
+- 限制：真实微信内容安全凭据、Apple/Windows 代码签名证书、真实支付渠道与公网 HTTPS 域名未联调。

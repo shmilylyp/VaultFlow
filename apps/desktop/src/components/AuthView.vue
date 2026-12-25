@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useSyncStore } from '../stores/sync';
+import { getApiBaseUrl } from '../apiBase';
 
 const {
   account, password, verificationCode, currentUser, loggedIn, message,
@@ -20,6 +21,11 @@ const sendingCode = ref(false);
 const countdown = ref(0);
 let timer: ReturnType<typeof setInterval> | null = null;
 const localError = ref('');
+const agreed = ref(false);
+
+function openLegal(doc: 'privacy' | 'terms'): void {
+  window.open(`${getApiBaseUrl().replace(/\/+$/, '')}/legal/${doc}`, '_blank', 'noopener');
+}
 
 const error = computed(() => localError.value || message.value);
 
@@ -40,6 +46,10 @@ function switchMode(next: 'login' | 'register'): void {
 async function submit(): Promise<void> {
   localError.value = '';
   message.value = '';
+  if (!agreed.value) {
+    localError.value = '请先阅读并同意《用户服务协议》与《隐私政策》';
+    return;
+  }
   const email = account.value.trim();
   if (!email) {
     localError.value = '请输入邮箱地址';
@@ -212,6 +222,15 @@ function handleLocalMode(): void {
 
             <div v-if="error" class="error">{{ error }}</div>
 
+            <label class="agree-row">
+              <input v-model="agreed" type="checkbox" />
+              <span>我已阅读并同意
+                <button type="button" class="legal-link" @click="openLegal('terms')">《用户服务协议》</button>
+                与
+                <button type="button" class="legal-link" @click="openLegal('privacy')">《隐私政策》</button>
+              </span>
+            </label>
+
             <button type="submit" class="primary-btn full" :disabled="busy">
               {{ busy ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录' }}
             </button>
@@ -334,6 +353,10 @@ function handleLocalMode(): void {
 }
 .ghost-btn:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); background: var(--sea-soft); }
 .hint { margin: 16px 0 0; font-size: 11px; line-height: 1.7; color: var(--ink-4); text-align: center; }
+.agree-row { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 4px; font-size: 11px; line-height: 1.6; color: var(--ink-3); cursor: pointer; }
+.agree-row input { margin-top: 2px; accent-color: var(--sea); }
+.legal-link { padding: 0; border: 0; background: transparent; color: var(--sea); font-size: 11px; cursor: pointer; }
+.legal-link:hover { text-decoration: underline; }
 @media (max-width: 860px) {
   .auth-page { grid-template-columns: 1fr; }
   .auth-intro { display: none; }

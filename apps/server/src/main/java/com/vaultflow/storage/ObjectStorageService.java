@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -140,6 +141,31 @@ public class ObjectStorageService {
         } catch (IOException e) {
             return List.of();
         }
+    }
+
+    /** 按前缀删除对象（账号注销时彻底清理该用户全部附件）。 */
+    public void deletePrefix(String prefix) {
+        String safePrefix = safeKey(prefix);
+        if (remote) {
+            String token = null;
+            do {
+                var req = ListObjectsV2Request.builder().bucket(bucket).prefix(safePrefix)
+                        .continuationToken(token).build();
+                var res = s3.listObjectsV2(req);
+                for (var obj : res.contents()) {
+                    s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(obj.key()).build());
+                }
+                token = res.isTruncated() ? res.nextContinuationToken() : null;
+            } while (token != null);
+            return;
+        }
+        Path dir = localRoot.resolve(safePrefix);
+        if (!Files.exists(dir)) return;
+        try (var stream = Files.walk(dir)) {
+            for (Path path : stream.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException ignored) { /* 忽略删除失败 */ }
     }
 
     private static String safeKey(String key) {

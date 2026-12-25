@@ -1,0 +1,31 @@
+# VaultFlow 本地内容安全基础词库（每行一个词，# 开头为注释）
+# 生产环境建议切换 app.moderation.provider=WECHAT 接入微信 msg_sec_check v2
+# 可通过 app.moderation.extra-words 或 app.moderation.words-file 追加业务词表
+赌博
+博彩
+赌场
+下注
+洗钱
+诈骗
+刷单
+裸聊
+色情
+淫秽
+卖淫
+嫖娼
+毒品
+冰毒
+海洛因
+大麻
+代开发票
+办证
+私枪
+枪支
+弹药
+爆炸物
+自残
+自杀方法
+恐怖袭击
+邪教
+代孕
+贩卖人口

@@ -14,7 +14,7 @@ import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
 import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
 
 export type SettingsSection =
-  | 'profile' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance';
+  | 'profile' | 'privacy' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance';
 
 export type SettingsLayout = {
   railCollapsed: boolean;
@@ -52,6 +52,7 @@ const emit = defineEmits<{
 
 const sections: { key: SettingsSection; label: string; en: string; icon: string }[] = [
   { key: 'profile', label: '个人信息', en: 'PROFILE', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
+  { key: 'privacy', label: '账号与隐私', en: 'PRIVACY', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
   { key: 'license', label: '权益与许可', en: 'LICENSE', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
   { key: 'sync', label: '远程同步', en: 'SYNC', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
   { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
@@ -318,8 +319,56 @@ watch(() => props.initialSection, (section) => {
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
+const privacyApi = new ApiClient({ baseUrl: () => getApiBaseUrl(), getToken: () => useSyncStore().token.value });
+const moderation = ref<{ provider: string; enabled: boolean } | null>(null);
+const deletePassword = ref('');
+const deleteConfirm = ref('');
+const deleteBusy = ref(false);
+const deleteError = ref('');
+
+async function loadModeration(): Promise<void> {
+  try {
+    moderation.value = await privacyApi.moderationStatus();
+  } catch {
+    moderation.value = null;
+  }
+}
+
+function openLegal(doc: 'privacy' | 'terms'): void {
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  window.open(`${base}/legal/${doc}`, '_blank', 'noopener');
+}
+
+async function handleDeleteAccount(): Promise<void> {
+  deleteError.value = '';
+  if (deleteConfirm.value !== 'DELETE') {
+    deleteError.value = '请输入 DELETE 确认不可恢复的注销操作';
+    return;
+  }
+  if (!deletePassword.value) {
+    deleteError.value = '请输入当前登录密码';
+    return;
+  }
+  deleteBusy.value = true;
+  try {
+    await privacyApi.deleteAccount(deletePassword.value);
+    deletePassword.value = '';
+    deleteConfirm.value = '';
+    logout();
+    emit('close');
+    emit('changed');
+    emit('notify', '账号与全部云端数据已彻底删除，本地笔记仍保留在本机');
+  } catch (e) {
+    deleteError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    deleteBusy.value = false;
+  }
+}
+
 async function loadSection(section: SettingsSection): Promise<void> {
-  if (section === 'profile') {
+  if (section === 'privacy') {
+    await loadModeration();
+  } else if (section === 'profile') {
     if (props.loggedIn) await loadProfile();
     syncProfileForm();
   } else if (section === 'sync') {
@@ -461,6 +510,56 @@ function onSyncChanged(): void {
               </div>
               <p v-if="profileError" class="s-status error">{{ profileError }}</p>
               <p v-else-if="profileSaved" class="s-status ok">{{ profileSaved }}</p>
+            </template>
+          </div>
+
+          <!-- 账号与隐私 / 合规 -->
+          <div v-else-if="active === 'privacy'" class="settings-pane">
+            <div class="pane-head">
+              <div>
+                <h3>账号与隐私</h3>
+                <p>内容安全审核、协议查阅与账号注销。你的本地笔记始终只属于你。</p>
+              </div>
+              <span class="pane-badge">PRIVACY</span>
+            </div>
+
+            <div class="info-strip vertical">
+              <strong>内容安全审核</strong>
+              <span>当前模式：<code>{{ moderation?.provider || '未连接云端' }}</code>
+                <template v-if="moderation?.enabled"> · 已对 AI 输入/输出、公开分享、评论与发布草稿启用审核</template>
+              </span>
+              <span>本地私有笔记不做内容审查；切换微信 msg_sec_check 需在服务端配置 AppID/Secret。</span>
+            </div>
+
+            <div class="pane-divider"><span>协议与数据权利</span></div>
+            <div class="s-actions">
+              <button class="s-secondary" @click="openLegal('privacy')">查看隐私政策</button>
+              <button class="s-secondary" @click="openLegal('terms')">查看用户服务协议</button>
+              <button class="s-secondary" @click="emit('open-full-backup')">先全量导出备份</button>
+            </div>
+
+            <div class="pane-divider"><span>注销账号（不可逆）</span></div>
+            <p class="settings-hint" style="margin: 0 0 10px;">
+              将彻底删除云端全部笔记、附件、同步源绑定与凭据、分享/评论、PAT/License 设备绑定、AI 用量与订单记录，并解除兑换码个人绑定。本地笔记不受影响；请务必先导出备份。
+            </p>
+            <div v-if="!loggedIn" class="settings-empty">当前为本地模式，无云端账号可注销。</div>
+            <template v-else>
+              <div class="form-grid two">
+                <label class="s-field">
+                  <span>当前登录密码</span>
+                  <input v-model="deletePassword" type="password" autocomplete="current-password" placeholder="验证身份" />
+                </label>
+                <label class="s-field">
+                  <span>输入 DELETE 确认</span>
+                  <input v-model="deleteConfirm" placeholder="DELETE" />
+                </label>
+              </div>
+              <div class="s-actions">
+                <button class="s-danger" :disabled="deleteBusy" @click="handleDeleteAccount">
+                  {{ deleteBusy ? '注销中…' : '彻底注销账号并删除云端数据' }}
+                </button>
+              </div>
+              <p v-if="deleteError" class="s-status error">{{ deleteError }}</p>
             </template>
           </div>
 

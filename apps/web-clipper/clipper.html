@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>VaultFlow 剪藏 · 完整编辑</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { width: 720px; margin: 0 auto; padding: 24px; font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #1e3a46; background: #f1f9fd; font-size: 13px; }
+    h1 { margin: 0 0 4px; font-size: 20px; color: #2b90a3; }
+    .sub { margin: 0 0 18px; color: #6b8b99; font-size: 11px; }
+    label { display: block; margin-bottom: 12px; }
+    label > span { display: block; margin-bottom: 5px; color: #4b6c7a; font-size: 11px; }
+    input, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cfe4ee; border-radius: 9px; background: #fff; color: #1e3a46; font: inherit; }
+    textarea { min-height: 360px; line-height: 1.6; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .check { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; color: #4b6c7a; }
+    .check input { width: auto; }
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+    button { padding: 9px 16px; border: 1px solid #cfe4ee; border-radius: 9px; background: #fff; color: #2b90a3; cursor: pointer; font: inherit; }
+    button.primary { border-color: transparent; color: #fff; background: linear-gradient(135deg, #3aa6b8, #2b90a3); font-weight: 600; }
+    .actions { display: flex; gap: 10px; }
+    .actions .primary { flex: 1; }
+    .status { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: #e5f4fa; color: #2b90a3; }
+    .status.error { background: #fff0ee; color: #c96a5b; }
+  </style>
+</head>
+<body>
+  <h1>VaultFlow 剪藏 · 完整编辑</h1>
+  <p class="sub">支持网页文章、微信公众号、X/即刻帖子；通过 MCP 写入你的个人知识库。</p>
+  <label><span>后端地址</span><input id="baseUrl" /></label>
+  <label><span>个人访问令牌 PAT</span><input id="token" type="password" /></label>
+  <div class="row">
+    <label><span>标题</span><input id="title" /></label>
+    <label><span>笔记本 folderId</span><input id="folderId" /></label>
+    <label><span>标签（逗号分隔）</span><input id="tags" /></label>
+  </div>
+  <label class="check"><input id="aiSummary" type="checkbox" /> 使用 AI 生成摘要并附在原文之前</label>
+  <label><span>Markdown 正文</span><textarea id="markdown"></textarea></label>
+  <div class="actions">
+    <button id="summarize" type="button">仅生成 AI 摘要</button>
+    <button id="save" class="primary" type="button">存入 VaultFlow</button>
+  </div>
+  <div id="status" class="status" hidden></div>
+  <script src="mcp-client.js"></script>
+  <script src="clipper.js"></script>
+</body>
+</html>

@@ -14,6 +14,12 @@ const showPassword = ref(false);
 const countdown = ref(0);
 let timer: ReturnType<typeof setInterval> | null = null;
 const localError = ref('');
+const agreed = ref(false);
+const legalDoc = ref<'privacy' | 'terms' | null>(null);
+const legalText = {
+  privacy: 'VaultFlow 隐私政策（摘要）：本地笔记仅保存在你的设备；云端账号仅存储提供同步与 AI 所必需的笔记、附件、同步配置（凭据加密）、用量与订单数据。不出售数据、不做广告画像。AI 输入/输出与公开内容经内容安全审核。可在桌面端「设置 → 账号与隐私」随时注销账号并彻底删除全部云端数据与同步源绑定。完整政策见 VaultFlow 官网 /legal/privacy。',
+  terms: 'VaultFlow 用户服务协议（摘要）：你需对账号内容负责，不得传播违法违规内容；免费版与 Pro 版权益按订单生效，BYOK 费用由第三方模型商收取；你对自己的笔记保留全部权利。违规账号可被封禁，可随时注销终止服务。完整条款见 VaultFlow 官网 /legal/terms。',
+};
 
 onUnmounted(() => { if (timer) clearInterval(timer); });
 
@@ -27,6 +33,10 @@ function switchMode(next: 'login' | 'register'): void {
 async function handleSubmit(): Promise<void> {
   localError.value = '';
   error.value = '';
+  if (!agreed.value) {
+    localError.value = '请先阅读并同意《用户服务协议》与《隐私政策》';
+    return;
+  }
   const email = account.value.trim();
   if (!email) {
     localError.value = '请输入邮箱地址';
@@ -136,10 +146,26 @@ async function requestCode(): Promise<void> {
 
       <view v-if="localError || error" class="error">{{ localError || error }}</view>
 
+      <view class="agree-row" @click="agreed = !agreed">
+        <view class="agree-box">{{ agreed ? '✓' : '' }}</view>
+        <text class="agree-text">我已阅读并同意</text>
+        <text class="legal-link" @click.stop="legalDoc = 'terms'">《用户服务协议》</text>
+        <text class="agree-text">与</text>
+        <text class="legal-link" @click.stop="legalDoc = 'privacy'">《隐私政策》</text>
+      </view>
+
       <button class="primary" :disabled="busy" @click="handleSubmit">
         {{ busy ? '提交中…' : mode === 'login' ? '登录同步' : '注册并开始使用' }}
       </button>
       <text class="tip">注册后即可在桌面端与小程序共用同一账号；笔记默认仍保存在本地。</text>
+    </view>
+
+    <view v-if="legalDoc" class="legal-mask" @click="legalDoc = null">
+      <view class="legal-card" @click.stop>
+        <view class="legal-title">{{ legalDoc === 'privacy' ? '隐私政策' : '用户服务协议' }}</view>
+        <scroll-view scroll-y class="legal-body"><text>{{ legalText[legalDoc] }}</text></scroll-view>
+        <button class="primary" @click="legalDoc = null">我已阅读</button>
+      </view>
     </view>
   </view>
 </template>
@@ -176,4 +202,12 @@ async function requestCode(): Promise<void> {
 .ghost { margin-top: 12px; background: transparent; color: var(--vf-muted); font-size: 14px; }
 .hint { display: block; margin-bottom: 12px; font-size: 14px; color: var(--vf-text); }
 .tip { display: block; margin-top: 14px; font-size: 12px; color: var(--vf-muted); line-height: 1.6; }
+.agree-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 4px 0 12px; font-size: 11px; }
+.agree-box { width: 15px; height: 15px; margin-right: 4px; border: 1px solid var(--vf-primary); border-radius: 4px; color: #fff; background: var(--vf-primary); line-height: 14px; text-align: center; font-size: 10px; }
+.agree-text { color: var(--vf-muted); }
+.legal-link { color: var(--vf-primary-deep); }
+.legal-mask { position: fixed; inset: 0; z-index: 999; background: rgba(20, 45, 58, .42); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.legal-card { width: 100%; max-width: 520px; padding: 20px; background: var(--vf-sheet); border-radius: 14px; box-shadow: var(--vf-shadow-lg); }
+.legal-title { font-size: 16px; font-weight: 700; color: var(--vf-primary-deep); margin-bottom: 10px; }
+.legal-body { max-height: 50vh; font-size: 12px; line-height: 1.8; color: var(--vf-text); }
 </style>

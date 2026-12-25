@@ -3,6 +3,7 @@ package com.vaultflow.common;
 import com.vaultflow.ai.metering.AiQuotaException;
 import com.vaultflow.entitlement.EntitlementException;
 import com.vaultflow.mail.EmailCodeService;
+import com.vaultflow.moderation.ContentModerationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,6 +32,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.PAYMENT_REQUIRED)
     public ApiResponse<Void> aiQuota(AiQuotaException e) {
         return ApiResponse.fail(402, e.getMessage());
+    }
+
+    @ExceptionHandler(ContentModerationException.class)
+    @ResponseStatus(HttpStatus.UNAVAILABLE_FOR_LEGAL_REASONS)
+    public ApiResponse<Void> moderation(ContentModerationException e) {
+        return ApiResponse.fail(451, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
