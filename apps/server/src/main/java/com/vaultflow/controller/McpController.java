@@ -3,6 +3,7 @@ package com.vaultflow.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.vaultflow.entitlement.EntitlementService;
 import com.vaultflow.mcp.McpDto;
 import com.vaultflow.mcp.McpService;
 import com.vaultflow.security.AuthScopes;
@@ -29,10 +30,44 @@ public class McpController {
 
     private final ObjectMapper mapper;
     private final McpService mcpService;
+    private final EntitlementService entitlementService;
 
-    public McpController(ObjectMapper mapper, McpService mcpService) {
+    public McpController(ObjectMapper mapper, McpService mcpService, EntitlementService entitlementService) {
         this.mapper = mapper;
         this.mcpService = mcpService;
+        this.entitlementService = entitlementService;
+    }
+
+    /** 免穿透云端 MCP 代理（SSE 传输）：PRO / CLOUD 可用，手机端或云端 AI 直连官方端点。 */
+    @GetMapping(value = "/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter sse(@AuthenticationPrincipal String userId) {
+        entitlementService.requirePaid(userId, "云端 MCP 代理");
+        org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter =
+                new org.springframework.web.servlet.mvc.method.annotation.SseEmitter(300_000L);
+        String session = UUID.randomUUID().toString();
+        try {
+            emitter.send(org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event()
+                    .name("endpoint").data("/mcp?sessionId=" + session));
+        } catch (Exception e) {
+            emitter.completeWithError(e);
+            return emitter;
+        }
+        Thread heartbeat = new Thread(() -> {
+            try {
+                for (int i = 0; i < 12; i++) {
+                    Thread.sleep(25_000L);
+                    emitter.send(": ping\n\n");
+                }
+                emitter.complete();
+            } catch (Exception ignored) {
+                emitter.complete();
+            }
+        }, "vaultflow-mcp-sse");
+        heartbeat.setDaemon(true);
+        heartbeat.start();
+        emitter.onCompletion(heartbeat::interrupt);
+        emitter.onTimeout(heartbeat::interrupt);
+        return emitter;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -100,7 +135,7 @@ public class McpController {
         capabilities.putObject("tools").put("listChanged", false);
         ObjectNode info = result.putObject("serverInfo");
         info.put("name", "vaultflow-mcp");
-        info.put("version", "1.1.1");
+        info.put("version", "1.2.0");
         return result;
     }
 

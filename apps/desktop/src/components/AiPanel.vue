@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { AgentConfig, AiChatScene } from '@vaultflow/shared-types';
 import { useAiStore } from '../stores/ai';
 import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
+import { getApiBaseUrl } from '../apiBase';
 
 const emit = defineEmits<{
   (e: 'apply', text: string): void;
   (e: 'open-note', id: string): void;
+  (e: 'open-settings', section: 'billing' | 'ai'): void;
 }>();
+
+const quotaApi = new ApiClient({
+  baseUrl: () => getApiBaseUrl(),
+  getToken: () => localStorage.getItem('workbench.token.v1'),
+});
 
 const props = defineProps<{
   noteContent: string;
@@ -86,6 +94,20 @@ function send(): void {
 
 function apply(): void {
   if (output.value) emit('apply', output.value);
+}
+
+const quotaExceeded = computed(() => Boolean(error.value)
+  && (error.value.includes('加油包') || error.value.includes('额度已用尽') || error.value.includes('额度不足')));
+
+async function switchByok(): Promise<void> {
+  try {
+    await quotaApi.setBillingMode('BYOK');
+    await loadBilling();
+    error.value = '已切换为 BYOK；请在「AI 模型与密钥」配置自己的 Key。';
+    emit('open-settings', 'ai');
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : String(e);
+  }
 }
 </script>
 
@@ -237,6 +259,10 @@ function apply(): void {
     </template>
 
     <div v-if="error" class="ai-error">{{ error }}</div>
+    <div v-if="quotaExceeded" class="quota-guide">
+      <button class="scene-btn" @click="emit('open-settings', 'billing')">购买 AI 加油包</button>
+      <button class="scene-btn" @click="switchByok">一键切回 BYOK</button>
+    </div>
 
     <div v-if="mode === 'chat' || mode === 'ask'" class="ai-input-row">
       <textarea
@@ -281,6 +307,8 @@ function apply(): void {
 }
 .ai-output.empty { color: var(--ink-4); font-style: italic; font-family: var(--font-display); }
 .ai-error { margin-top: 8px; padding: 7px 9px; background: #fff4f2; border: 1px solid #f2d5d0; color: #b65445; border-radius: 9px; font-size: 11px; }
+.quota-guide { display: flex; gap: 6px; margin-top: 7px; }
+.quota-guide .scene-btn { flex: 1; }
 .sources { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 140px; overflow-y: auto; }
 .source-item { padding: 7px 9px; background: var(--sheet); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 11px; line-height: 1.5; transition: border-color .15s ease; }
 .source-item:hover { border-color: var(--sea); }

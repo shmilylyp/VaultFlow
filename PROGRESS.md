@@ -62,3 +62,12 @@
 - 数据保障：一键全量导出（标准 Markdown 文件夹 + 附件 + README/manifest ZIP，桌面本地与 `/api/export/full` 双通道）；脱敏诊断日志（前端环形缓冲 + 一键复制 + 可选匿名上报，服务端二次脱敏落 `t_diagnostic_log`）。
 - 验证：`pnpm regression`（含新契约检查）、JDK21 `mvn clean package`、端到端 API 实测通过；文档 `docs/ENTITLEMENT_AND_OPERATIONS.md`。
 - v1.1.1：配置 GitHub Secret `TAURI_SIGNING_PRIVATE_KEY` 启用 CI 签名；补 `bundle.createUpdaterArtifacts` 与 capabilities `updater:default`，使桌面端 Tauri 2 一键更新真正生效。
+
+## v1.2.0 AI 计量计费、MCP 工作流、迁移与运维后台（2026-12-25）
+- AI 计量网关：新增 `t_ai_usage_daily` / `t_ai_topup_order`；`AiMeteringInterceptor` + `UsageMeterService` 在 LLM/OCR/ASR/流式调用前后做每日与套餐额度校验（BYOK 仅统计不拦截，HOSTED 超额返回 429 引导加油包）；`BillingController` 提供额度、加油包、订单、HMAC-SHA256 验签回调与 `MOCK` 模拟支付闭环，支付成功自动补充额度、升级套餐并生成可转赠兑换码。
+- MCP 工作流：PAT 增加 `expires_at` / `folder_scope` 细粒度权限并严格限制路径；配置生成器覆盖 WorkBuddy / Cursor / Claude Code / 豆包 / 千问；`GET /mcp/sse` + `GET /api/mcp/endpoint` 提供云端免穿透 SSE 代理地址（`APP_MCP_PUBLIC_URL`）。
+- 迁移与冲突：新增 `ImportService` / `ImportController` 支持 Obsidian 仓库、flomo HTML/CSV、标准 Markdown 文件夹 ZIP 一键预览与导入（含 `![[附件]]` 链接重写）；新增 `t_sync_conflict` 与 `SyncConflictService`，冲突不静默覆盖，桌面端 `ConflictModal.vue` 双栏对比三选一（保留本地/保留云端/另存冲突副本），启动、登录与每次同步后自动提示。
+- 管理后台：新增 `OpsService` / `OpsController` 与 `OpsPanel.vue`，管理员（`APP_ADMIN_EMAILS`）可看总览、用户、AI 排行、告警、兑换码事件并封禁/解封。
+- 修复：3 个新 Mapper 补 `@Mapper` 注解（否则 MyBatis 不注册）；`/api/billing/packs` 加公开访问；`regression.mjs` 用 TS AST 解析 SDK 模板字符串路径并增补 v1.2.0 契约检查。
+- 验证：`pnpm regression` 全通过；JDK21 `mvn clean package` 通过；实测注册/额度/PACK_1M 下单与 MOCK 回调入账（额度 100 万→200 万）/Obsidian ZIP 预览与导入（2 篇笔记 + 1 附件）/PAT 创建与 MCP 握手、工具列表、路径隔离/Ops 全链路通过；文档 `docs/BILLING_AND_WORKFLOW.md`。
+- 限制：真实支付渠道、PostgreSQL/MySQL 实例、公网 HTTPS 域名尚未联调。

@@ -41,7 +41,7 @@ app:
     # 仅本地联调：打印验证码到服务端日志，默认关闭
     log-code: ${APP_MAIL_LOG_CODE:false}
   # 第 16 周：版本自动更新机制的真相源
-  version: ${APP_VERSION:1.1.1}
+  version: ${APP_VERSION:1.2.0}
   release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
   release-notes: ${APP_RELEASE_NOTES:}
   crypto:
@@ -75,6 +75,22 @@ app:
       force-path-style: ${S3_FORCE_PATH_STYLE:true}
   diagnostics:
     enabled: ${APP_DIAGNOSTICS_ENABLED:true}
+  # v1.2.0：AI 每日计量配额（HOSTED 轨道按 tokens/页/秒限额，BYOK 仅统计不拦截）
+  ai:
+    quota:
+      free-daily-tokens: ${APP_FREE_DAILY_TOKENS:200000}
+      pro-daily-tokens: ${APP_PRO_DAILY_TOKENS:2000000}
+      free-daily-ocr-pages: ${APP_FREE_DAILY_OCR_PAGES:20}
+      pro-daily-ocr-pages: ${APP_PRO_DAILY_OCR_PAGES:200}
+      free-daily-asr-seconds: ${APP_FREE_DAILY_ASR_SECONDS:300}
+      pro-daily-asr-seconds: ${APP_PRO_DAILY_ASR_SECONDS:3600}
+  # v1.2.0：支付回调验签密钥与收银台地址（仅环境变量注入，留空时仅允许 MOCK 模拟回调）
+  payment:
+    webhook-secret: ${APP_PAYMENT_WEBHOOK_SECRET:}
+    checkout-url: ${APP_PAYMENT_CHECKOUT_URL:}
+  # v1.2.0：云端 MCP SSE 免穿透代理公开地址（留空则用当前请求 Host 推导）
+  mcp:
+    public-url: ${APP_MCP_PUBLIC_URL:}
   # 本地笔记文件默认保存目录（留空则为用户文档下的 VaultFlow）
   local-file:
     dir: ${VAULTFLOW_LOCAL_DIR:}

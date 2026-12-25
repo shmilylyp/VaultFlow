@@ -105,6 +105,28 @@ public class UploadService {
         return objectKey;
     }
 
+    /** 导入迁移包中的附件：直接写入对象存储并注册附件会话，返回 /api/upload/{id}/file 链接。 */
+    public String importAttachment(String userId, String filename, String contentType, byte[] data) {
+        String id = UUID.randomUUID().toString().replace("-", "");
+        String safe = safeName(filename == null || filename.isBlank() ? "asset.bin" : filename);
+        String key = "attachments/" + safeId(userId) + "/" + id + "-" + safe;
+        String objectKey = storage.put(key, data, contentType);
+        UploadSession session = new UploadSession();
+        session.setUploadId(id);
+        session.setUserId(userId);
+        session.setFilename(safe);
+        session.setContentType(contentType == null || contentType.isBlank() ? "application/octet-stream" : contentType);
+        session.setSize(data == null ? 0 : data.length);
+        session.setTotalChunks(1);
+        session.setReceived(new BitSet(1));
+        session.getReceived().set(0);
+        session.setObjectKey(objectKey);
+        session.setFinalPath(objectKey);
+        session.setCreatedAt(LocalDateTime.now());
+        sessions.put(id, session);
+        return "/api/upload/" + id + "/file";
+    }
+
     /** 读取合并后的文件字节（供 AI OCR/ASR 与全量导出复用）。 */
     public byte[] readMerged(String userId, String uploadId) throws IOException {
         UploadSession session = require(userId, uploadId);

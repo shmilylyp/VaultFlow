@@ -18,15 +18,17 @@ public class SyncService {
     private final SyncConfigService configService;
     private final NoteMapper noteMapper;
     private final ConflictResolver conflictResolver;
+    private final SyncConflictService conflictService;
 
     public SyncService(List<SyncStorageAdapter> adapters, SyncProperties properties,
                        SyncConfigService configService, NoteMapper noteMapper,
-                       ConflictResolver conflictResolver) {
+                       ConflictResolver conflictResolver, SyncConflictService conflictService) {
         this.adapters = adapters;
         this.properties = properties;
         this.configService = configService;
         this.noteMapper = noteMapper;
         this.conflictResolver = conflictResolver;
+        this.conflictService = conflictService;
     }
 
     /** 在请求线程内装载用户级同步配置，使适配器读取当前生效凭据。 */
@@ -74,7 +76,9 @@ public class SyncService {
                 }
             }
             result.getChanges().addAll(merges);
-            result.setConflicts(merges.size());
+            var pending = conflictService.listPending(userId);
+            result.setConflictItems(pending);
+            result.setConflicts(pending.size());
             return result;
         });
     }

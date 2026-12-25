@@ -5,13 +5,16 @@ import type { AgentConfig, AiProviderView, Note, SyncProviderInfo } from '@vault
 import SyncConfigPanel from './SyncConfigPanel.vue';
 import LocalFilePanel from './LocalFilePanel.vue';
 import LicensePanel from './LicensePanel.vue';
+import ImportPanel from './ImportPanel.vue';
+import TopupPanel from './TopupPanel.vue';
+import OpsPanel from './OpsPanel.vue';
 import { useSyncStore } from '../stores/sync';
 import { useAiStore } from '../stores/ai';
 import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
 import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
 
 export type SettingsSection =
-  | 'profile' | 'license' | 'sync' | 'ai' | 'agent' | 'external' | 'local' | 'appearance';
+  | 'profile' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance';
 
 export type SettingsLayout = {
   railCollapsed: boolean;
@@ -53,8 +56,11 @@ const sections: { key: SettingsSection; label: string; en: string; icon: string 
   { key: 'sync', label: '远程同步', en: 'SYNC', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
   { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
   { key: 'agent', label: 'Agent 与计费', en: 'AGENT', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
+  { key: 'billing', label: '额度与加油包', en: 'QUOTA', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
   { key: 'external', label: '外部 AI 接入', en: 'CONNECT', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
+  { key: 'import', label: '一键导入', en: 'IMPORT', icon: 'M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1' },
   { key: 'local', label: '本地文件', en: 'LOCAL', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 12.5h12' },
+  { key: 'ops', label: '管理后台', en: 'OPS', icon: 'M3.5 16.5h13M5 13l3-3 2.5 2 4-5' },
   { key: 'appearance', label: '界面与服务', en: 'SYSTEM', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
 ];
 
@@ -83,9 +89,10 @@ const {
 } = useAiStore();
 const {
   tokens: extTokens, client: extClient, tokenName: extTokenName, writable: extWritable,
-  createdToken: extCreatedToken, notice: extNotice, busy: extBusy,
-  loadTokens: loadExtTokens, createToken: createExtToken, revokeToken: revokeExtToken,
-  copyText: copyExtText, mcpConfig: extMcpConfig, httpSnippet: extHttpSnippet, apiBase: extApiBase,
+  allowKnowledgeAsk: extAllowKnowledge, expiresInDays: extExpiresDays, folderScope: extFolderScope,
+  createdToken: extCreatedToken, notice: extNotice, busy: extBusy, endpoint: extEndpoint, useCloud: extUseCloud,
+  loadTokens: loadExtTokens, loadEndpoint: loadExtEndpoint, createToken: createExtToken, revokeToken: revokeExtToken,
+  copyText: copyExtText, mcpConfig: extMcpConfig, deepLink: extDeepLink, httpSnippet: extHttpSnippet, apiBase: extApiBase,
 } = useExternalTools();
 const currentTool = () => EXTERNAL_TOOLS.find((t) => t.id === extClient.value) ?? EXTERNAL_TOOLS[0];
 
@@ -325,6 +332,7 @@ async function loadSection(section: SettingsSection): Promise<void> {
     await loadCallLogs();
   } else if (section === 'external') {
     await loadExtTokens();
+    await loadExtEndpoint();
   }
 }
 
@@ -634,9 +642,19 @@ function onSyncChanged(): void {
                 <span>{{ currentTool().steps }}</span>
                 <span>服务地址：{{ extApiBase }}</span>
               </div>
+              <div v-if="extEndpoint?.enabled" class="info-strip vertical">
+                <strong>免穿透云端 MCP 代理已就绪</strong>
+                <span>SSE：{{ extEndpoint.sseUrl }} · HTTP：{{ extEndpoint.httpUrl }}</span>
+                <label class="s-check"><input v-model="extUseCloud" type="checkbox" />配置生成器使用云端地址（手机端 / 云端 AI 直连，无需内网穿透）</label>
+              </div>
               <div class="form-grid two">
                 <label class="s-field"><span>令牌名称</span><input v-model="extTokenName" placeholder="例如 我的豆包" /></label>
-                <label class="s-check align-end"><input v-model="extWritable" type="checkbox" />允许写入（默认只读）</label>
+                <label class="s-field"><span>有效期（天，0 为永不过期）</span><input v-model.number="extExpiresDays" type="number" min="0" max="3650" /></label>
+                <label class="s-field"><span>仅限笔记本 folderId（留空不限）</span><input v-model="extFolderScope" placeholder="例如 inbox / work" /></label>
+                <div class="s-check align-end">
+                  <label class="s-check"><input v-model="extWritable" type="checkbox" />允许写入</label>
+                  <label class="s-check"><input v-model="extAllowKnowledge" type="checkbox" />允许知识库问答</label>
+                </div>
               </div>
               <div class="s-actions"><button class="s-primary" :disabled="extBusy" @click="createExtToken">创建访问令牌</button></div>
               <div v-if="extCreatedToken" class="token-reveal">
@@ -646,7 +664,13 @@ function onSyncChanged(): void {
               </div>
               <div class="pane-divider"><span>配置片段</span></div>
               <div class="snippet-row">
-                <div><strong>MCP 配置</strong><button class="s-link" @click="copyExtText(extMcpConfig(), 'MCP 配置已复制')">复制</button></div>
+                <div>
+                  <strong>MCP 配置</strong>
+                  <span>
+                    <button v-if="extDeepLink()" class="s-link" @click="copyExtText(extDeepLink(), '一键安装 DeepLink 已复制，粘贴到浏览器地址栏打开')">一键安装链接</button>
+                    <button class="s-link" @click="copyExtText(extMcpConfig(), 'MCP 配置已复制')">复制</button>
+                  </span>
+                </div>
                 <pre>{{ extMcpConfig() }}</pre>
               </div>
               <div class="snippet-row">
@@ -655,20 +679,36 @@ function onSyncChanged(): void {
               </div>
               <div class="pane-divider"><span>已有令牌</span></div>
               <table class="s-table">
-                <thead><tr><th>名称</th><th>客户端</th><th>前缀</th><th>权限</th><th>操作</th></tr></thead>
+                <thead><tr><th>名称</th><th>客户端</th><th>前缀</th><th>权限 / 范围</th><th>过期</th><th>操作</th></tr></thead>
                 <tbody>
                   <tr v-for="t in extTokens" :key="t.id">
                     <td>{{ t.name }}</td>
                     <td>{{ t.client }}</td>
                     <td><code>{{ t.prefix }}…</code></td>
-                    <td>{{ t.scopes.join(', ') }}</td>
+                    <td>{{ t.scopes.join(', ') }}<em v-if="t.folderScope"> · {{ t.folderScope }}</em></td>
+                    <td>{{ t.expiresAt ? String(t.expiresAt).slice(0, 10) : '永久' }}</td>
                     <td><button class="s-link danger" :disabled="extBusy" @click="revokeExtToken(t.id)">撤销</button></td>
                   </tr>
-                  <tr v-if="!extTokens.length"><td colspan="5" class="s-empty">尚未创建令牌</td></tr>
+                  <tr v-if="!extTokens.length"><td colspan="6" class="s-empty">尚未创建令牌</td></tr>
                 </tbody>
               </table>
               <p v-if="extNotice" class="s-status ok">{{ extNotice }}</p>
             </template>
+          </div>
+
+          <!-- AI 额度与加油包 -->
+          <div v-else-if="active === 'billing'" class="settings-pane">
+            <TopupPanel :key="active" @notify="(m) => emit('notify', m)" @changed="emit('changed')" />
+          </div>
+
+          <!-- 多平台一键导入 -->
+          <div v-else-if="active === 'import'" class="settings-pane">
+            <ImportPanel :key="active" @notify="(m) => emit('notify', m)" @imported="emit('changed')" />
+          </div>
+
+          <!-- 管理后台 -->
+          <div v-else-if="active === 'ops'" class="settings-pane">
+            <OpsPanel :key="active" @notify="(m) => emit('notify', m)" />
           </div>
 
           <!-- 本地文件 -->

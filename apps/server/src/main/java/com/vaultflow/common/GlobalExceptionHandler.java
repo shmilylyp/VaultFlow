@@ -1,5 +1,6 @@
 package com.vaultflow.common;
 
+import com.vaultflow.ai.metering.AiQuotaException;
 import com.vaultflow.entitlement.EntitlementException;
 import com.vaultflow.mail.EmailCodeService;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ApiResponse<Void> entitlement(EntitlementException e) {
         return ApiResponse.fail(403, e.getMessage());
+    }
+
+    @ExceptionHandler(AiQuotaException.class)
+    @ResponseStatus(HttpStatus.PAYMENT_REQUIRED)
+    public ApiResponse<Void> aiQuota(AiQuotaException e) {
+        return ApiResponse.fail(402, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

@@ -22,6 +22,11 @@ public class AccessToken {
     private String prefix;
     /** 逗号分隔 scopes：read / read,write */
     private String scopes;
+    @TableField("expires_at")
+    private LocalDateTime expiresAt;
+    /** 仅限某个笔记本（folderId）；为空表示不限目录 */
+    @TableField("folder_scope")
+    private String folderScope;
     @TableField("last_used_at")
     private LocalDateTime lastUsedAt;
     @TableField("revoked_at")

@@ -163,8 +163,10 @@ export interface SyncConfigSaveRequest {
 export interface SyncPullResult {
   cursor: string;
   changes: SyncChange[];
-  /** 本次生成的冲突副本数量（第 4 周） */
+  /** 本次检测到的待处理冲突数量 */
   conflicts: number;
+  /** 待用户三选一的冲突明细（v1.2.0） */
+  conflictItems?: SyncConflictView[];
 }
 
 /** 增量推送结果 */
@@ -497,7 +499,7 @@ export interface PageResult<T> {
 
 /** 外部 AI 工具个人访问令牌（PAT） */
 export type ExternalToolId = 'workbuddy' | 'doubao' | 'qwen' | 'cursor' | 'claude' | 'custom';
-export type TokenScope = 'read' | 'write';
+export type TokenScope = 'read' | 'write' | 'knowledge_ask';
 
 export interface AccessTokenView {
   id: string;
@@ -505,6 +507,8 @@ export interface AccessTokenView {
   client: ExternalToolId;
   prefix: string;
   scopes: TokenScope[];
+  expiresAt: string | null;
+  folderScope: string | null;
   lastUsedAt: string | null;
   createdAt: string | null;
   revokedAt?: string | null;
@@ -514,6 +518,8 @@ export interface AccessTokenCreateReq {
   name: string;
   client: ExternalToolId;
   scopes: TokenScope[];
+  expiresInDays?: number;
+  folderScope?: string;
 }
 
 export interface AccessTokenCreateResp extends AccessTokenView {
@@ -525,4 +531,146 @@ export interface AccessTokenCreateResp extends AccessTokenView {
 export interface ToolCallResult {
   content: Array<{ type: string; text: string }>;
   isError: boolean;
+}
+
+/** v1.2.0 AI 计量与加油包 */
+export interface AiQuotaView {
+  planType: string;
+  billingMode: string;
+  dailyTokens: number;
+  dailyTokenLimit: number;
+  monthlyTokens: number;
+  monthlyTokenLimit: number;
+  ocrPages: number;
+  ocrPageLimit: number;
+  asrSeconds: number;
+  asrSecondLimit: number;
+  packQuotaTotal: number;
+  packQuotaUsed: number;
+  packQuotaRemaining: number;
+  exceeded: boolean;
+}
+
+export interface TopupPack {
+  code: string;
+  name: string;
+  amountCents: number;
+  quotaTokens: number;
+  plan: string | null;
+  durationDays: number;
+  description: string;
+}
+
+export interface TopupOrderView {
+  id: string;
+  userId: string;
+  provider: string;
+  packCode: string;
+  packName: string;
+  amountCents: number;
+  quotaTokens: number;
+  status: string;
+  payUrl: string;
+  externalId: string | null;
+  paidAt: string | null;
+  createdAt: string | null;
+}
+
+/** v1.2.0 同步冲突可视化 */
+export interface SyncConflictView {
+  id: string;
+  noteId: string;
+  provider: string | null;
+  localTitle: string | null;
+  localContentMd: string | null;
+  localUpdatedAt: string | null;
+  remoteTitle: string | null;
+  remoteContentMd: string | null;
+  remoteUpdatedAt: string | null;
+  status: string;
+  resolution: string | null;
+  createdAt: string | null;
+}
+
+export type ConflictResolution = 'KEEP_LOCAL' | 'KEEP_REMOTE' | 'SAVE_COPY';
+
+/** v1.2.0 多平台一键导入 */
+export interface ImportPreview {
+  source: string;
+  totalNotes: number;
+  totalAttachments: number;
+  sampleTitles: string[];
+  attachmentNames: string[];
+}
+
+export interface ImportCommitResult {
+  source: string;
+  imported: number;
+  attachments: number;
+  skipped: number;
+  titles: string[];
+}
+
+/** v1.2.0 云端 MCP 端点 */
+export interface McpEndpointView {
+  sseUrl: string;
+  httpUrl: string;
+  enabled: boolean;
+  planType: string;
+}
+
+/** v1.2.0 管理后台 Ops Dashboard */
+export interface OpsOverview {
+  totalUsers: number;
+  bannedUsers: number;
+  activeDevices: number;
+  activatedLicenses: number;
+  unusedLicenses: number;
+  aiCallsToday: number;
+  aiTokensToday: number;
+  aiFailures24h: number;
+  diagnosticAlerts24h: number;
+  paidOrders: number;
+  topAiUsers: OpsUsageRank[];
+  alerts: OpsAlertItem[];
+}
+
+export interface OpsUsageRank {
+  userId: string;
+  username: string;
+  email: string | null;
+  planType: string | null;
+  tokens: number;
+  ocrPages: number;
+  asrSeconds: number;
+}
+
+export interface OpsAlertItem {
+  type: string;
+  source: string;
+  message: string | null;
+  count: number;
+  lastSeenAt: string | null;
+}
+
+export interface OpsUserView {
+  id: string;
+  username: string;
+  email: string | null;
+  planType: string | null;
+  expireAt: string | null;
+  devices: number;
+  tokens30d: number;
+  banned: boolean;
+  createdAt: string | null;
+}
+
+export interface OpsLicenseEvent {
+  type: string;
+  codeHint: string | null;
+  planType: string | null;
+  userId: string | null;
+  deviceName: string | null;
+  deviceFingerprint: string | null;
+  at: string | null;
 }

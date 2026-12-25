@@ -18,16 +18,20 @@ import java.util.UUID;
  *   <li>本地不存在 → 直接落地远端记录；</li>
  *   <li>远端 version/时间 更新 → 接受远端，覆盖本地；</li>
  *   <li>本地 version/时间 更新 → 保留本地，不丢数据；</li>
- *   <li>version 相同但时间戳或内容分叉 → 保留本地，另存一份“冲突副本”（标题带标记）。</li>
+ *   <li>version 相同但时间戳或内容分叉 → 保留本地不动，记录冲突快照，交给用户三选一（不静默覆盖）。</li>
  * </ul>
- * 全程不让用户手动处理 Git 式冲突。
  */
 @Component
 public class ConflictResolver {
 
     private static final String CONFLICT_SUFFIX = "（冲突副本）";
+    private final SyncConflictService conflictService;
 
-    /** 将一条变更应用到本地库；生成冲突副本时返回该副本，否则返回 null。 */
+    public ConflictResolver(SyncConflictService conflictService) {
+        this.conflictService = conflictService;
+    }
+
+    /** 将一条变更应用到本地库；检测到冲突时记录待处理快照并返回 null。 */
     public Note applyToDatabase(String userId, SyncDto.Change change, NoteMapper noteMapper) {
         if (change == null || change.getNoteId() == null) return null;
         Note existing = noteMapper.selectById(change.getNoteId());
@@ -57,7 +61,8 @@ public class ConflictResolver {
             return null;
         }
         if (conflict(existing, change, payload)) {
-            return createConflictCopy(existing, payload, userId, noteMapper);
+            conflictService.record(userId, change.getNoteId(), null, existing, change);
+            return null;
         }
 
         noteMapper.updateById(toEntity(payload, change.getNoteId(), userId));

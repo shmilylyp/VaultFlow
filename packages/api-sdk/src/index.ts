@@ -12,7 +12,20 @@ import type {
   BillingView,
   AiProviderView,
   ApiResponse,
+  AiQuotaView,
+  ConflictResolution,
+  ImportCommitResult,
+  ImportPreview,
   LoginRequest,
+  McpEndpointView,
+  OpsAlertItem,
+  OpsLicenseEvent,
+  OpsOverview,
+  OpsUsageRank,
+  OpsUserView,
+  SyncConflictView,
+  TopupOrderView,
+  TopupPack,
   KnowledgeAskResult,
   KnowledgeHit,
   LicenseKeyBatchReq,
@@ -604,6 +617,90 @@ export class ApiClient {
     }
 
     return parseSseDeltas(rawText, onDelta);
+  }
+
+  // ---- v1.2.0：AI 计量、加油包与支付闭环 ----
+
+  aiQuota(): Promise<AiQuotaView> {
+    return this.request('/api/billing/quota');
+  }
+
+  topupPacks(): Promise<TopupPack[]> {
+    return this.request('/api/billing/packs');
+  }
+
+  topupOrders(): Promise<TopupOrderView[]> {
+    return this.request('/api/billing/orders');
+  }
+
+  createTopupOrder(provider: string, packCode: string): Promise<TopupOrderView> {
+    return this.request('/api/billing/orders', { method: 'POST', body: JSON.stringify({ provider, packCode }) });
+  }
+
+  mockPayOrder(orderId: string): Promise<TopupOrderView> {
+    return this.request(`/api/billing/webhook/MOCK?orderId=${encodeURIComponent(orderId)}`);
+  }
+
+  // ---- v1.2.0：同步冲突可视化 ----
+
+  listConflicts(): Promise<SyncConflictView[]> {
+    return this.request('/api/sync/conflicts');
+  }
+
+  resolveConflict(id: string, resolution: ConflictResolution): Promise<SyncConflictView> {
+    return this.request(`/api/sync/conflicts/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST', body: JSON.stringify({ resolution }),
+    });
+  }
+
+  // ---- v1.2.0：多平台一键导入 ----
+
+  importPreview(file: Blob, filename: string, source?: string): Promise<ImportPreview> {
+    const form = new FormData();
+    form.append('file', file, filename);
+    return this.request(`/api/import/preview${source ? `?source=${encodeURIComponent(source)}` : ''}`,
+      { method: 'POST', body: form });
+  }
+
+  importCommit(file: Blob, filename: string, source?: string): Promise<ImportCommitResult> {
+    const form = new FormData();
+    form.append('file', file, filename);
+    return this.request(`/api/import/commit${source ? `?source=${encodeURIComponent(source)}` : ''}`,
+      { method: 'POST', body: form });
+  }
+
+  // ---- v1.2.0：云端 MCP 端点 ----
+
+  mcpEndpoint(): Promise<McpEndpointView> {
+    return this.request('/api/mcp/endpoint');
+  }
+
+  // ---- v1.2.0：管理后台 Ops Dashboard ----
+
+  opsOverview(): Promise<OpsOverview> {
+    return this.request('/api/ops/overview');
+  }
+
+  opsUsers(keyword?: string): Promise<OpsUserView[]> {
+    return this.request(`/api/ops/users${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ''}`);
+  }
+
+  opsBan(userId: string, banned: boolean): Promise<void> {
+    return this.request(`/api/ops/users/${encodeURIComponent(userId)}/ban`, {
+      method: 'POST', body: JSON.stringify({ banned }),
+    });
+  }
+
+  opsTopAi(): Promise<OpsUsageRank[]> {
+    return this.request('/api/ops/top-ai');
+  }
+
+  opsAlerts(): Promise<OpsAlertItem[]> {
+    return this.request('/api/ops/alerts');
+  }
+
+  opsLicenseEvents(): Promise<OpsLicenseEvent[]> {
+    return this.request('/api/ops/license-events');
   }
 }
 

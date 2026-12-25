@@ -1,6 +1,7 @@
 package com.vaultflow.controller;
 
 import com.vaultflow.common.ApiResponse;
+import com.vaultflow.sync.SyncConflictService;
 import com.vaultflow.sync.SyncConfigDto;
 import com.vaultflow.sync.SyncConfigService;
 import com.vaultflow.sync.SyncDto;
@@ -16,10 +17,13 @@ public class SyncController {
 
     private final SyncService syncService;
     private final SyncConfigService configService;
+    private final SyncConflictService conflictService;
 
-    public SyncController(SyncService syncService, SyncConfigService configService) {
+    public SyncController(SyncService syncService, SyncConfigService configService,
+                          SyncConflictService conflictService) {
         this.syncService = syncService;
         this.configService = configService;
+        this.conflictService = conflictService;
     }
 
     @GetMapping("/status")
@@ -87,5 +91,25 @@ public class SyncController {
     public ApiResponse<SyncDto.PushResult> push(@AuthenticationPrincipal String userId,
                                                 @Valid @RequestBody SyncDto.PushReq req) {
         return ApiResponse.ok(syncService.push(userId, req.getChanges() == null ? java.util.List.of() : req.getChanges()));
+    }
+
+    /** 同步冲突可视化：待处理冲突列表与三选一解决。 */
+    @GetMapping("/conflicts")
+    public ApiResponse<java.util.List<SyncDto.ConflictView>> conflicts(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(conflictService.listPending(userId));
+    }
+
+    @PostMapping("/conflicts/{id}/resolve")
+    public ApiResponse<SyncDto.ConflictView> resolveConflict(@AuthenticationPrincipal String userId,
+                                                             @PathVariable String id,
+                                                             @RequestBody ResolveReq req) {
+        return ApiResponse.ok(conflictService.resolve(userId, id, req == null ? null : req.getResolution()));
+    }
+
+    public static class ResolveReq {
+        private String resolution;
+
+        public String getResolution() { return resolution; }
+        public void setResolution(String resolution) { this.resolution = resolution; }
     }
 }

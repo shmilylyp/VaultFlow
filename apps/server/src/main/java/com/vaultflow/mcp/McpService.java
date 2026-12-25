@@ -10,6 +10,7 @@ import com.vaultflow.entitlement.EntitlementService;
 import com.vaultflow.entity.Note;
 import com.vaultflow.knowledge.KnowledgeDto;
 import com.vaultflow.knowledge.KnowledgeService;
+import com.vaultflow.security.AuthScopes;
 import com.vaultflow.service.NoteService;
 import org.springframework.stereotype.Service;
 
@@ -115,6 +116,9 @@ public class McpService {
     }
 
     private String execute(String userId, String name, JsonNode args) {
+        if ("knowledge_ask".equals(name) && !AuthScopes.hasScope("knowledge_ask")) {
+            throw new IllegalArgumentException("当前令牌未授权 knowledge_ask 权限");
+        }
         entitlementService.requireAdvancedTool(userId, name);
         return switch (name) {
             case "search_notes" -> searchNotes(userId, text(args, "query"));
@@ -129,7 +133,17 @@ public class McpService {
     }
 
     private String searchNotes(String userId, String query) {
+        String scope = AuthScopes.folderScope();
         List<KnowledgeDto.Hit> hits = knowledgeService.search(userId, query, 10);
+        if (scope != null && !scope.isBlank()) {
+            hits = hits.stream().filter(hit -> {
+                try {
+                    return scope.equals(noteService.get(userId, hit.getNoteId()).getFolderId());
+                } catch (Exception ignored) {
+                    return false;
+                }
+            }).toList();
+        }
         if (hits.isEmpty()) return "未找到相关笔记。";
         StringBuilder sb = new StringBuilder("找到以下笔记：\n");
         for (KnowledgeDto.Hit hit : hits) {
@@ -140,7 +154,8 @@ public class McpService {
     }
 
     private String listNotes(String userId, JsonNode args) {
-        String folderId = text(args, "folderId");
+        String scope = AuthScopes.folderScope();
+        String folderId = scope != null && !scope.isBlank() ? scope : text(args, "folderId");
         String tag = text(args, "tag");
         int limit = args.path("limit").isNumber() ? Math.min(Math.max(args.path("limit").asInt(), 1), 50) : 20;
         StringBuilder sb = new StringBuilder();
@@ -177,6 +192,10 @@ public class McpService {
 
     private String readNote(String userId, String noteId) {
         Note note = noteService.get(userId, noteId);
+        String scope = AuthScopes.folderScope();
+        if (scope != null && !scope.isBlank() && !scope.equals(note.getFolderId())) {
+            throw new IllegalArgumentException("该笔记不在令牌授权的笔记本范围内");
+        }
         return "# " + note.getTitle() + "\n\n" + nullToEmpty(note.getContentMd());
     }
 
@@ -184,7 +203,8 @@ public class McpService {
         NoteDto.CreateReq req = new NoteDto.CreateReq();
         req.setTitle(text(args, "title"));
         req.setContentMd(text(args, "contentMd"));
-        req.setFolderId(text(args, "folderId"));
+        String scope = AuthScopes.folderScope();
+        req.setFolderId(scope != null && !scope.isBlank() ? scope : text(args, "folderId"));
         req.setTags(text(args, "tags"));
         Note note = noteService.create(userId, req);
         return "已创建笔记：" + note.getId();
@@ -197,18 +217,21 @@ public class McpService {
         NoteDto.CreateReq req = new NoteDto.CreateReq();
         req.setTitle(title);
         req.setContentMd("- " + stamp + " " + text);
-        req.setFolderId("inbox");
+        String scope = AuthScopes.folderScope();
+        req.setFolderId(scope != null && !scope.isBlank() ? scope : "inbox");
         req.setTags("速记");
         Note note = noteService.create(userId, req);
-        return "已追加到 Inbox：" + note.getId();
+        return "已追加到速记：" + note.getId();
     }
 
     private String listTags(String userId) {
         Set<String> tags = new TreeSet<>();
+        String scope = AuthScopes.folderScope();
         for (int page = 1; page <= 20; page++) {
             var result = noteService.list(userId, page, 100);
             if (result.getRecords().isEmpty()) break;
             for (Note note : result.getRecords()) {
+                if (scope != null && !scope.isBlank() && !scope.equals(note.getFolderId())) continue;
                 for (String tag : nullToEmpty(note.getTags()).split(",")) {
                     if (!tag.isBlank()) tags.add(tag.trim());
                 }

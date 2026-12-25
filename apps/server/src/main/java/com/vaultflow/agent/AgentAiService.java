@@ -2,6 +2,7 @@ package com.vaultflow.agent;
 
 import com.vaultflow.ai.AiService;
 import com.vaultflow.ai.OpenAiCompatibleAdapter;
+import com.vaultflow.ai.metering.AiMeteringInterceptor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,14 +17,16 @@ public class AgentAiService {
     private final BillingService billing;
     private final HostedProvider hosted;
     private final UsageLogService usageLog;
+    private final AiMeteringInterceptor metering;
 
     public AgentAiService(AiService aiService, OpenAiCompatibleAdapter adapter, BillingService billing,
-                          HostedProvider hosted, UsageLogService usageLog) {
+                          HostedProvider hosted, UsageLogService usageLog, AiMeteringInterceptor metering) {
         this.aiService = aiService;
         this.adapter = adapter;
         this.billing = billing;
         this.hosted = hosted;
         this.usageLog = usageLog;
+        this.metering = metering;
     }
 
     /** 调用 LLM（非流式），带计费与日志。 */
@@ -35,8 +38,11 @@ public class AgentAiService {
             String model;
             if (BillingService.MODE_HOSTED.equals(mode) && hosted.isConfigured()) {
                 model = hosted.getModel();
+                metering.before(userId, "LLM", AiMeteringInterceptor.estimateTokens(prompt), 0, 0);
                 result = adapter.chat(withSystem(prompt, systemPrompt), model,
                         hosted.getBaseUrl(), hosted.getApiKey());
+                metering.after(userId, AiMeteringInterceptor.estimateTokens(prompt),
+                        AiMeteringInterceptor.estimateTokens(result), 0, 0);
             } else {
                 model = "byok-default";
                 result = systemPrompt == null || systemPrompt.isBlank()

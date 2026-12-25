@@ -13,10 +13,11 @@ import SettingsModal from './components/SettingsModal.vue';
 import DashboardPanel from './components/DashboardPanel.vue';
 import ExportModal from './components/ExportModal.vue';
 import HelpPanel from './components/HelpPanel.vue';
+import ConflictModal from './components/ConflictModal.vue';
 import type { HelpTab } from './components/HelpPanel.vue';
 import type { SettingsLayout, SettingsSection } from './components/SettingsModal.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
-import type { ShareLink, VersionInfo } from '@vaultflow/shared-types';
+import type { ShareLink, SyncConflictView, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 import { useLocalFiles } from './stores/localFiles';
@@ -219,6 +220,26 @@ function gotoMenu(key: MenuKey): void {
 
 function showNotice(text: string): void {
   message.value = text;
+}
+
+// v1.2.0：同步冲突三选一处理入口
+const conflicts = ref<SyncConflictView[]>([]);
+const conflictOpen = ref(false);
+async function loadConflicts(openIfAny = false): Promise<void> {
+  if (!loggedIn.value) return;
+  try {
+    conflicts.value = await shareApi.listConflicts();
+    if (openIfAny && conflicts.value.length > 0) conflictOpen.value = true;
+  } catch { /* 冲突查询失败不阻断主流程 */ }
+}
+async function handleSyncNow(): Promise<void> {
+  await syncNow();
+  await loadConflicts(true);
+}
+async function onConflictResolved(): Promise<void> {
+  conflictOpen.value = false;
+  await pull();
+  await loadConflicts(false);
 }
 
 async function onSyncConfigChanged(): Promise<void> {
@@ -513,7 +534,12 @@ onMounted(async () => {
   if (loggedIn.value) {
     void pull();
     void refreshLicenseCredential();
+    void loadConflicts(true);
   }
+});
+watch(loggedIn, (value) => {
+  if (value) void loadConflicts(true);
+  else { conflicts.value = []; conflictOpen.value = false; }
 });
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload);
@@ -593,7 +619,7 @@ onBeforeUnmount(() => {
               class="sync-btn"
               :disabled="syncing || !remoteConfigured"
               :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
-              @click="syncNow"
+              @click="handleSyncNow"
             >立即同步</button>
           </template>
           <template v-else>
@@ -689,7 +715,7 @@ onBeforeUnmount(() => {
           @open-note="handleDashboardOpenNote"
           @select-tag="handleDashboardSelectTag"
           @select-folder="handleDashboardSelectFolder"
-          @sync-now="syncNow"
+          @sync-now="handleSyncNow"
           @login-entry="handleLoginEntry"
           @open-settings="openSettings('profile')"
           @goto="handleDashboardGoto"
@@ -900,12 +926,20 @@ onBeforeUnmount(() => {
               <h2>同步与本地文件</h2>
               <p>管理同步源、立即同步，以及把笔记保存为本地文件和打开所在目录。</p>
             </div>
-            <button
-              class="sync-btn"
-              :disabled="syncing || !loggedIn || !remoteConfigured"
-              :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
-              @click="syncNow"
-            >立即同步</button>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button
+                v-if="conflicts.length > 0"
+                class="sync-btn"
+                style="border-color:#d99b6c;color:#a55d30"
+                @click="conflictOpen = true"
+              >{{ conflicts.length }} 条冲突待处理</button>
+              <button
+                class="sync-btn"
+                :disabled="syncing || !loggedIn || !remoteConfigured"
+                :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
+                @click="handleSyncNow"
+              >立即同步</button>
+            </div>
           </div>
 
           <div class="section-card">
@@ -1017,6 +1051,14 @@ onBeforeUnmount(() => {
       @notify="showNotice"
       @saved="loadLocalFileConfig(loggedIn)"
       @full-backup="handleFullBackup"
+    />
+
+    <ConflictModal
+      v-if="conflictOpen && conflicts.length > 0"
+      :conflicts="conflicts"
+      @close="conflictOpen = false"
+      @resolved="onConflictResolved"
+      @notify="showNotice"
     />
   </div>
 </template>

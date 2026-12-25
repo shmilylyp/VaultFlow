@@ -86,8 +86,8 @@ function collectJavaEndpoints(files) {
   return endpoints;
 }
 function endpointMatches(endpoint, sdkPath) {
-  const a = endpoint.split('/').filter(Boolean);
-  const b = sdkPath.split('/').filter(Boolean);
+  const a = endpoint.split('/').filter(Boolean).map((s) => (s === '**' ? '*' : s));
+  const b = sdkPath.split('/').filter(Boolean).map((s) => (s === '**' ? '*' : s));
   return a.length === b.length && a.every((seg, i) => seg === '*' || b[i] === '*' || seg === b[i]);
 }
 
@@ -251,14 +251,68 @@ await check('授权权益、License 与数据保障契约', () => {
   return '权益 / License / 离线凭证 / S3 / 三套 DDL / Updater / 引导 / 文档';
 });
 
+await check('v1.2.0 计量、冲突与运维契约', () => {
+  const schema = read('apps/server/src/main/resources/db/schema.sql');
+  for (const table of ['t_ai_usage_daily', 't_ai_topup_order', 't_sync_conflict']) {
+    assert(schema.includes(`CREATE TABLE IF NOT EXISTS ${table}`), `缺少 ${table} 建表`);
+  }
+  for (const ddl of ['postgresql-schema.sql', 'mysql-schema.sql']) {
+    const text = read(`apps/server/src/main/resources/db/${ddl}`);
+    for (const table of ['t_ai_usage_daily', 't_ai_topup_order', 't_sync_conflict']) {
+      assert(text.includes(table), `${ddl} 缺少 ${table}`);
+    }
+  }
+  const metering = read('apps/server/src/main/java/com/vaultflow/ai/metering/AiMeteringInterceptor.java');
+  const aiService = read('apps/server/src/main/java/com/vaultflow/ai/AiService.java');
+  assert(metering.includes('UsageMeterService') && aiService.includes('metering.before'), 'AI 计量拦截器未接入 AI 服务');
+  const billing = read('apps/server/src/main/java/com/vaultflow/billing/PaymentService.java');
+  assert(billing.includes('HmacSHA256') && billing.includes('billing.setQuota') && billing.includes('order.setStatus("PAID")'),
+          '支付回调缺少 HMAC 验签或充值入账');
+  const conflict = read('apps/server/src/main/java/com/vaultflow/sync/SyncConflictService.java');
+  for (const choice of ['KEEP_LOCAL', 'KEEP_REMOTE', 'SAVE_COPY']) {
+    assert(conflict.includes(choice), `冲突处理缺少 ${choice}`);
+  }
+  const imports = read('apps/server/src/main/java/com/vaultflow/imports/ImportService.java');
+  assert(imports.includes('Obsidian') && imports.includes('flomo'), '导入服务未覆盖 Obsidian/flomo');
+  const ops = read('apps/server/src/main/java/com/vaultflow/ops/OpsService.java');
+  assert(ops.includes('isAdmin') && ops.includes('setBan'), '运维后台缺少管理员校验或封禁');
+  const desktop = read('apps/desktop/src/components/SettingsModal.vue');
+  for (const panel of ['TopupPanel', 'ImportPanel', 'OpsPanel']) {
+    assert(desktop.includes(panel), `设置页未挂载 ${panel}`);
+  }
+  return '计量 / 加油包 / 冲突三选一 / 导入 / Ops / 三套 DDL';
+});
+
+function collectSdkPaths(source) {
+  const sf = ts.createSourceFile('api-sdk.ts', source, ts.ScriptTarget.ES2022, true);
+  const paths = new Set();
+  function templatePath(node) {
+    let path = node.head.text;
+    for (const span of node.templateSpans) {
+      const expr = source.slice(span.expression.getStart(sf), span.expression.getEnd());
+      const tail = span.literal.text.split('?')[0];
+      // 查询参数插值（而不是路径变量）到此为止
+      if (span.literal.text.startsWith('?')
+              || (!tail && (expr.includes('?') || !path.endsWith('/')))) break;
+      path += '*' + tail;
+    }
+    return normalizeEndpoint(path.split('?')[0]);
+  }
+  function visit(node) {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (node.text.startsWith('/api/')) paths.add(normalizeEndpoint(node.text.split('?')[0]));
+    } else if (ts.isTemplateExpression(node) && node.head.text.startsWith('/api/')) {
+      paths.add(templatePath(node));
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  return [...paths];
+}
+
 await check('前后端 API 路径契约', () => {
   const endpoints = collectJavaEndpoints(files);
-  const sdkSource = read('packages/api-sdk/src/index.ts');
-  const sdkPaths = [...new Set(
-    [...sdkSource.matchAll(/(['"`])(\/api\/[^'"`]*)\1/g)].map((m) =>
-      normalizeEndpoint(m[2].replace(/\$\{(?:q|query)\}/g, '')),
-    ),
-  )];
+  const sdkPaths = collectSdkPaths(read('packages/api-sdk/src/index.ts'));
   const missing = sdkPaths.filter((p) => ![...endpoints].some((e) => endpointMatches(e, p)));
   assert(missing.length === 0, `SDK 路径无后端映射: ${missing.join(', ')}`);
   return `${sdkPaths.length} 个 SDK 路径 / ${endpoints.size} 个后端端点`;

@@ -113,8 +113,44 @@ public class SyncDto {
     public static class PullResult {
         private String cursor = "0";
         private List<Change> changes = new ArrayList<>();
-        /** 本次拉取生成的冲突副本数量。 */
+        /** 本次拉取检测到的待处理冲突数量（不再静默覆盖）。 */
         private int conflicts;
+        /** 待用户三选一的冲突明细。 */
+        private List<ConflictView> conflictItems = new ArrayList<>();
+    }
+
+    /** 冲突可视化视图：同时展示本地与远端快照。 */
+    @Data
+    public static class ConflictView {
+        private String id;
+        private String noteId;
+        private String provider;
+        private String localTitle;
+        private String localContentMd;
+        private String localUpdatedAt;
+        private String remoteTitle;
+        private String remoteContentMd;
+        private String remoteUpdatedAt;
+        private String status;
+        private String resolution;
+        private LocalDateTime createdAt;
+
+        public static ConflictView from(SyncConflict c) {
+            ConflictView v = new ConflictView();
+            v.setId(c.getId());
+            v.setNoteId(c.getNoteId());
+            v.setProvider(c.getProvider());
+            v.setLocalTitle(c.getLocalTitle());
+            v.setLocalContentMd(c.getLocalContent());
+            v.setLocalUpdatedAt(c.getLocalUpdatedAt());
+            v.setRemoteTitle(c.getRemoteTitle());
+            v.setRemoteContentMd(c.getRemoteContent());
+            v.setRemoteUpdatedAt(c.getRemoteUpdatedAt());
+            v.setStatus(c.getStatus());
+            v.setResolution(c.getResolution());
+            v.setCreatedAt(c.getCreatedAt());
+            return v;
+        }
     }
 
     @Data

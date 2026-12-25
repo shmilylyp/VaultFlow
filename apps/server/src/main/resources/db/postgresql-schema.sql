@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS t_user (
   quota INT NOT NULL DEFAULT 3,
   quota_used BIGINT NOT NULL DEFAULT 0,
   quota_total BIGINT NOT NULL DEFAULT 0,
+  banned BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -147,6 +148,8 @@ CREATE TABLE IF NOT EXISTS t_access_token (
   token_hash VARCHAR(64) NOT NULL UNIQUE,
   prefix VARCHAR(16) NOT NULL,
   scopes VARCHAR(64) NOT NULL DEFAULT 'read',
+  expires_at TIMESTAMP,
+  folder_scope VARCHAR(64),
   last_used_at TIMESTAMP,
   revoked_at TIMESTAMP,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -196,3 +199,51 @@ CREATE TABLE IF NOT EXISTS t_diagnostic_log (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_diag_created ON t_diagnostic_log(created_at);
+
+-- v1.2.0 AI 计量网关：按用户按日的 Token / OCR 页数 / ASR 秒数统计
+CREATE TABLE IF NOT EXISTS t_ai_usage_daily (
+  id VARCHAR(64) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  stat_date VARCHAR(10) NOT NULL,
+  tokens_in BIGINT NOT NULL DEFAULT 0,
+  tokens_out BIGINT NOT NULL DEFAULT 0,
+  ocr_pages INT NOT NULL DEFAULT 0,
+  asr_seconds INT NOT NULL DEFAULT 0,
+  call_count INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_usage_user_date ON t_ai_usage_daily(user_id, stat_date);
+
+-- v1.2.0 AI 加油包订单：支付回调幂等，成功后自动补充额度或升级权益/发码
+CREATE TABLE IF NOT EXISTS t_ai_topup_order (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  provider VARCHAR(24) NOT NULL DEFAULT 'MOCK',
+  pack_code VARCHAR(32) NOT NULL,
+  amount_cents BIGINT NOT NULL DEFAULT 0,
+  quota_tokens BIGINT NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+  external_id VARCHAR(128),
+  paid_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_order_user ON t_ai_topup_order(user_id, created_at);
+
+-- v1.2.0 同步冲突可视化：多端并发修改不静默覆盖，待用户三选一
+CREATE TABLE IF NOT EXISTS t_sync_conflict (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  note_id VARCHAR(36) NOT NULL,
+  provider VARCHAR(24),
+  local_title VARCHAR(255),
+  local_content TEXT,
+  local_updated_at VARCHAR(48),
+  remote_title VARCHAR(255),
+  remote_content TEXT,
+  remote_updated_at VARCHAR(48),
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+  resolution VARCHAR(24),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_conflict_user ON t_sync_conflict(user_id, status);

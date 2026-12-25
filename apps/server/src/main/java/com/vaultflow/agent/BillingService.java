@@ -3,6 +3,7 @@ package com.vaultflow.agent;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vaultflow.ai.AiProviderConfig;
 import com.vaultflow.ai.AiProviderMapper;
+import com.vaultflow.ai.metering.AiQuotaException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -81,7 +82,8 @@ public class BillingService {
         long used = account.getQuotaUsed() == null ? 0L : account.getQuotaUsed();
         long total = account.getQuotaTotal() == null ? 0L : account.getQuotaTotal();
         if (used + Math.max(0, tokens) > total) {
-            throw new IllegalArgumentException("官方托管额度不足，请切换 BYOK 或联系管理员充值");
+            throw new AiQuotaException("官方托管加油包额度已用尽（" + used + " / " + total + " tokens）。"
+                    + "可购买 AI 加油包，或在「AI 模型配置」一键切换回自己的 BYOK Key 继续使用。");
         }
         account.setQuotaUsed(used + Math.max(0, tokens));
         account.setUpdatedAt(LocalDateTime.now());

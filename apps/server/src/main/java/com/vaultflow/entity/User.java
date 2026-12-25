@@ -25,6 +25,8 @@ public class User {
     private Long quotaUsed;
     @TableField("quota_total")
     private Long quotaTotal;
+    @TableField("banned")
+    private Boolean banned;
     @TableField("created_at")
     private LocalDateTime createdAt;
 }

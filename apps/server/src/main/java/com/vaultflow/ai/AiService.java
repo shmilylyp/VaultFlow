@@ -1,23 +1,33 @@
 package com.vaultflow.ai;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.vaultflow.agent.BillingService;
+import com.vaultflow.agent.HostedProvider;
+import com.vaultflow.ai.metering.AiMeteringInterceptor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.UUID;
 
-/** BYOK AI 能力编排：配置加密落库、读取时解密，按 capability 分发到适配器。 */
+/** BYOK AI 能力编排：配置加密落库、读取时解密，按 capability 分发到适配器；前置计量拦截 + 后置用量统计。 */
 @Service
 public class AiService {
 
     private final AiProviderMapper mapper;
     private final CryptoService crypto;
     private final OpenAiCompatibleAdapter adapter;
+    private final AiMeteringInterceptor metering;
+    private final BillingService billing;
+    private final HostedProvider hosted;
 
-    public AiService(AiProviderMapper mapper, CryptoService crypto, OpenAiCompatibleAdapter adapter) {
+    public AiService(AiProviderMapper mapper, CryptoService crypto, OpenAiCompatibleAdapter adapter,
+                     AiMeteringInterceptor metering, BillingService billing, HostedProvider hosted) {
         this.mapper = mapper;
         this.crypto = crypto;
         this.adapter = adapter;
+        this.metering = metering;
+        this.billing = billing;
+        this.hosted = hosted;
     }
 
     public List<AiProviderConfig> list(String userId) {
@@ -62,20 +72,32 @@ public class AiService {
     }
 
     public String ocr(byte[] image, String mimeType, String userId) {
-        AiProviderConfig config = resolve(userId, "OCR");
-        return adapter.ocrToMarkdown(image, mimeType, config.getModelName(),
+        int pages = AiMeteringInterceptor.estimateOcrPages(image == null ? 0 : image.length);
+        metering.before(userId, "OCR", 0, pages, 0);
+        AiProviderConfig config = resolveOrHosted(userId, "OCR");
+        String result = adapter.ocrToMarkdown(image, mimeType, config.getModelName(),
                 config.getBaseUrl(), requireKey(config));
+        metering.after(userId, 0, 0, pages, 0);
+        return result;
     }
 
     public String asr(byte[] audio, String mimeType, String userId) {
-        AiProviderConfig config = resolve(userId, "ASR");
-        return adapter.transcribeAudio(audio, mimeType, config.getModelName(),
+        int seconds = AiMeteringInterceptor.estimateAsrSeconds(audio == null ? 0 : audio.length);
+        metering.before(userId, "ASR", 0, 0, seconds);
+        AiProviderConfig config = resolveOrHosted(userId, "ASR");
+        String result = adapter.transcribeAudio(audio, mimeType, config.getModelName(),
                 config.getBaseUrl(), requireKey(config));
+        metering.after(userId, 0, 0, 0, seconds);
+        return result;
     }
 
     public String chat(String prompt, String userId) {
-        AiProviderConfig config = resolve(userId, "LLM");
-        return adapter.chat(prompt, config.getModelName(), config.getBaseUrl(), requireKey(config));
+        long estimate = AiMeteringInterceptor.estimateTokens(prompt);
+        metering.before(userId, "LLM", estimate, 0, 0);
+        AiProviderConfig config = resolveOrHosted(userId, "LLM");
+        String result = adapter.chat(prompt, config.getModelName(), config.getBaseUrl(), requireKey(config));
+        metering.after(userId, estimate, AiMeteringInterceptor.estimateTokens(result), 0, 0);
+        return result;
     }
 
     /** 场景 system prompt（第 9 周）：总结 / 扩写 / 润色 / 翻译 / 自由对话。 */
@@ -93,10 +115,14 @@ public class AiService {
     /** 流式对话（第 9 周）：可按 providerId 选择具体模型，未指定则用默认 LLM。 */
     public String chatStream(String prompt, String scene, String providerId, String userId,
                              java.util.function.Consumer<String> onDelta) {
+        long estimate = AiMeteringInterceptor.estimateTokens(prompt);
+        metering.before(userId, "LLM", estimate, 0, 0);
         AiProviderConfig config = providerId == null || providerId.isBlank()
-                ? resolve(userId, "LLM") : resolveById(userId, providerId, "LLM");
-        return adapter.chatStream(prompt, systemPrompt(scene), config.getModelName(),
+                ? resolveOrHosted(userId, "LLM") : resolveById(userId, providerId, "LLM");
+        String result = adapter.chatStream(prompt, systemPrompt(scene), config.getModelName(),
                 config.getBaseUrl(), requireKey(config), onDelta);
+        metering.after(userId, estimate, AiMeteringInterceptor.estimateTokens(result), 0, 0);
+        return result;
     }
 
     private AiProviderConfig resolveById(String userId, String id, String capability) {
@@ -107,15 +133,21 @@ public class AiService {
         return config;
     }
 
-    private AiProviderConfig resolve(String userId, String capability) {
+    /** 优先 BYOK；无配置且官方托管凭据已注入时回退到托管轨道。 */
+    private AiProviderConfig resolveOrHosted(String userId, String capability) {
         List<AiProviderConfig> configs = mapper.selectList(new LambdaQueryWrapper<AiProviderConfig>()
                 .eq(AiProviderConfig::getUserId, userId)
                 .eq(AiProviderConfig::getCapability, capability)
                 .orderByDesc(AiProviderConfig::getIsDefault));
-        if (configs.isEmpty()) {
-            throw new IllegalArgumentException("尚未配置 " + capability + " 的 AI 提供者");
+        if (!configs.isEmpty()) return configs.get(0);
+        if (BillingService.MODE_HOSTED.equals(billing.resolveMode(userId, capability)) && hosted.isConfigured()) {
+            AiProviderConfig fallback = new AiProviderConfig();
+            fallback.setBaseUrl(hosted.getBaseUrl());
+            fallback.setModelName(hosted.getModel());
+            fallback.setEncryptedApiKey(crypto.encrypt(hosted.getApiKey()));
+            return fallback;
         }
-        return configs.get(0);
+        throw new IllegalArgumentException("尚未配置 " + capability + " 的 AI 提供者，可在「AI 模型配置」填写自己的 BYOK Key");
     }
 
     private String requireKey(AiProviderConfig config) {
