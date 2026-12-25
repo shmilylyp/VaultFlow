@@ -10,6 +10,7 @@ const {
 
 onMounted(() => { void loadMailStatus(); });
 
+const appVersion = __VAULTFLOW_VERSION__;
 const mode = ref<'login' | 'register'>('login');
 const nickname = ref('');
 const confirmPassword = ref('');
@@ -125,7 +126,7 @@ function handleLocalMode(): void {
         <li><span>02</span> 邮箱一键注册，多端同步与知识库问答</li>
         <li><span>03</span> 本地文件一键保存，直达所在目录</li>
       </ul>
-      <div class="intro-foot">v1.0.0 · 本地优先 · 数据归你所有</div>
+      <div class="intro-foot">v{{ appVersion }} · 本地优先 · 数据归你所有</div>
       <svg class="sea-scene" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 92 C 150 42, 300 138, 480 96 S 690 48, 800 88 L800 220 L0 220Z" fill="rgba(255,255,255,.14)" />
         <path d="M0 126 C 180 78, 350 172, 530 126 S 720 96, 800 126 L800 220 L0 220Z" fill="rgba(255,255,255,.22)" />

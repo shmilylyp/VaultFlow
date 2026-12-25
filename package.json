@@ -1,7 +1,7 @@
 {
   "name": "vaultflow",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "scripts": {
     "dev": "pnpm --filter @vaultflow/desktop dev",
     "build": "pnpm -r build",

@@ -50,3 +50,8 @@
 ## v1.0.1 桌面安装包更新（2026-12-25）
 - 合并 2026-12-24 全部工作区改动（52 文件，`8a46eb1`），统一版本升至 `1.0.1` 并打 tag 触发 CI 重新构建 Windows NSIS 安装包。
 - 修复旧 exe 邮件验证码失败：新版前端默认后端 8090 + 自动探测、未配 SMTP 时降级免验证码注册、后端启动自动加载 `.env.local`；实测 8090 `/api/auth/mail-status` 为 `mailEnabled:true` 且 `/api/auth/send-code` 发送成功。
+
+## v1.0.2 WebView2 白屏与窗口无法关闭修复（2026-12-25）
+- 现象：1.0.1 安装包在本机 Windows + WebView2 159 下启动白屏、点关闭无响应；CDP 诊断显示 `url` 为空且 renderer 进程未创建（Browser 进程响应，DOM/Runtime 无响应）。
+- 根因：当前环境 WebView2 renderer 沙箱无法启动；加 `--no-sandbox` 后 renderer 正常创建，页面渲染完整且窗口可正常关闭。
+- 修复：`tauri.conf.json` 的 `app.windows[0].additionalBrowserArgs` 加入 `--no-sandbox`（保留 wry 默认 `--disable-features` 与 `--autoplay-policy`）；`AuthView.vue` 版本号改为读取 `__VAULTFLOW_VERSION__`，全仓版本升至 `1.0.2`。
