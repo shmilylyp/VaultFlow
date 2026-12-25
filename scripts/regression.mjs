@@ -236,7 +236,7 @@ await check('授权权益、License 与数据保障契约', () => {
   const storage = read('apps/server/src/main/java/com/vaultflow/storage/ObjectStorageService.java');
   assert(storage.includes('S3Client') && storage.includes('s3://'), 'S3 对象存储未接入');
   const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
-  assert(conf.app.plugins?.updater?.active === true && conf.app.plugins.updater.pubkey.length > 40, 'Tauri updater 未启用');
+  assert(conf.plugins?.updater?.active === true && conf.plugins.updater.pubkey.length > 40, 'Tauri updater 未启用');
   const onboarding = read('apps/desktop/src/components/OnboardingView.vue');
   for (const keyword of ['纯本地使用', '我有 License', '登录官方云端']) {
     assert(onboarding.includes(keyword), `首次启动引导缺少「${keyword}」`);
