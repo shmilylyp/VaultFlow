@@ -135,7 +135,7 @@ function skipLicense(): void {
       </template>
 
       <template v-else>
-        <button class="onb-back" @click="step = 'choose'; error = ''">← 返回选择</button>
+        <button class="back-link" @click="step = 'choose'; error = ''">← 返回使用方式选择</button>
         <div class="onb-eyebrow">LICENSE · 激活或自部署</div>
         <h2>激活 Pro 权益</h2>
         <p class="onb-sub">绑定当前设备指纹（Pro 最多 3 台）。激活凭证经 RSA 签名保存在本机，断网 30 天内仍可使用。</p>
@@ -174,7 +174,8 @@ function skipLicense(): void {
 .onb-card strong { font-family: var(--font-display); font-size: 16px; color: var(--ink); }
 .onb-desc { font-size: 11.5px; line-height: 1.6; color: var(--ink-3); }
 .onb-action { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--leaf-deep); }
-.onb-back { align-self: flex-start; margin-bottom: 16px; border: 0; background: transparent; color: var(--sea-deep); font-size: 12px; cursor: pointer; }
+.back-link { display: block; align-self: flex-start; margin: 0 0 16px; padding: 0; border: 0; background: transparent; color: var(--sea-deep); font-size: 12px; cursor: pointer; }
+.back-link:hover { text-decoration: underline; }
 .onb-form { display: grid; gap: 14px; max-width: 420px; }
 .onb-form label { display: grid; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
 .onb-form input { height: 41px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); font-size: 13px; color: var(--ink); }

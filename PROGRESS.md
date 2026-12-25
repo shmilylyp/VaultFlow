@@ -83,3 +83,8 @@
 ## v1.3.1 首次启动引导可回退（2026-12-25）
 - 修复「选择云端后无法返回使用方式选择」：AuthView 新增「← 返回使用方式选择」按钮，App.vue 提供 `reopenOnboarding()` 清除 `vaultflow.onboarding.v1` 并回到三选一引导；设置 → 个人信息新增「重新选择使用方式」入口，覆盖本地模式/License 流程后的回退。
 - 统一升版 1.3.1；`pnpm regression` 与 JDK21 `mvn clean package` 通过。
+
+## v1.3.2 统一返回按钮与启动自动在线更新（2026-12-25）
+- 返回「使用方式选择」按钮统一位于内容区顶部：OnboardingView 的 License 子页与 AuthView 的云端登录页共用 `back-link` 样式与文案「← 返回使用方式选择」。
+- 桌面端在线更新闭环：`tauri.conf.json` 关闭 `dialog` 原生弹窗，改用应用内置顶横幅；`updater.ts` 暴露下载进度与异常（不再吞错）；App.vue 启动 1.2s 后自动检查更新并每 30 分钟复查，发现新版本横幅支持在线下载安装与进度显示，失败可重试，设置 → 个人信息新增「检查更新」按钮。
+- 回归脚本新增 v1.3.2 契约；`pnpm regression` 与 JDK21 `mvn clean package` 通过。

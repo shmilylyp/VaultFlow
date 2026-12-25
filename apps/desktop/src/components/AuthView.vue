@@ -147,6 +147,7 @@ function handleLocalMode(): void {
 
     <section class="auth-form-wrap">
       <div class="auth-card">
+        <button type="button" class="back-link" @click="emit('back')">← 返回使用方式选择</button>
         <template v-if="loggedIn">
           <div class="card-title">已登录</div>
           <p class="card-desc">当前账号：{{ currentUser?.email || account }}</p>
@@ -240,7 +241,6 @@ function handleLocalMode(): void {
           <div class="divider"><span>或者</span></div>
           <button class="ghost-btn full" :disabled="busy" @click="handleLocalMode">以本地模式继续（不登录）</button>
           <p class="hint">未登录时笔记仍保存在本机；同步、AI 与发布需在服务启动后登录使用。</p>
-          <button type="button" class="back-link" @click="emit('back')">← 返回使用方式选择</button>
         </template>
       </div>
     </section>
@@ -355,7 +355,7 @@ function handleLocalMode(): void {
 }
 .ghost-btn:hover:not(:disabled) { border-color: var(--sea); color: var(--sea-deep); background: var(--sea-soft); }
 .hint { margin: 16px 0 0; font-size: 11px; line-height: 1.7; color: var(--ink-4); text-align: center; }
-.back-link { display: block; margin: 14px auto 0; padding: 2px 6px; border: 0; background: transparent; color: var(--sea-deep); font-size: 11.5px; cursor: pointer; }
+.back-link { display: block; align-self: flex-start; margin: 0 0 16px; padding: 0; border: 0; background: transparent; color: var(--sea-deep); font-size: 12px; cursor: pointer; }
 .back-link:hover { text-decoration: underline; }
 .agree-row { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 4px; font-size: 11px; line-height: 1.6; color: var(--ink-3); cursor: pointer; }
 .agree-row input { margin-top: 2px; accent-color: var(--sea); }

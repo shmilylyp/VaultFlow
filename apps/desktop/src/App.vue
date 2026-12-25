@@ -203,7 +203,6 @@ watch(layout, (value) => {
 // 第 16 周：启动检查服务端版本，离线时静默跳过
 const localVersion = __VAULTFLOW_VERSION__;
 const updateInfo = ref<VersionInfo | null>(null);
-const updateDismissed = ref(false);
 
 // 第 13 周：分享管理
 const shares = ref<ShareLink[]>([]);
@@ -435,28 +434,62 @@ function isNewerVersion(remote: string, local: string): boolean {
 
 const tauriUpdate = ref<TauriUpdate | null>(null);
 const tauriUpdating = ref(false);
+const updateChecking = ref(false);
+const updateError = ref('');
+const updateProgress = ref<{ downloaded: number; total: number | null } | null>(null);
 const fullBackupBusy = ref(false);
+let updateBootTimer: number | undefined;
+let updateCheckTimer: number | undefined;
 
-async function checkUpdate(): Promise<void> {
-  if (updateDismissed.value) return;
-  tauriUpdate.value = await checkTauriUpdate();
-  if (tauriUpdate.value) return;
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** 每次启动与运行中定时检查在线更新；manual=true 时向用户反馈结果。 */
+async function checkUpdate(manual = false): Promise<void> {
+  if (updateChecking.value || tauriUpdating.value) return;
+  updateChecking.value = true;
+  updateError.value = '';
+  let found = false;
+  try {
+    tauriUpdate.value = await checkTauriUpdate();
+    if (tauriUpdate.value) found = true;
+  } catch (e) {
+    updateError.value = e instanceof Error ? e.message : String(e);
+    if (manual) showNotice(`检查更新失败：${updateError.value}`);
+  } finally {
+    updateChecking.value = false;
+  }
+  if (found) return;
   try {
     const info = await shareApi.version();
-    if (info?.version && isNewerVersion(info.version, localVersion)) updateInfo.value = info;
+    if (info?.version && isNewerVersion(info.version, localVersion)) {
+      updateInfo.value = info;
+      found = true;
+    }
   } catch { /* 离线或后端未启动不阻塞本地使用 */ }
+  if (manual && !found && !updateError.value) showNotice('当前已是最新版本');
 }
 
 async function installTauriUpdate(): Promise<void> {
   if (!tauriUpdate.value || tauriUpdating.value) return;
   tauriUpdating.value = true;
+  updateError.value = '';
+  updateProgress.value = null;
   try {
-    await tauriUpdate.value.install();
+    await tauriUpdate.value.install((downloaded, total) => {
+      updateProgress.value = { downloaded, total };
+    });
   } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    updateError.value = msg;
     recordError(e, 'updater');
-    showNotice(`更新安装失败：${e instanceof Error ? e.message : String(e)}`);
+    showNotice(`更新安装失败：${msg}`);
   } finally {
     tauriUpdating.value = false;
+    updateProgress.value = null;
   }
 }
 
@@ -491,7 +524,6 @@ watch(message, (value) => {
 });
 
 function dismissUpdate(): void {
-  updateDismissed.value = true;
   updateInfo.value = null;
 }
 
@@ -536,7 +568,9 @@ onMounted(async () => {
   window.addEventListener('keydown', onGlobalKeydown);
   await detectApiBaseUrl();
   void loadStatus();
-  void checkUpdate();
+  // 每次启动检查在线更新，运行中每 30 分钟复查一次
+  updateBootTimer = window.setTimeout(() => { void checkUpdate(); }, 1200);
+  updateCheckTimer = window.setInterval(() => { void checkUpdate(); }, 30 * 60 * 1000);
   if (loggedIn.value) {
     void pull();
     void refreshLicenseCredential();
@@ -548,6 +582,8 @@ watch(loggedIn, (value) => {
   else { conflicts.value = []; conflictOpen.value = false; }
 });
 onBeforeUnmount(() => {
+  if (updateBootTimer !== undefined) window.clearTimeout(updateBootTimer);
+  if (updateCheckTimer !== undefined) window.clearInterval(updateCheckTimer);
   window.removeEventListener('beforeunload', onBeforeUnload);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('keydown', onGlobalKeydown);
@@ -555,6 +591,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div v-if="tauriUpdate || updateChecking || updateError" class="update-banner floating">
+    <template v-if="tauriUpdate">
+      <span>
+        发现新版本 v{{ tauriUpdate.version }}（当前 v{{ localVersion }}）· 可直接在线更新
+        <template v-if="updateProgress">
+          · 已下载 {{ formatBytes(updateProgress.downloaded) }}<template v-if="updateProgress.total"> / {{ formatBytes(updateProgress.total) }}</template>
+        </template>
+      </span>
+      <button class="text-btn" :disabled="tauriUpdating" @click="installTauriUpdate">
+        {{ tauriUpdating ? '更新中…' : '一键更新' }}
+      </button>
+      <button class="text-btn" :disabled="tauriUpdating" @click="tauriUpdate = null">稍后</button>
+    </template>
+    <template v-else-if="updateChecking">
+      <span>正在检查更新…</span>
+    </template>
+    <template v-else>
+      <span>检查更新失败：{{ updateError }}</span>
+      <button class="text-btn" @click="checkUpdate(true)">重试</button>
+      <button class="text-btn" @click="updateError = ''">关闭</button>
+    </template>
+  </div>
+
   <OnboardingView
     v-if="!onboardingDone"
     @done="finishOnboarding"
@@ -637,16 +696,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div v-if="message" class="notice" @click="message = ''">{{ message }}</div>
-    <div v-if="tauriUpdate" class="update-banner">
-      <span>
-        发现新版本 v{{ tauriUpdate.version }}（当前 v{{ localVersion }}）· 可直接一键更新
-      </span>
-      <button class="text-btn" :disabled="tauriUpdating" @click="installTauriUpdate">
-        {{ tauriUpdating ? '更新中…' : '一键更新' }}
-      </button>
-      <button class="text-btn" @click="tauriUpdate = null">稍后</button>
-    </div>
-    <div v-else-if="updateInfo" class="update-banner">
+    <div v-if="updateInfo" class="update-banner">
       <span>
         发现新版本 v{{ updateInfo.version }}（当前 v{{ localVersion }}）
         <template v-if="updateInfo.notes"> · {{ updateInfo.notes }}</template>
@@ -1043,6 +1093,7 @@ onBeforeUnmount(() => {
       @open-full-backup="handleFullBackup"
       @open-help="openHelp"
       @reopen-onboarding="reopenOnboarding"
+      @check-update="checkUpdate(true)"
     />
 
     <ExportModal
@@ -1150,6 +1201,10 @@ onBeforeUnmount(() => {
 }
 .update-banner span { flex: 1; }
 .update-banner .text-btn { color: var(--leaf-deep); }
+.update-banner.floating {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+  box-shadow: 0 6px 24px rgba(20, 70, 88, .16);
+}
 .app-body { flex: 1; min-height: 0; display: flex; }
 .menu-rail {
   width: 178px; flex: 0 0 178px; display: flex; flex-direction: column;

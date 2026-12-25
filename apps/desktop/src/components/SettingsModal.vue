@@ -48,6 +48,7 @@ const emit = defineEmits<{
   'open-export': [];
   'open-full-backup': [];
   'reopen-onboarding': [];
+  'check-update': [];
   'open-help': [tab: 'remote' | 'system'];
 }>();
 
@@ -513,8 +514,9 @@ function onSyncChanged(): void {
               <p v-else-if="profileSaved" class="s-status ok">{{ profileSaved }}</p>
             </template>
 
-            <div class="pane-divider"><span>启动方式</span></div>
+            <div class="pane-divider"><span>启动方式与更新</span></div>
             <div class="s-actions">
+              <button class="s-primary" @click="emit('close'); emit('check-update')">检查更新</button>
               <button class="s-secondary" @click="emit('reopen-onboarding')">重新选择使用方式</button>
             </div>
           </div>

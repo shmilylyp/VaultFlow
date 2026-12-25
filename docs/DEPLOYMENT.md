@@ -15,7 +15,7 @@ curl http://localhost:8090/api/sync/status
 - 服务端口：`${VF_PORT:-8090}`。
 - 数据卷：`vaultflow-data`，内含文件型 H2 库（`/data/vaultflow/vaultflow`）与分片上传目录（`/data/vaultflow/uploads`）。
 - 健康检查：`GET /api/sync/status`，30s 间隔。
-- 镜像标签：`vaultflow-server:1.3.1`。
+- 镜像标签：`vaultflow-server:1.3.2`。
 
 ## 2. 环境变量
 

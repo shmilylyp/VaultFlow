@@ -316,6 +316,21 @@ await check('v1.3.0 合规、剪藏与官网契约', () => {
   return '内容安全 / 账号注销 / 协议 / 代码签名 / Web Clipper / 发布工作流 / 官网与文档站';
 });
 
+await check('v1.3.2 引导回退与启动在线更新契约', () => {
+  const app = read('apps/desktop/src/App.vue');
+  const auth = read('apps/desktop/src/components/AuthView.vue');
+  const onboarding = read('apps/desktop/src/components/OnboardingView.vue');
+  const updater = read('apps/desktop/src/updater.ts');
+  const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
+  assert(auth.includes('emit(\'back\')') && onboarding.includes('step = \'choose\''), '缺少返回使用方式选择入口');
+  assert(auth.indexOf('class="back-link"') < auth.indexOf('class="tabs"'), 'AuthView 返回按钮未置于卡片顶部');
+  assert(onboarding.indexOf('class="back-link"') < onboarding.indexOf('LICENSE · 激活或自部署'), 'OnboardingView 返回按钮未置于顶部');
+  assert(conf.plugins?.updater?.dialog === false && conf.plugins?.updater?.active === true, '更新器应关闭原生弹窗并启用应用内更新');
+  assert(app.includes('setTimeout(() => { void checkUpdate(); }, 1200)') && app.includes('setInterval(() => { void checkUpdate(); }'), '启动时未自动检查更新');
+  assert(updater.includes('downloadAndInstall') && app.includes('installTauriUpdate'), '缺少在线下载安装更新流程');
+  return '统一返回按钮 / 启动自动检查 / 应用内一键在线更新';
+});
+
 function collectSdkPaths(source) {
   const sf = ts.createSourceFile('api-sdk.ts', source, ts.ScriptTarget.ES2022, true);
   const paths = new Set();
