@@ -52,22 +52,63 @@ const emit = defineEmits<{
   'open-help': [tab: 'remote' | 'system'];
 }>();
 
-const sections: { key: SettingsSection; label: string; en: string; icon: string }[] = [
-  { key: 'profile', label: '个人信息', en: 'PROFILE', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
-  { key: 'privacy', label: '账号与隐私', en: 'PRIVACY', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
-  { key: 'license', label: '权益与许可', en: 'LICENSE', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
-  { key: 'sync', label: '远程同步', en: 'SYNC', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
-  { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
-  { key: 'agent', label: 'Agent 与计费', en: 'AGENT', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
-  { key: 'billing', label: '额度与加油包', en: 'QUOTA', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
-  { key: 'external', label: '外部 AI 接入', en: 'CONNECT', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
-  { key: 'import', label: '一键导入', en: 'IMPORT', icon: 'M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1' },
-  { key: 'local', label: '本地文件', en: 'LOCAL', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 12.5h12' },
-  { key: 'ops', label: '管理后台', en: 'OPS', icon: 'M3.5 16.5h13M5 13l3-3 2.5 2 4-5' },
-  { key: 'appearance', label: '界面与服务', en: 'SYSTEM', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
+type SettingsGroupKey = 'account' | 'data' | 'intelligence' | 'system';
+type SettingsNavItem = { key: SettingsSection; label: string; en: string; icon: string; group: SettingsGroupKey };
+
+const groups: { key: SettingsGroupKey; label: string; en: string }[] = [
+  { key: 'account', label: '账号与权益', en: 'ACCOUNT' },
+  { key: 'data', label: '数据与同步', en: 'DATA' },
+  { key: 'intelligence', label: '智能与开放', en: 'INTELLIGENCE' },
+  { key: 'system', label: '系统与管理', en: 'SYSTEM' },
+];
+
+const sections: SettingsNavItem[] = [
+  { key: 'profile', label: '个人信息', en: 'PROFILE', group: 'account', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
+  { key: 'privacy', label: '账号与隐私', en: 'PRIVACY', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
+  { key: 'license', label: '权益与许可', en: 'LICENSE', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
+  { key: 'sync', label: '远程同步', en: 'SYNC', group: 'data', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
+  { key: 'local', label: '本地文件', en: 'LOCAL', group: 'data', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 12.5h12' },
+  { key: 'import', label: '一键导入', en: 'IMPORT', group: 'data', icon: 'M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1' },
+  { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', group: 'intelligence', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
+  { key: 'agent', label: 'Agent 与计费', en: 'AGENT', group: 'intelligence', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
+  { key: 'billing', label: '额度与加油包', en: 'QUOTA', group: 'intelligence', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
+  { key: 'external', label: '外部 AI 接入', en: 'CONNECT', group: 'intelligence', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
+  { key: 'appearance', label: '界面与服务', en: 'SYSTEM', group: 'system', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
+  { key: 'ops', label: '管理后台', en: 'OPS', group: 'system', icon: 'M3.5 16.5h13M5 13l3-3 2.5 2 4-5' },
 ];
 
 const active = ref<SettingsSection>('profile');
+const navQuery = ref('');
+const openGroups = ref<SettingsGroupKey[]>(['account']);
+
+function groupOf(section: SettingsSection): SettingsGroupKey {
+  return sections.find((s) => s.key === section)?.group ?? 'account';
+}
+function expandGroup(section: SettingsSection): void {
+  const group = groupOf(section);
+  if (!openGroups.value.includes(group)) openGroups.value = [...openGroups.value, group];
+}
+function toggleGroup(key: SettingsGroupKey): void {
+  openGroups.value = openGroups.value.includes(key)
+    ? openGroups.value.filter((g) => g !== key)
+    : [...openGroups.value, key];
+}
+function isGroupOpen(key: SettingsGroupKey): boolean {
+  return Boolean(navQuery.value.trim()) || openGroups.value.includes(key);
+}
+function activeItemIn(group: SettingsGroupKey): SettingsNavItem | undefined {
+  return sections.find((s) => s.group === group && s.key === active.value);
+}
+const groupedNav = computed(() => {
+  const q = navQuery.value.trim().toLowerCase();
+  return groups.map((group) => ({
+    ...group,
+    items: q
+      ? sections.filter((s) => s.group === group.key
+          && (s.label.toLowerCase().includes(q) || s.en.toLowerCase().includes(q) || group.label.toLowerCase().includes(q)))
+      : sections.filter((s) => s.group === group.key),
+  })).filter((g) => g.items.length > 0);
+});
 const {
   account, currentUser, profile, loadProfile, saveProfile, logout,
   loadProviders: loadSyncStoreProviders, switchProvider, syncNow, remoteConfigured,
@@ -303,6 +344,8 @@ function onKeydown(e: KeyboardEvent): void {
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
     active.value = props.initialSection ?? 'profile';
+    openGroups.value = [groupOf(active.value)];
+    navQuery.value = '';
     profileError.value = '';
     profileSaved.value = '';
     aiError.value = '';
@@ -316,7 +359,11 @@ watch(() => props.open, (isOpen) => {
   }
 });
 watch(() => props.initialSection, (section) => {
-  if (props.open && section) active.value = section;
+  if (props.open && section) {
+    active.value = section;
+    expandGroup(section);
+    void loadSection(section);
+  }
 });
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
@@ -389,6 +436,7 @@ async function loadSection(section: SettingsSection): Promise<void> {
 
 function selectSection(section: SettingsSection): void {
   active.value = section;
+  expandGroup(section);
   void loadSection(section);
 }
 
@@ -420,7 +468,7 @@ function onSyncChanged(): void {
         <div class="settings-brand">
           <span class="settings-eyebrow">VAULTFLOW · PREFERENCES</span>
           <h2>系统设置</h2>
-          <p>个人信息与全部可配置项，一处完成</p>
+          <p>按使用场景分组，快速找到需要调整的配置</p>
         </div>
         <button class="settings-close" title="关闭（Esc）" @click="emit('close')">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
@@ -430,22 +478,50 @@ function onSyncChanged(): void {
       </header>
 
       <div class="settings-body">
-        <nav class="settings-nav">
-          <button
-            v-for="item in sections"
-            :key="item.key"
-            class="settings-nav-item"
-            :class="{ active: active === item.key }"
-            @click="selectSection(item.key)"
-          >
-            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path :d="item.icon" />
+        <nav class="settings-nav" aria-label="设置分类">
+          <label class="settings-nav-search">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" /><path d="M13.2 13.2l3.3 3.3" />
             </svg>
-            <span class="settings-nav-text">
-              <strong>{{ item.label }}</strong>
-              <em>{{ item.en }}</em>
-            </span>
-          </button>
+            <input v-model="navQuery" type="search" placeholder="搜索设置项" aria-label="搜索设置项" />
+          </label>
+          <div v-for="group in groupedNav" :key="group.key" class="settings-group">
+            <button
+              class="settings-group-head"
+              :class="{ open: isGroupOpen(group.key) }"
+              :aria-expanded="isGroupOpen(group.key)"
+              @click="toggleGroup(group.key)"
+            >
+              <span class="settings-group-text">
+                <strong>{{ group.label }}</strong>
+                <em>{{ group.en }}</em>
+              </span>
+              <span class="settings-group-right">
+                <small>{{ (!isGroupOpen(group.key) && activeItemIn(group.key)?.label) || group.items.length }}</small>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+              </span>
+            </button>
+            <div v-if="isGroupOpen(group.key)" class="settings-group-items">
+              <button
+                v-for="item in group.items"
+                :key="item.key"
+                class="settings-nav-item"
+                :class="{ active: active === item.key }"
+                @click="selectSection(item.key)"
+              >
+                <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path :d="item.icon" />
+                </svg>
+                <span class="settings-nav-text">
+                  <strong>{{ item.label }}</strong>
+                  <em>{{ item.en }}</em>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div v-if="!groupedNav.length" class="settings-nav-empty">无匹配设置项</div>
           <div class="settings-nav-foot">v{{ version }}</div>
         </nav>
 
@@ -911,13 +987,43 @@ function onSyncChanged(): void {
 .settings-close svg { width: 16px; height: 16px; }
 .settings-body { flex: 1; display: flex; min-height: 0; }
 .settings-nav {
-  width: 192px; min-width: 192px; padding: 14px 10px;
+  width: 212px; min-width: 212px; padding: 12px 10px;
   border-right: 1px solid var(--line); background: var(--sheet-soft);
-  display: flex; flex-direction: column; gap: 3px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+}
+.settings-nav-search {
+  display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--sheet);
+  color: var(--ink-4);
+}
+.settings-nav-search:focus-within { border-color: var(--sea); }
+.settings-nav-search svg { width: 14px; height: 14px; flex: none; }
+.settings-nav-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  font-size: 11.5px; color: var(--ink);
+}
+.settings-nav-search input::placeholder { color: var(--ink-4); }
+.settings-group { display: flex; flex-direction: column; gap: 2px; }
+.settings-group-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; padding: 6px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-3); text-align: left; cursor: pointer;
+}
+.settings-group-head:hover { background: var(--sea-soft); color: var(--sea-deep); }
+.settings-group-text { display: flex; flex-direction: column; line-height: 1.3; }
+.settings-group-text strong { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; }
+.settings-group-text em { font-family: var(--font-mono); font-size: 8px; font-style: normal; letter-spacing: .12em; color: var(--ink-4); }
+.settings-group-right { display: flex; align-items: center; gap: 5px; color: var(--ink-4); }
+.settings-group-right small { font-family: var(--font-mono); font-size: 9px; }
+.settings-group-right svg { width: 13px; height: 13px; transition: transform .15s ease; }
+.settings-group-head.open .settings-group-right svg { transform: rotate(180deg); }
+.settings-group-items {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-left: 7px; padding-left: 7px; border-left: 1px solid var(--line-soft);
 }
 .settings-nav-item {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 9px 10px; border: 1px solid transparent; border-radius: var(--radius);
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 7px 9px; border: 1px solid transparent; border-radius: 8px;
   background: transparent; text-align: left; color: var(--ink-2);
   transition: background .15s ease, border-color .15s ease;
 }
@@ -926,12 +1032,13 @@ function onSyncChanged(): void {
   border-color: #cbe7eb; background: linear-gradient(120deg, var(--sea-soft), var(--sky-1));
   color: var(--sea-deep);
 }
-.settings-nav-icon { width: 17px; height: 17px; flex: none; }
-.settings-nav-text { display: flex; flex-direction: column; line-height: 1.35; }
-.settings-nav-text strong { font-size: 12px; font-weight: 600; }
-.settings-nav-text em { font-family: var(--font-mono); font-size: 8.5px; font-style: normal; letter-spacing: .1em; color: var(--ink-4); }
+.settings-nav-icon { width: 16px; height: 16px; flex: none; }
+.settings-nav-text { display: flex; flex-direction: column; line-height: 1.3; }
+.settings-nav-text strong { font-size: 11.5px; font-weight: 600; }
+.settings-nav-text em { font-family: var(--font-mono); font-size: 8px; font-style: normal; letter-spacing: .1em; color: var(--ink-4); }
 .settings-nav-item.active .settings-nav-text em { color: var(--sea); }
-.settings-nav-foot { margin-top: auto; padding: 10px; font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); }
+.settings-nav-empty { padding: 12px 8px; text-align: center; font-size: 11px; color: var(--ink-4); }
+.settings-nav-foot { margin-top: auto; padding: 8px 10px 2px; font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); }
 .settings-content { flex: 1; overflow-y: auto; padding: 22px 26px 28px; }
 .settings-pane { max-width: 720px; }
 .pane-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
@@ -1041,8 +1148,11 @@ function onSyncChanged(): void {
 @media (max-width: 760px) {
   .settings-mask { padding: 0; }
   .settings-dialog { height: 100%; border-radius: 0; }
-  .settings-nav { width: 68px; min-width: 68px; padding: 10px 6px; }
-  .settings-nav-text, .settings-nav-foot { display: none; }
+  .settings-nav { width: 62px; min-width: 62px; padding: 10px 6px; gap: 6px; }
+  .settings-nav-search, .settings-group-text, .settings-group-right, .settings-nav-foot, .settings-nav-empty { display: none; }
+  .settings-group-head { height: 1px; padding: 0; margin: 3px 4px; overflow: hidden; background: var(--line); }
+  .settings-group-items { margin-left: 0; padding-left: 0; border-left: 0; }
+  .settings-nav-text { display: none; }
   .settings-nav-item { justify-content: center; padding: 10px 0; }
   .form-grid.two, .form-grid.three { grid-template-columns: 1fr; }
 }
