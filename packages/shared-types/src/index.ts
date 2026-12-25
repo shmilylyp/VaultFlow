@@ -358,8 +358,97 @@ export interface UserProfile {
   username: string;
   email: string;
   plan: 'FREE' | 'PRO';
+  planType?: PlanType;
+  expireAt?: string | null;
+  /** 权益配额：最大可绑定桌面端数量 */
+  quota?: number;
   quotaUsed: number;
   quotaTotal: number;
+}
+
+/** 授权与权益方案 */
+export type PlanType = 'FREE' | 'PRO' | 'CLOUD';
+
+export interface LicenseKeyView {
+  id: string;
+  codeHint: string;
+  planType: PlanType;
+  durationDays: number;
+  quota: number;
+  batch: string | null;
+  status: 'UNUSED' | 'USED' | 'REVOKED';
+  activatedBy: string | null;
+  activatedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+}
+
+export interface LicenseKeyBatchReq {
+  count: number;
+  planType?: PlanType;
+  durationDays?: number;
+  quota?: number;
+  batch?: string;
+}
+
+export interface LicenseKeyImportReq {
+  codes: string[];
+  planType?: PlanType;
+  durationDays?: number;
+  quota?: number;
+  batch?: string;
+}
+
+export interface LicenseKeyBatchResp {
+  keys: LicenseKeyView[];
+  /** 明文兑换码，仅生成/导入时返回一次 */
+  codes: string[];
+}
+
+export interface LicenseDeviceView {
+  id: string;
+  deviceName: string | null;
+  deviceFingerprint: string;
+  lastSeenAt: string | null;
+  createdAt: string | null;
+  current: boolean;
+}
+
+export interface LicenseStatusView {
+  planType: PlanType;
+  expireAt: string | null;
+  quota: number;
+  active: boolean;
+  /** RSA 签名的激活凭证，客户端验签后支持 30 天离线宽限 */
+  credential: string | null;
+  offlineGraceDays: number;
+  devices: LicenseDeviceView[];
+  admin: boolean;
+}
+
+export interface ActivateLicenseReq {
+  key: string;
+  deviceFingerprint: string;
+  deviceName?: string;
+}
+
+export interface AttachmentView {
+  id: string;
+  filename: string;
+  contentType: string | null;
+  size: number;
+  objectKey: string | null;
+  url: string;
+  createdAt: string | null;
+}
+
+export interface DiagnosticReportReq {
+  level?: 'ERROR' | 'WARN' | 'INFO';
+  channel?: string;
+  appVersion?: string;
+  errorType?: string;
+  message?: string;
+  stack?: string;
 }
 
 /** 个人信息修改请求（昵称与密码可单独或同时提交） */

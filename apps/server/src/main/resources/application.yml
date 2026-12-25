@@ -5,13 +5,15 @@ spring:
   application:
     name: vaultflow-server
   datasource:
-    url: jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
+    # Cloud 版通过 APP_DB_URL / APP_DB_DRIVER 切换 PostgreSQL 或 MySQL；自部署默认 H2
+    url: ${APP_DB_URL:jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1}
+    driver-class-name: ${APP_DB_DRIVER:org.h2.Driver}
+    username: ${APP_DB_USERNAME:sa}
+    password: ${APP_DB_PASSWORD:}
   sql:
     init:
-      mode: always
-      schema-locations: classpath:db/schema.sql
+      mode: ${APP_SQL_INIT_MODE:always}
+      schema-locations: ${APP_SCHEMA_LOCATIONS:classpath:db/schema.sql}
   servlet:
     multipart:
       max-file-size: 20MB
@@ -39,11 +41,20 @@ app:
     # 仅本地联调：打印验证码到服务端日志，默认关闭
     log-code: ${APP_MAIL_LOG_CODE:false}
   # 第 16 周：版本自动更新机制的真相源
-  version: ${APP_VERSION:1.0.2}
+  version: ${APP_VERSION:1.1.0}
   release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
   release-notes: ${APP_RELEASE_NOTES:}
   crypto:
     key: ${APP_CRYPTO_KEY:change-me-in-environment-vaultflow-crypto-key}
+  # 授权与权益：管理员邮箱（逗号分隔），用于批量生成/导入兑换码
+  admin:
+    emails: ${APP_ADMIN_EMAILS:}
+  license:
+    # 生产环境通过环境变量注入 Base64 RSA 私钥/公钥；留空则自动生成并保存到 key-dir
+    private-key: ${APP_LICENSE_PRIVATE_KEY:}
+    public-key: ${APP_LICENSE_PUBLIC_KEY:}
+    key-dir: ${APP_LICENSE_KEY_DIR:${user.home}/.vaultflow/license-keys}
+    offline-grace-days: 30
   # 第 15 周：限流防刷与分片上传
   rate-limit:
     enabled: ${APP_RATE_LIMIT_ENABLED:true}
@@ -52,6 +63,18 @@ app:
     write: ${APP_RATE_WRITE:120}
   upload:
     dir: ${APP_UPLOAD_DIR:${java.io.tmpdir}/vaultflow-uploads}
+  # 分片上传合并后的附件存储：LOCAL（默认）或 S3（Cloudflare R2 / 阿里云 OSS / AWS S3）
+  storage:
+    provider: ${APP_STORAGE_PROVIDER:LOCAL}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_BUCKET:}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      force-path-style: ${S3_FORCE_PATH_STYLE:true}
+  diagnostics:
+    enabled: ${APP_DIAGNOSTICS_ENABLED:true}
   # 本地笔记文件默认保存目录（留空则为用户文档下的 VaultFlow）
   local-file:
     dir: ${VAULTFLOW_LOCAL_DIR:}

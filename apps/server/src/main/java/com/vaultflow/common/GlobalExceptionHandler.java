@@ -1,5 +1,6 @@
 package com.vaultflow.common;
 
+import com.vaultflow.entitlement.EntitlementException;
 import com.vaultflow.mail.EmailCodeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> mailUnavailable(EmailCodeService.MailUnavailableException e) {
         return ApiResponse.fail(400, e.getMessage());
+    }
+
+    @ExceptionHandler(EntitlementException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ApiResponse<Void> entitlement(EntitlementException e) {
+        return ApiResponse.fail(403, e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

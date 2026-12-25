@@ -2,7 +2,10 @@ import type {
   AccessTokenCreateReq,
   AccessTokenCreateResp,
   AccessTokenView,
+  ActivateLicenseReq,
   AgentConfig,
+  AttachmentView,
+  DiagnosticReportReq,
   AiChatStreamRequest,
   AiProviderSaveRequest,
   ApiCallLog,
@@ -12,6 +15,11 @@ import type {
   LoginRequest,
   KnowledgeAskResult,
   KnowledgeHit,
+  LicenseKeyBatchReq,
+  LicenseKeyBatchResp,
+  LicenseKeyImportReq,
+  LicenseKeyView,
+  LicenseStatusView,
   LoginResponse,
   LocalFileConfig,
   LocalFileExportResult,
@@ -444,6 +452,70 @@ export class ApiClient {
 
   callTool(name: string, args: Record<string, unknown> = {}): Promise<ToolCallResult> {
     return this.request('/api/tools/call', { method: 'POST', body: JSON.stringify({ name, arguments: args }) });
+  }
+
+  // ---- 授权与权益（License Key / 设备指纹 / 离线凭证）----
+
+  licensePublicKey(): Promise<string> {
+    return this.request('/api/license/public-key');
+  }
+
+  licenseStatus(fingerprint?: string): Promise<LicenseStatusView> {
+    const query = fingerprint ? `?fingerprint=${encodeURIComponent(fingerprint)}` : '';
+    return this.request('/api/license/status' + query);
+  }
+
+  activateLicense(req: ActivateLicenseReq): Promise<LicenseStatusView> {
+    return this.request('/api/license/activate', { method: 'POST', body: JSON.stringify(req) });
+  }
+
+  licenseHeartbeat(deviceFingerprint: string, deviceName?: string): Promise<LicenseStatusView> {
+    return this.request('/api/license/device/heartbeat', {
+      method: 'POST', body: JSON.stringify({ deviceFingerprint, deviceName }),
+    });
+  }
+
+  unbindLicenseDevice(deviceId: string, fingerprint?: string): Promise<LicenseStatusView> {
+    const query = fingerprint ? `?fingerprint=${encodeURIComponent(fingerprint)}` : '';
+    return this.request(`/api/license/devices/${encodeURIComponent(deviceId)}` + query,
+      { method: 'DELETE' });
+  }
+
+  listLicenseKeys(status?: string): Promise<LicenseKeyView[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request('/api/license/keys' + query);
+  }
+
+  generateLicenseKeys(req: LicenseKeyBatchReq): Promise<LicenseKeyBatchResp> {
+    return this.request('/api/license/keys/batch', { method: 'POST', body: JSON.stringify(req) });
+  }
+
+  importLicenseKeys(req: LicenseKeyImportReq): Promise<LicenseKeyBatchResp> {
+    return this.request('/api/license/keys/import', { method: 'POST', body: JSON.stringify(req) });
+  }
+
+  revokeLicenseKey(id: string): Promise<void> {
+    return this.request(`/api/license/keys/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
+  }
+
+  // ---- 附件、全量导出与脱敏诊断 ----
+
+  listAttachments(): Promise<AttachmentView[]> {
+    return this.request('/api/upload/attachments');
+  }
+
+  /** 下载附件原始字节（自动携带 Bearer JWT，供一键全量导出打包）。 */
+  async fetchAttachmentBlob(identifier: string): Promise<Blob> {
+    const path = `/api/upload/${encodeURIComponent(identifier)}/file`;
+    const token = this.options.getToken?.() ?? this.token;
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const response = await fetch(`${this.base}${path}`, { headers });
+    if (!response.ok) throw new ApiError(response.status, `附件下载失败（HTTP ${response.status}）`);
+    return response.blob();
+  }
+
+  reportDiagnostic(req: DiagnosticReportReq): Promise<string> {
+    return this.request('/api/diagnostics/report', { method: 'POST', body: JSON.stringify(req) });
   }
 
   // ---- BYOK AI（第 6 周）----

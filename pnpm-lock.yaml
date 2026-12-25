@@ -14,6 +14,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@tauri-apps/plugin-updater':
+        specifier: ^2.2.0
+        version: 2.14.1
       '@vaultflow/api-sdk':
         specifier: workspace:*
         version: link:../../packages/api-sdk
@@ -1536,6 +1539,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
+
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
     engines: {node: '>= 10'}
@@ -1606,6 +1612,9 @@ packages:
     resolution: {integrity: sha512-vWZwWKQonYVj82KWxLXXfY4v6wao53t+yFaDvwe+widsox7UJ2yJlzM/RKPFRyjNABkg9RTG6m7QprmZuyHk7g==}
     engines: {node: '>= 10'}
     hasBin: true
+
+  '@tauri-apps/plugin-updater@2.14.1':
+    resolution: {integrity: sha512-Hr7nlBm1wT6xbwzjZ/S36YULazu8MNlj5vvOwMl47fXI7HTa5Bjl1PbDEwVHaZTAKzE1VZsUy35UqnbrQxmYQw==}
 
   '@tencent-ai/workbuddy-cloud-sdk@0.1.4-dev.7a7e653.202612091055':
     resolution: {integrity: sha512-Lg3Sp+VSzR89XyLUQfvAUBS9XgDoH5wZY6ZVP71xTwjf3YYaJp1rI2NZ5oI/ZeZfTlP2Z77vcgh0fmWuk4/SDA==}
@@ -4819,6 +4828,8 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.71.1':
     optional: true
 
+  '@tauri-apps/api@2.13.0': {}
+
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true
 
@@ -4865,6 +4876,10 @@ snapshots:
       '@tauri-apps/cli-win32-arm64-msvc': 2.13.1
       '@tauri-apps/cli-win32-ia32-msvc': 2.13.1
       '@tauri-apps/cli-win32-x64-msvc': 2.13.1
+
+  '@tauri-apps/plugin-updater@2.14.1':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
 
   '@tencent-ai/workbuddy-cloud-sdk@0.1.4-dev.7a7e653.202612091055': {}
 

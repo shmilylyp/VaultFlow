@@ -7,6 +7,7 @@ import MarkdownEditor from './components/MarkdownEditor.vue';
 import AiPanel from './components/AiPanel.vue';
 import PublishPanel from './components/PublishPanel.vue';
 import AuthView from './components/AuthView.vue';
+import OnboardingView from './components/OnboardingView.vue';
 import LocalFilePanel from './components/LocalFilePanel.vue';
 import SettingsModal from './components/SettingsModal.vue';
 import DashboardPanel from './components/DashboardPanel.vue';
@@ -20,6 +21,10 @@ import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 import { useLocalFiles } from './stores/localFiles';
 import { detectApiBaseUrl, getApiBaseUrl } from './apiBase';
+import { checkTauriUpdate, type TauriUpdate } from './updater';
+import { installDiagnosticsHooks, recordError, recordInfo } from './diagnostics';
+import { cacheCredential, getDeviceFingerprint, getDeviceName, isEntitlementError } from './license';
+import { runFullBackup } from './stores/fullExport';
 
 type MenuKey = 'dashboard' | 'notes' | 'ai' | 'publish' | 'sync' | 'shares' | 'help';
 type StartView = 'dashboard' | 'notes';
@@ -28,6 +33,16 @@ function loadStartView(): StartView {
   try { return localStorage.getItem(START_VIEW_KEY) === 'notes' ? 'notes' : 'dashboard'; }
   catch { return 'dashboard'; }
 }
+// 首次启动引导：3 个清晰选项，避免让用户手动改 .env.local 或读文档
+const ONBOARDING_KEY = 'vaultflow.onboarding.v1';
+const onboardingDone = ref(true);
+try { onboardingDone.value = localStorage.getItem(ONBOARDING_KEY) === '1'; } catch { /* 忽略存储受限 */ }
+function finishOnboarding(mode: string): void {
+  try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch { /* 忽略 */ }
+  onboardingDone.value = true;
+  recordInfo(`onboarding:${mode}`, 'startup');
+}
+
 const startView = ref<StartView>(loadStartView());
 function setStartView(view: StartView): void {
   startView.value = view;
@@ -189,7 +204,7 @@ const shareType = ref<'PUBLIC' | 'PASSWORD'>('PUBLIC');
 const sharePassword = ref('');
 const shareLink = ref('');
 
-const authVisible = computed(() => !loggedIn.value && !localMode.value);
+const authVisible = computed(() => onboardingDone.value && !loggedIn.value && !localMode.value);
 const activeMenuLabel = computed(() => menus.find((m) => m.key === activeMenu.value)?.label ?? '笔记');
 const activeNotes = computed(() => notes.value.filter((note) => !note.isDeleted));
 
@@ -391,13 +406,62 @@ function isNewerVersion(remote: string, local: string): boolean {
   return false;
 }
 
+const tauriUpdate = ref<TauriUpdate | null>(null);
+const tauriUpdating = ref(false);
+const fullBackupBusy = ref(false);
+
 async function checkUpdate(): Promise<void> {
   if (updateDismissed.value) return;
+  tauriUpdate.value = await checkTauriUpdate();
+  if (tauriUpdate.value) return;
   try {
     const info = await shareApi.version();
     if (info?.version && isNewerVersion(info.version, localVersion)) updateInfo.value = info;
   } catch { /* 离线或后端未启动不阻塞本地使用 */ }
 }
+
+async function installTauriUpdate(): Promise<void> {
+  if (!tauriUpdate.value || tauriUpdating.value) return;
+  tauriUpdating.value = true;
+  try {
+    await tauriUpdate.value.install();
+  } catch (e) {
+    recordError(e, 'updater');
+    showNotice(`更新安装失败：${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    tauriUpdating.value = false;
+  }
+}
+
+async function handleFullBackup(): Promise<void> {
+  if (fullBackupBusy.value) return;
+  fullBackupBusy.value = true;
+  try {
+    showNotice(await runFullBackup(notes.value, folderPaths.value));
+  } catch (e) {
+    recordError(e, 'full-export');
+    showNotice(`全量导出失败：${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    fullBackupBusy.value = false;
+  }
+}
+
+/** 联网时刷新并缓存 RSA 签名激活凭证，供断网 30 天离线使用。 */
+async function refreshLicenseCredential(): Promise<void> {
+  if (!loggedIn.value) return;
+  try {
+    const fingerprint = await getDeviceFingerprint();
+    const status = await shareApi.licenseStatus(fingerprint);
+    const pem = await shareApi.licensePublicKey();
+    await cacheCredential(status.credential, pem);
+    if (status.active) void shareApi.licenseHeartbeat(fingerprint, getDeviceName()).catch(() => {});
+  } catch { /* 离线静默降级到本地缓存凭证 */ }
+}
+
+watch(loggedIn, (value) => { if (value) void refreshLicenseCredential(); });
+watch(message, (value) => {
+  if (value && isEntitlementError(new Error(value))) openSettings('license');
+});
 
 function dismissUpdate(): void {
   updateDismissed.value = true;
@@ -439,13 +503,17 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(async () => {
+  installDiagnosticsHooks();
   window.addEventListener('beforeunload', onBeforeUnload);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('keydown', onGlobalKeydown);
   await detectApiBaseUrl();
   void loadStatus();
   void checkUpdate();
-  if (loggedIn.value) void pull();
+  if (loggedIn.value) {
+    void pull();
+    void refreshLicenseCredential();
+  }
 });
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload);
@@ -455,7 +523,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <AuthView v-if="authVisible" />
+  <OnboardingView
+    v-if="!onboardingDone"
+    @done="finishOnboarding"
+    @notify="showNotice"
+  />
+
+  <AuthView v-else-if="authVisible" />
 
   <div v-else class="app-shell" :class="{ 'editor-fullscreen': editorFullscreen }">
     <header class="topbar">
@@ -531,7 +605,16 @@ onBeforeUnmount(() => {
     </header>
 
     <div v-if="message" class="notice" @click="message = ''">{{ message }}</div>
-    <div v-if="updateInfo" class="update-banner">
+    <div v-if="tauriUpdate" class="update-banner">
+      <span>
+        发现新版本 v{{ tauriUpdate.version }}（当前 v{{ localVersion }}）· 可直接一键更新
+      </span>
+      <button class="text-btn" :disabled="tauriUpdating" @click="installTauriUpdate">
+        {{ tauriUpdating ? '更新中…' : '一键更新' }}
+      </button>
+      <button class="text-btn" @click="tauriUpdate = null">稍后</button>
+    </div>
+    <div v-else-if="updateInfo" class="update-banner">
       <span>
         发现新版本 v{{ updateInfo.version }}（当前 v{{ localVersion }}）
         <template v-if="updateInfo.notes"> · {{ updateInfo.notes }}</template>
@@ -917,6 +1000,7 @@ onBeforeUnmount(() => {
       @changed="onSyncConfigChanged"
       @update:layout="layout = { ...layout, ...$event }"
       @open-export="openSettingsLocalExport"
+      @open-full-backup="handleFullBackup"
       @open-help="openHelp"
     />
 
@@ -928,9 +1012,11 @@ onBeforeUnmount(() => {
       :folder-paths="folderPaths"
       :logged-in="loggedIn"
       :default-directory="localFileDefaultDirectory"
+      :full-backup-busy="fullBackupBusy"
       @close="exportOpen = false"
       @notify="showNotice"
       @saved="loadLocalFileConfig(loggedIn)"
+      @full-backup="handleFullBackup"
     />
   </div>
 </template>

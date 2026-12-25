@@ -4,13 +4,14 @@ import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { AgentConfig, AiProviderView, Note, SyncProviderInfo } from '@vaultflow/shared-types';
 import SyncConfigPanel from './SyncConfigPanel.vue';
 import LocalFilePanel from './LocalFilePanel.vue';
+import LicensePanel from './LicensePanel.vue';
 import { useSyncStore } from '../stores/sync';
 import { useAiStore } from '../stores/ai';
 import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
 import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
 
 export type SettingsSection =
-  | 'profile' | 'sync' | 'ai' | 'agent' | 'external' | 'local' | 'appearance';
+  | 'profile' | 'license' | 'sync' | 'ai' | 'agent' | 'external' | 'local' | 'appearance';
 
 export type SettingsLayout = {
   railCollapsed: boolean;
@@ -42,11 +43,13 @@ const emit = defineEmits<{
   'update:layout': [patch: Partial<SettingsLayout>];
   'update:startView': [view: 'dashboard' | 'notes'];
   'open-export': [];
+  'open-full-backup': [];
   'open-help': [tab: 'remote' | 'system'];
 }>();
 
 const sections: { key: SettingsSection; label: string; en: string; icon: string }[] = [
   { key: 'profile', label: '个人信息', en: 'PROFILE', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
+  { key: 'license', label: '权益与许可', en: 'LICENSE', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
   { key: 'sync', label: '远程同步', en: 'SYNC', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
   { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
   { key: 'agent', label: 'Agent 与计费', en: 'AGENT', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
@@ -451,6 +454,17 @@ function onSyncChanged(): void {
               <p v-if="profileError" class="s-status error">{{ profileError }}</p>
               <p v-else-if="profileSaved" class="s-status ok">{{ profileSaved }}</p>
             </template>
+          </div>
+
+          <!-- 权益与许可 / 数据保障 -->
+          <div v-else-if="active === 'license'" class="settings-pane">
+            <LicensePanel
+              :active="active === 'license'"
+              :logged-in="loggedIn"
+              @notify="emit('notify', $event)"
+              @changed="emit('changed')"
+              @open-full-backup="emit('open-full-backup'); emit('close')"
+            />
           </div>
 
           <!-- 远程同步（唯一配置入口） -->

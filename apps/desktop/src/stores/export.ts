@@ -19,6 +19,8 @@ export interface ExportOptions {
 export interface VirtualFile {
   path: string;
   content: string;
+  /** 二进制附件内容（一键全量备份时直接打入 ZIP） */
+  data?: Uint8Array;
 }
 
 export interface RenderedNote {
@@ -280,7 +282,7 @@ export function createZip(files: VirtualFile[]): Blob {
 
   for (const file of files) {
     const name = encoder.encode(file.path.replace(/^\/+/, ''));
-    const data = encoder.encode(file.content);
+    const data = file.data ?? encoder.encode(file.content);
     const crc = crc32(data);
 
     const local = new Uint8Array(30 + name.length);

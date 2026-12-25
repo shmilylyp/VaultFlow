@@ -1,6 +1,8 @@
 package com.vaultflow.controller;
 
 import com.vaultflow.common.ApiResponse;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import com.vaultflow.upload.UploadService;
 import com.vaultflow.upload.UploadSession;
 import jakarta.validation.Valid;
@@ -43,6 +45,22 @@ public class UploadController {
     @GetMapping("/{uploadId}")
     public ApiResponse<UploadSession> status(@AuthenticationPrincipal String userId, @PathVariable String uploadId) {
         return ApiResponse.ok(uploadService.get(userId, uploadId));
+    }
+
+    /** 当前用户全部附件元信息（供一键全量导出打包）。 */
+    @GetMapping("/attachments")
+    public ApiResponse<java.util.List<UploadService.AttachmentView>> attachments(@AuthenticationPrincipal String userId) {
+        return ApiResponse.ok(uploadService.listAttachments(userId));
+    }
+
+    /** 下载附件原始字节（图片/语音，来源于 LOCAL 或 S3 兼容对象存储）。 */
+    @GetMapping("/{identifier}/file")
+    public ResponseEntity<byte[]> file(@AuthenticationPrincipal String userId, @PathVariable String identifier) throws Exception {
+        byte[] bytes = uploadService.readAttachment(userId, identifier);
+        String contentType = uploadService.attachmentContentType(userId, identifier);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType == null ? "application/octet-stream" : contentType))
+                .body(bytes);
     }
 
     @Data

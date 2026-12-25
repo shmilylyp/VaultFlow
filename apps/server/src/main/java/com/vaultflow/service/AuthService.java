@@ -66,6 +66,8 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
         user.setEmail(email);
         user.setPlan("FREE");
+        user.setPlanType("FREE");
+        user.setQuota(3);
         user.setQuotaUsed(0L);
         user.setQuotaTotal(0L);
         userMapper.insert(user);
@@ -110,6 +112,8 @@ public class AuthService {
                     (password != null && !password.isBlank()) ? password : randomPassword()));
             user.setEmail(email);
             user.setPlan("FREE");
+            user.setPlanType("FREE");
+            user.setQuota(3);
             user.setQuotaUsed(0L);
             user.setQuotaTotal(0L);
             userMapper.insert(user);
@@ -139,6 +143,10 @@ public class AuthService {
         vo.setUsername(user.getUsername());
         vo.setEmail(user.getEmail());
         vo.setPlan(user.getPlan());
+        vo.setPlanType(user.getPlanType() == null || user.getPlanType().isBlank()
+                ? (user.getPlan() == null ? "FREE" : user.getPlan()) : user.getPlanType());
+        vo.setExpireAt(user.getExpireAt());
+        vo.setQuota(user.getQuota() == null ? 3 : user.getQuota());
         vo.setQuotaUsed(user.getQuotaUsed());
         vo.setQuotaTotal(user.getQuotaTotal());
         return vo;

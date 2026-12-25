@@ -215,6 +215,39 @@ await check('外部 AI 工具接入契约', () => {
   return 'PAT / MCP 协议 / HTTP 插件 / 文档';
 });
 
+await check('授权权益、License 与数据保障契约', () => {
+  const schema = read('apps/server/src/main/resources/db/schema.sql');
+  for (const table of ['t_license_key', 't_license_device', 't_diagnostic_log']) {
+    assert(schema.includes(`CREATE TABLE IF NOT EXISTS ${table}`), `缺少 ${table} 建表`);
+  }
+  for (const column of ['plan_type', 'expire_at', 'quota']) {
+    assert(schema.includes(`  ${column} `), `t_user 缺少 ${column}`);
+  }
+  for (const ddl of ['postgresql-schema.sql', 'mysql-schema.sql']) {
+    const text = read(`apps/server/src/main/resources/db/${ddl}`);
+    assert(text.includes('t_license_key') && text.includes('t_diagnostic_log'), `${ddl} 与基准 schema 漂移`);
+  }
+  const interceptor = read('apps/server/src/main/java/com/vaultflow/entitlement/EntitlementInterceptor.java');
+  assert(interceptor.includes('/api/sync/provider/') && interceptor.includes('/api/sync/config'), '权益拦截未覆盖多源同步');
+  const mcp = read('apps/server/src/main/java/com/vaultflow/mcp/McpService.java');
+  assert(mcp.includes('entitlementService.requireAdvancedTool'), 'MCP 高级工具未做权益校验');
+  const signing = read('apps/server/src/main/java/com/vaultflow/license/LicenseSigningService.java');
+  assert(signing.includes('SHA256withRSA') && signing.includes('publicKeyPem'), '激活凭证缺少 RSA 签名/公钥');
+  const storage = read('apps/server/src/main/java/com/vaultflow/storage/ObjectStorageService.java');
+  assert(storage.includes('S3Client') && storage.includes('s3://'), 'S3 对象存储未接入');
+  const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
+  assert(conf.app.plugins?.updater?.active === true && conf.app.plugins.updater.pubkey.length > 40, 'Tauri updater 未启用');
+  const onboarding = read('apps/desktop/src/components/OnboardingView.vue');
+  for (const keyword of ['纯本地使用', '我有 License', '登录官方云端']) {
+    assert(onboarding.includes(keyword), `首次启动引导缺少「${keyword}」`);
+  }
+  const doc = read('docs/ENTITLEMENT_AND_OPERATIONS.md');
+  for (const keyword of ['APP_ADMIN_EMAILS', 'TAURI_SIGNING_PRIVATE_KEY', 'APP_STORAGE_PROVIDER', '一键全量导出']) {
+    assert(doc.includes(keyword), `运维文档缺少 ${keyword}`);
+  }
+  return '权益 / License / 离线凭证 / S3 / 三套 DDL / Updater / 引导 / 文档';
+});
+
 await check('前后端 API 路径契约', () => {
   const endpoints = collectJavaEndpoints(files);
   const sdkSource = read('packages/api-sdk/src/index.ts');
@@ -289,4 +322,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('回归通过：构建、契约、共享包行为、安全与静态一致性全部 OK。');
-console.log('注意：本机 JDK 8，Spring Boot 3 / Java 21 后端未本地编译，仅做静态回归。');
+console.log('后端 Java 21 编译请用 JDK 21 单独执行 mvn clean package。');

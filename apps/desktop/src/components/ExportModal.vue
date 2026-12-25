@@ -20,12 +20,14 @@ const props = defineProps<{
   folderPaths: Record<string, string>;
   loggedIn: boolean;
   defaultDirectory: string;
+  fullBackupBusy?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
   notify: [message: string];
   saved: [filePath: string | null];
+  'full-backup': [];
 }>();
 
 const PREF_KEY = 'vaultflow.export-options.v1';
@@ -236,6 +238,9 @@ async function submit(): Promise<void> {
         <span v-if="resultText" class="ex-result" :class="{ error: resultText.startsWith('导出失败') }">{{ resultText }}</span>
         <span v-else class="ex-tip">导出内容全部在本机生成，不上传笔记正文。</span>
         <div class="ex-foot-actions">
+          <button class="ex-backup" :disabled="submitting || fullBackupBusy" title="标准 Markdown 文件夹 ZIP，包含全部笔记与附件" @click="emit('full-backup')">
+            {{ fullBackupBusy ? '打包中…' : '一键全量备份（含附件）' }}
+          </button>
           <button class="ex-fade" :disabled="submitting" @click="emit('close')">取消</button>
           <button class="ex-submit" :disabled="submitting || !scopedNotes.length" @click="submit">
             {{ submitting ? '导出中…' : '开始导出' }}
@@ -300,7 +305,9 @@ async function submit(): Promise<void> {
 .ex-result { color: var(--leaf-deep); font-weight: 600; }
 .ex-result.error { color: #c85a5a; }
 .ex-foot-actions { display: flex; gap: 8px; flex: 0 0 auto; }
-.ex-fade, .ex-submit { height: 35px; padding: 0 16px; border-radius: 9px; font-size: 12px; cursor: pointer; }
+.ex-fade, .ex-submit, .ex-backup { height: 35px; padding: 0 14px; border-radius: 9px; font-size: 12px; cursor: pointer; }
+.ex-backup { border: 1px solid #bfe0cf; background: var(--leaf-soft); color: var(--leaf-deep); font-weight: 600; }
+.ex-backup:disabled { opacity: .5; cursor: default; }
 .ex-fade { border: 1px solid var(--line-strong); background: var(--sheet); color: var(--ink-2); }
 .ex-submit { border: 0; background: linear-gradient(135deg, #3aa6b8, #2b90a3); color: #fff; font-weight: 600; box-shadow: 0 3px 10px rgba(43,144,163,.24); }
 .ex-submit:disabled, .ex-fade:disabled { opacity: .45; cursor: default; }

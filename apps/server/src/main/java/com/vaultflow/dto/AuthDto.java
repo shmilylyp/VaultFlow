@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 public class AuthDto {
     @Data
     public static class RegisterReq {
@@ -52,6 +54,10 @@ public class AuthDto {
         private String username;
         private String email;
         private String plan;
+        private String planType;
+        private LocalDateTime expireAt;
+        /** 权益配额：最大可绑定设备数 */
+        private Integer quota;
         private Long quotaUsed;
         private Long quotaTotal;
     }

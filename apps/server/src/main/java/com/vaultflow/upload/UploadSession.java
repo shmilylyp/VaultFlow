@@ -17,4 +17,6 @@ public class UploadSession {
     private BitSet received;
     private LocalDateTime createdAt;
     private String finalPath;
+    /** 对象存储键：local://... 或 s3://bucket/... */
+    private String objectKey;
 }

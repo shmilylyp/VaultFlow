@@ -1,6 +1,6 @@
 {
   "name": "@vaultflow/desktop",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
   "dependencies": {
     "vue": "^3.5.0",
     "vditor": "^4.0.1",
+    "@tauri-apps/plugin-updater": "^2.2.0",
     "@vaultflow/shared-types": "workspace:*",
     "@vaultflow/api-sdk": "workspace:*",
     "@vaultflow/markdown-core": "workspace:*"

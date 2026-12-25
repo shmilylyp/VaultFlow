@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS t_user (
   password_hash VARCHAR(255) NOT NULL,
   email VARCHAR(128),
   plan VARCHAR(16) NOT NULL DEFAULT 'FREE',
+  plan_type VARCHAR(16) NOT NULL DEFAULT 'FREE',
+  expire_at TIMESTAMP,
+  quota INT NOT NULL DEFAULT 3,
   quota_used BIGINT NOT NULL DEFAULT 0,
   quota_total BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -146,3 +149,47 @@ CREATE TABLE IF NOT EXISTS t_access_token (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_token_user ON t_access_token(user_id);
+
+-- 授权与权益：兑换码（面包多 / 爱发电 / Gumroad 发码，仅存 SHA-256 摘要）
+CREATE TABLE IF NOT EXISTS t_license_key (
+  id VARCHAR(36) PRIMARY KEY,
+  code_hash VARCHAR(64) NOT NULL UNIQUE,
+  code_hint VARCHAR(16) NOT NULL,
+  plan_type VARCHAR(16) NOT NULL DEFAULT 'PRO',
+  duration_days INT NOT NULL DEFAULT 365,
+  quota INT NOT NULL DEFAULT 3,
+  batch VARCHAR(64),
+  status VARCHAR(16) NOT NULL DEFAULT 'UNUSED',
+  activated_by VARCHAR(36),
+  activated_at TIMESTAMP,
+  expires_at TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_license_batch ON t_license_key(batch, status);
+
+-- 授权与权益：设备指纹绑定（Pro 默认最多 3 台桌面端）
+CREATE TABLE IF NOT EXISTS t_license_device (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  license_id VARCHAR(36),
+  device_fingerprint VARCHAR(64) NOT NULL,
+  device_name VARCHAR(128),
+  last_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_device_user ON t_license_device(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_user_fp ON t_license_device(user_id, device_fingerprint);
+
+-- 最低限度数据保障：脱敏诊断日志（不含笔记正文与密钥）
+CREATE TABLE IF NOT EXISTS t_diagnostic_log (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36),
+  level VARCHAR(12) NOT NULL DEFAULT 'ERROR',
+  channel VARCHAR(32) NOT NULL DEFAULT 'desktop',
+  app_version VARCHAR(32),
+  error_type VARCHAR(128),
+  message VARCHAR(512),
+  stack_hash VARCHAR(64),
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_diag_created ON t_diagnostic_log(created_at);

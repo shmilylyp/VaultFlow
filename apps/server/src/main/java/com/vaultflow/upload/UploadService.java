@@ -1,5 +1,7 @@
 package com.vaultflow.upload;
 
+import com.vaultflow.storage.ObjectStorageService;
+import lombok.Data;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -11,23 +13,44 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 大文件分片上传（第 15 周）：init → chunk → complete，合并后返回文件路径供 OCR/ASR 读取。 */
+/** 大文件分片上传（第 15 周）：init → chunk → complete，合并后写入 S3 兼容对象存储或本地目录。 */
 @Service
 public class UploadService {
 
     private final Map<String, UploadSession> sessions = new ConcurrentHashMap<>();
     private final Path root;
+    private final ObjectStorageService storage;
 
-    public UploadService(@Value("${app.upload.dir:${java.io.tmpdir}/vaultflow-uploads}") String dir) {
+    public UploadService(@Value("${app.upload.dir:${java.io.tmpdir}/vaultflow-uploads}") String dir,
+                         ObjectStorageService storage) {
         this.root = Paths.get(dir);
+        this.storage = storage;
         try { Files.createDirectories(root); } catch (IOException e) {
             throw new IllegalStateException("上传目录创建失败", e);
         }
+    }
+
+    public boolean isRemoteStorage() {
+        return storage.isRemote();
+    }
+
+    @Data
+    public static class AttachmentView {
+        private String id;
+        private String filename;
+        private String contentType;
+        private long size;
+        private String objectKey;
+        private String url;
+        private LocalDateTime createdAt;
     }
 
     public UploadSession init(String userId, String filename, String contentType, long size, int totalChunks) {
@@ -57,7 +80,7 @@ public class UploadService {
         synchronized (session.getReceived()) { session.getReceived().set(index); }
     }
 
-    /** 合并所有分片；缺失分片时抛异常。返回合并后的绝对路径。 */
+    /** 合并所有分片并写入对象存储；缺失分片时抛异常。 */
     public String complete(String userId, String uploadId) throws IOException {
         UploadSession session = require(userId, uploadId);
         synchronized (session.getReceived()) {
@@ -65,8 +88,8 @@ public class UploadService {
                 if (!session.getReceived().get(i)) throw new IllegalArgumentException("分片 " + i + " 尚未上传");
             }
         }
-        Path target = root.resolve(uploadId + "-" + safeName(session.getFilename()));
-        try (var out = Files.newOutputStream(target)) {
+        Path merged = root.resolve(uploadId + ".merged");
+        try (var out = Files.newOutputStream(merged)) {
             for (int i = 0; i < session.getTotalChunks(); i++) {
                 Files.copy(root.resolve(uploadId + ".part" + i), out);
             }
@@ -74,19 +97,73 @@ public class UploadService {
         for (int i = 0; i < session.getTotalChunks(); i++) {
             Files.deleteIfExists(root.resolve(uploadId + ".part" + i));
         }
-        session.setFinalPath(target.toAbsolutePath().toString());
-        return session.getFinalPath();
+        String key = "attachments/" + safeId(userId) + "/" + uploadId + "-" + safeName(session.getFilename());
+        String objectKey = storage.put(key, Files.readAllBytes(merged), session.getContentType());
+        Files.deleteIfExists(merged);
+        session.setObjectKey(objectKey);
+        session.setFinalPath(objectKey);
+        return objectKey;
     }
 
-    /** 读取合并后的文件字节（供 AI OCR/ASR 复用）。 */
+    /** 读取合并后的文件字节（供 AI OCR/ASR 与全量导出复用）。 */
     public byte[] readMerged(String userId, String uploadId) throws IOException {
         UploadSession session = require(userId, uploadId);
+        if (session.getObjectKey() != null) return storage.get(session.getObjectKey());
         if (session.getFinalPath() == null) throw new IllegalArgumentException("上传尚未完成合并");
         return Files.readAllBytes(Paths.get(session.getFinalPath()));
     }
 
     public UploadSession get(String userId, String uploadId) {
         return require(userId, uploadId);
+    }
+
+    /** 列出当前用户的全部附件（含重启后对象存储中的历史文件）。 */
+    public java.util.List<AttachmentView> listAttachments(String userId) {
+        Map<String, AttachmentView> result = new LinkedHashMap<>();
+        String prefix = "attachments/" + safeId(userId) + "/";
+        for (String key : storage.listKeys()) {
+            if (!key.startsWith(prefix)) continue;
+            String name = key.substring(prefix.length());
+            String id = name.contains("-") ? name.substring(0, name.indexOf('-')) : name;
+            AttachmentView view = new AttachmentView();
+            view.setId(id);
+            view.setFilename(name.contains("-") ? name.substring(name.indexOf('-') + 1) : name);
+            view.setObjectKey(storage.isRemote() ? "s3://" + key : "local://" + key);
+            view.setUrl("/api/upload/" + id + "/file");
+            result.put(id, view);
+        }
+        for (UploadSession session : sessions.values()) {
+            if (!userId.equals(session.getUserId()) || session.getObjectKey() == null) continue;
+            AttachmentView view = result.getOrDefault(session.getUploadId(), new AttachmentView());
+            view.setId(session.getUploadId());
+            view.setFilename(session.getFilename());
+            view.setContentType(session.getContentType());
+            view.setSize(session.getSize());
+            view.setObjectKey(session.getObjectKey());
+            view.setUrl("/api/upload/" + session.getUploadId() + "/file");
+            view.setCreatedAt(session.getCreatedAt());
+            result.put(session.getUploadId(), view);
+        }
+        return new ArrayList<>(result.values()).stream()
+                .sorted(Comparator.comparing(AttachmentView::getCreatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
+    /** 按 uploadId 或对象键读取当前用户的附件字节。 */
+    public byte[] readAttachment(String userId, String identifier) throws IOException {
+        AttachmentView view = listAttachments(userId).stream()
+                .filter(a -> a.getId().equals(identifier) || identifier.equals(a.getObjectKey()))
+                .findFirst().orElse(null);
+        if (view == null) throw new IllegalArgumentException("附件不存在或无权访问");
+        return storage.get(view.getObjectKey());
+    }
+
+    public String attachmentContentType(String userId, String identifier) {
+        return listAttachments(userId).stream()
+                .filter(a -> a.getId().equals(identifier) || identifier.equals(a.getObjectKey()))
+                .map(AttachmentView::getContentType)
+                .findFirst().orElse("application/octet-stream");
     }
 
     private UploadSession require(String userId, String uploadId) {
@@ -97,5 +174,9 @@ public class UploadService {
 
     private static String safeName(String filename) {
         return filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    private static String safeId(String userId) {
+        return userId.replaceAll("[^a-zA-Z0-9_-]", "_");
     }
 }

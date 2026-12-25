@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.vaultflow.dto.NoteDto;
+import com.vaultflow.entitlement.EntitlementException;
+import com.vaultflow.entitlement.EntitlementService;
 import com.vaultflow.entity.Note;
 import com.vaultflow.knowledge.KnowledgeDto;
 import com.vaultflow.knowledge.KnowledgeService;
@@ -30,11 +32,14 @@ public class McpService {
     private final ObjectMapper mapper;
     private final NoteService noteService;
     private final KnowledgeService knowledgeService;
+    private final EntitlementService entitlementService;
 
-    public McpService(ObjectMapper mapper, NoteService noteService, KnowledgeService knowledgeService) {
+    public McpService(ObjectMapper mapper, NoteService noteService, KnowledgeService knowledgeService,
+                      EntitlementService entitlementService) {
         this.mapper = mapper;
         this.noteService = noteService;
         this.knowledgeService = knowledgeService;
+        this.entitlementService = entitlementService;
     }
 
     public static boolean isWriteTool(String name) {
@@ -100,6 +105,8 @@ public class McpService {
         try {
             item.put("text", execute(userId, name, safeArgs));
             result.put("isError", false);
+        } catch (EntitlementException e) {
+            throw e;
         } catch (Exception e) {
             item.put("text", "工具调用失败：" + e.getMessage());
             result.put("isError", true);
@@ -108,6 +115,7 @@ public class McpService {
     }
 
     private String execute(String userId, String name, JsonNode args) {
+        entitlementService.requireAdvancedTool(userId, name);
         return switch (name) {
             case "search_notes" -> searchNotes(userId, text(args, "query"));
             case "list_notes" -> listNotes(userId, args);

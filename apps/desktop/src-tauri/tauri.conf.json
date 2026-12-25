@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VaultFlow",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "identifier": "com.vaultflow.notes",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -16,7 +16,15 @@
       "height": 800,
       "additionalBrowserArgs": "--no-sandbox --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required"
     }],
-    "security": { "csp": null }
+    "security": { "csp": null },
+    "plugins": {
+      "updater": {
+        "active": true,
+        "endpoints": ["https://github.com/shmilylyp/VaultFlow/releases/latest/download/latest.json"],
+        "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ4NUI3NjVFREM4QTc0NzgKUldSNGRJcmNYblpiU0ZNRTd4WjhKd0JkVjVyelY2U1RCNnpoTjMzVjJrL1o1ckpKK3FYQ2p5bUQK",
+        "dialog": true
+      }
+    }
   },
   "bundle": {
     "active": true,

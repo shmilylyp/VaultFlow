@@ -55,3 +55,9 @@
 - 现象：1.0.1 安装包在本机 Windows + WebView2 159 下启动白屏、点关闭无响应；CDP 诊断显示 `url` 为空且 renderer 进程未创建（Browser 进程响应，DOM/Runtime 无响应）。
 - 根因：当前环境 WebView2 renderer 沙箱无法启动；加 `--no-sandbox` 后 renderer 正常创建，页面渲染完整且窗口可正常关闭。
 - 修复：`tauri.conf.json` 的 `app.windows[0].additionalBrowserArgs` 加入 `--no-sandbox`（保留 wry 默认 `--disable-features` 与 `--autoplay-policy`）；`AuthView.vue` 版本号改为读取 `__VAULTFLOW_VERSION__`，全仓版本升至 `1.0.2`。
+
+## v1.1.0 授权权益、零配置开箱与数据保障（2026-12-25）
+- 授权与权益：`t_user` 增补 `plan_type/expire_at/quota`；`EntitlementInterceptor` 统一拦截非 Pro 的多源同步适配器切换/配置/诊断，`McpService` 按工具名拦截高级工具；`com.vaultflow.license` 提供兑换码批量生成/导入（SHA-256 摘要）、设备指纹绑定（Pro 默认 3 台）、解绑、RSA-2048 签名激活凭证与客户端 30 天离线宽限验签；管理员邮箱由 `APP_ADMIN_EMAILS` 注入，配套 `scripts/license-keys.mjs`。
+- 零配置与运维：桌面端首次启动三选项引导（纯本地 / License 或自部署 / 官方云端）；Tauri 2 updater 插件 + 公钥内置 + CI 签名配置 + 桌面端一键更新；后端数据源切 PostgreSQL/MySQL 可配（新增 `db/postgresql-schema.sql`、`db/mysql-schema.sql` 与 `scripts/generate-db-ddl.mjs`）；附件切换 S3 兼容对象存储（`ObjectStorageService`，LOCAL 默认）。
+- 数据保障：一键全量导出（标准 Markdown 文件夹 + 附件 + README/manifest ZIP，桌面本地与 `/api/export/full` 双通道）；脱敏诊断日志（前端环形缓冲 + 一键复制 + 可选匿名上报，服务端二次脱敏落 `t_diagnostic_log`）。
+- 验证：`pnpm regression`（含新契约检查）、JDK21 `mvn clean package`、端到端 API 实测通过；文档 `docs/ENTITLEMENT_AND_OPERATIONS.md`。

@@ -15,6 +15,12 @@ public class User {
     private String passwordHash;
     private String email;
     private String plan;
+    @TableField("plan_type")
+    private String planType;
+    @TableField("expire_at")
+    private LocalDateTime expireAt;
+    /** 权益配额：允许绑定的桌面端数量（Pro 默认 3） */
+    private Integer quota;
     @TableField("quota_used")
     private Long quotaUsed;
     @TableField("quota_total")
