@@ -20,10 +20,10 @@ function frontmatter(note: Note, folderPath: string): string {
   return lines.join('\n');
 }
 
-function rewriteAttachments(markdown: string, attachmentMap: Map<string, string>): string {
+function rewriteAttachments(markdown: string, attachmentMap: Map<string, string>, depth: number): string {
   return (markdown || '').replace(
     /(?:https?:\/\/[^\s"'()]+)?\/api\/upload\/([A-Za-z0-9]+)\/file/g,
-    (_, id: string) => `../attachments/${id}-${attachmentMap.get(id) || 'file'}`,
+    (original, id: string) => attachmentMap.has(id) ? `${'../'.repeat(depth)}attachments/${id}-${encodeURIComponent(attachmentMap.get(id)!)}` : original,
   );
 }
 
@@ -35,23 +35,23 @@ export function buildFullBackupFiles(
 ): VirtualFile[] {
   const active = notes.filter((n) => !n.isDeleted);
   const attachmentMap = new Map<string, string>();
-  for (const a of attachments) attachmentMap.set(a.id, safeFileName(a.filename));
+  for (const a of attachments) if (blobs.has(a.id)) attachmentMap.set(a.id, safeFileName(a.filename));
 
   const files: VirtualFile[] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(['readme.md']);
   for (const note of active) {
     const folder = note.folderId ? folderPaths[note.folderId] || '' : '';
-    const dirs = folder.split('/').map((s) => safeFileName(s.trim())).filter(Boolean).join('/');
+    const dirs = folder.split('/').map((s) => s.trim()).filter(Boolean).map(safeFileName).join('/');
     const base = safeFileName(note.title);
     let name = `${base}.md`;
     let index = 2;
-    while (used.has(`${dirs}/${name}`.toLowerCase())) {
+    while (used.has((dirs ? `${dirs}/${name}` : name).toLowerCase())) {
       name = `${base}-${index}.md`;
       index += 1;
     }
     const path = dirs ? `${dirs}/${name}` : name;
     used.add(path.toLowerCase());
-    const body = rewriteAttachments(note.contentMd || '', attachmentMap);
+    const body = rewriteAttachments(note.contentMd || '', attachmentMap, dirs ? dirs.split('/').length : 0);
     files.push({ path, content: `${frontmatter(note, folder)}${body}` });
   }
 
@@ -65,6 +65,7 @@ export function buildFullBackupFiles(
     });
   }
 
+  const missing = attachments.filter((a) => !blobs.has(a.id)).map((a) => a.filename);
   const stamp = new Date().toISOString();
   const readme = [
     '# VaultFlow 全量备份',
@@ -73,6 +74,7 @@ export function buildFullBackupFiles(
     `- 笔记：${active.length} 篇（标准 Markdown + YAML 元数据）`,
     `- 附件：${files.filter((f) => f.path.startsWith('attachments/')).length} 个`,
     '',
+    ...(missing.length ? [`- 未备份附件：${missing.join('、')}`, ''] : []),
     '所有文件均为开放格式，可直接导入 Obsidian / Typora / Joplin / VS Code 等任意工具。',
     '',
   ].join('\n');
@@ -85,6 +87,7 @@ export function buildFullBackupFiles(
       noteCount: active.length,
       attachmentCount: files.filter((f) => f.path.startsWith('attachments/')).length,
       format: 'markdown-folder-zip',
+      missingAttachments: missing,
     }, null, 2)}\n`,
   });
   return files;
@@ -114,6 +117,7 @@ export async function runFullBackup(notes: Note[], folderPaths: Record<string, s
   } catch {
     warning = '（后端未连接，仅打包本地笔记）';
   }
+  if (attachments.length > blobs.size) warning += `（${attachments.length - blobs.size} 个附件下载失败，备份不完整）`;
   const files = buildFullBackupFiles(active, folderPaths, attachments, blobs);
   const name = stampName();
   downloadBlob(createZip(files), name);

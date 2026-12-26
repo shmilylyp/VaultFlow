@@ -1,7 +1,6 @@
 name: Desktop Installer Release
 
 on:
-  workflow_dispatch:
   push:
     tags:
       - 'v*'
@@ -20,10 +19,10 @@ jobs:
             args: '--bundles nsis'
           - platform: macos-latest
             name: macOS-ARM64
-            args: '--bundles dmg --target aarch64-apple-darwin'
+            args: '--bundles dmg,app --target aarch64-apple-darwin'
           - platform: macos-latest
             name: macOS-x64
-            args: '--bundles dmg --target x86_64-apple-darwin'
+            args: '--bundles dmg,app --target x86_64-apple-darwin'
     runs-on: ${{ matrix.platform }}
 
     steps:
@@ -92,6 +91,12 @@ jobs:
             "
           fi
 
+      - name: Configure public update endpoint
+        shell: bash
+        env:
+          VAULTFLOW_UPDATE_BASE_URL: ${{ vars.VAULTFLOW_UPDATE_BASE_URL }}
+        run: node scripts/configure-updater.mjs
+
       - name: Build installer
         uses: tauri-apps/tauri-action@v1
         env:
@@ -107,12 +112,26 @@ jobs:
             - Windows：下载 `VaultFlow_*_x64-setup.exe` 双击安装。
             - macOS：下载对应架构 `.dmg` 拖拽安装（Apple Silicon 选 aarch64，Intel 选 x64）。
 
-            **未签名拦截绕过（未购置 Apple Developer / Windows EV 证书时）**
-            - Windows：SmartScreen 提示「未知发布者」时点「更多信息 → 仍要运行」；若被策略拦截，可在 PowerShell 执行 `Unblock-File .\VaultFlow_*_x64-setup.exe`。
-            - macOS：提示「无法打开，因为来自身份不明的开发者」时到「系统设置 → 隐私与安全性 → 仍要打开」；或执行 `xattr -cr "/Applications/VaultFlow.app"`。
-            - 证书注入步骤见 [代码签名指南](https://github.com/shmilylyp/VaultFlow/blob/main/docs/CODE_SIGNING.md)；未配置 Secrets 时 CI 仍可正常打包，不阻断发版。
+            **代码签名**：未配置证书时，安装包可能被系统拦截。正式分发前应完成平台签名和公证，不建议关闭系统保护。
 
             **自部署**：单机 Docker Compose 默认 8090 + `vaultflow-data` 卷，环境变量仅从 `.env` 注入，见 [部署手册](https://github.com/shmilylyp/VaultFlow/blob/main/docs/DEPLOYMENT.md)。
           releaseDraft: false
           prerelease: false
+          releaseAssetNamePattern: 'VaultFlow_[version]_[arch][setup][ext]'
+          uploadUpdaterJson: false
           args: ${{ matrix.args }}
+
+  updater-manifest:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate complete signed updater manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VAULTFLOW_UPDATE_BASE_URL: ${{ vars.VAULTFLOW_UPDATE_BASE_URL }}
+        run: |
+          mkdir update-assets
+          gh release download "${GITHUB_REF_NAME}" --dir update-assets
+          node scripts/build-updater-manifest.mjs update-assets "${GITHUB_REF_NAME}"
+          gh release upload "${GITHUB_REF_NAME}" update-assets/latest.json --clobber

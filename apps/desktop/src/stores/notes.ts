@@ -280,6 +280,20 @@ function upsertFromSync(note: Note): void {
   }
 }
 
+function restoreImportedNote(note: Note): void {
+  let parentId: string | null = null;
+  const segments = (note.folderId ?? '').split('/').map((part) => part.trim()).filter(Boolean);
+  let id = '';
+  for (const segment of segments) {
+    id = id ? id + '/' + segment : segment;
+    if (!folders.value.some((folder) => folder.id === id)) {
+      folders.value.push({ id, name: segment, parentId, createdAt: new Date().toISOString() });
+    }
+    parentId = id;
+  }
+  upsertFromSync({ ...note, folderId: parentId ?? INBOX_ID });
+}
+
 function markDeletedFromSync(id: string, updatedAt: string): void {
   const note = notes.value.find((item) => item.id === id);
   if (!note) return;
@@ -333,6 +347,7 @@ export function useNoteStore() {
     removeTag,
     deleteNote,
     upsertFromSync,
+    restoreImportedNote,
     markDeletedFromSync,
     createFolder,
     deleteFolder,

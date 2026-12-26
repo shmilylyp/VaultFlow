@@ -653,6 +653,7 @@ export interface ImportPreview {
 }
 
 export interface ImportCommitResult {
+  noteIds?: string[];
   source: string;
   imported: number;
   attachments: number;

@@ -14,7 +14,7 @@
       "title": "VaultFlow · 笔记工作台",
       "width": 1200,
       "height": 800,
-      "additionalBrowserArgs": "--no-sandbox --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required"
+      "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI --autoplay-policy=no-user-gesture-required"
     }],
     "security": { "csp": null }
   },

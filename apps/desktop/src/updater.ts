@@ -14,6 +14,7 @@ export function isTauriRuntime(): boolean {
 /** 不吞异常：由调用方展示检查失败与重试入口。 */
 export async function checkTauriUpdate(): Promise<TauriUpdate | null> {
   if (!isTauriRuntime()) return null;
+  if (!import.meta.env.VITE_UPDATE_MANIFEST_URL) return null;
   const { check } = await import('@tauri-apps/plugin-updater');
   const update = await check();
   if (!update) return null;

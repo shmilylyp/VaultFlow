@@ -239,6 +239,7 @@ await check('授权权益、License 与数据保障契约', () => {
   const conf = JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json'));
   assert(conf.plugins?.updater?.active === true && conf.plugins.updater.pubkey.length > 40, 'Tauri updater 未启用');
   assert(conf.bundle?.createUpdaterArtifacts === true, 'Tauri 未生成 updater 签名产物');
+  assert(!JSON.stringify(conf.app.windows).includes('--no-sandbox') && !JSON.stringify(conf.app.windows).includes('msSmartScreenProtection'), 'WebView2 安全隔离不得默认关闭');
   const caps = JSON.parse(read('apps/desktop/src-tauri/capabilities/default.json'));
   assert(caps.permissions?.includes('updater:default'), 'Tauri capabilities 缺少 updater:default 权限');
   const onboarding = read('apps/desktop/src/components/OnboardingView.vue');
@@ -378,8 +379,8 @@ await check('免费三档放量与脱敏遥测契约', () => {
   const launch = read('docs/LAUNCH_KIT.md');
   assert(launch.includes('首发帖') && launch.includes('领码问卷草案'), '缺少首发素材与问卷草案');
   const ci = read('.github/workflows/desktop-release.yml');
-  assert(ci.includes('仍要运行') && ci.includes('仍要打开') && ci.includes('CODE_SIGNING.md'),
-          'Release 说明未附未签名拦截绕过步骤');
+  assert(ci.includes('正式分发前应完成平台签名和公证') && !ci.includes('Unblock-File'),
+          'Release 说明应保留系统安装保护');
   const compose = read('docker-compose.yml');
   assert(compose.includes('8090}:8090') && compose.includes('vaultflow-data:/data/vaultflow'),
           'Compose 8090 或数据卷挂载变更');
