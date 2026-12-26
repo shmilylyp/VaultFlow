@@ -8,13 +8,14 @@ import LicensePanel from './LicensePanel.vue';
 import ImportPanel from './ImportPanel.vue';
 import TopupPanel from './TopupPanel.vue';
 import OpsPanel from './OpsPanel.vue';
+import WritingCoinsSettings from './WritingCoinsSettings.vue';
 import { useSyncStore } from '../stores/sync';
 import { useAiStore } from '../stores/ai';
 import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
 import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
 
 export type SettingsSection =
-  | 'profile' | 'privacy' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance';
+  | 'profile' | 'privacy' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance' | 'writing-coins';
 
 export type SettingsLayout = {
   railCollapsed: boolean;
@@ -73,6 +74,7 @@ const sections: SettingsNavItem[] = [
   { key: 'agent', label: 'Agent 与计费', en: 'AGENT', group: 'intelligence', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
   { key: 'billing', label: '额度与加油包', en: 'QUOTA', group: 'intelligence', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
   { key: 'external', label: '外部 AI 接入', en: 'CONNECT', group: 'intelligence', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
+  { key: 'writing-coins', label: '写作反馈', en: 'WRITING', group: 'system', icon: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v8M7 8h6M7 12h6' },
   { key: 'appearance', label: '界面与服务', en: 'SYSTEM', group: 'system', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
   { key: 'ops', label: '管理后台', en: 'OPS', group: 'system', icon: 'M3.5 16.5h13M5 13l3-3 2.5 2 4-5' },
 ];
@@ -904,6 +906,11 @@ function onSyncChanged(): void {
               @notify="emit('notify', $event)"
               @export-request="emit('open-export')"
             />
+          </div>
+
+          <div v-else-if="active === 'writing-coins'" class="settings-pane">
+            <div class="pane-head"><div><h3>写作反馈</h3><p>按自己的节奏记录，选择适合的反馈方式。</p></div></div>
+            <WritingCoinsSettings />
           </div>
 
           <!-- 界面与服务 -->
