@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import type { Folder, Note } from '@vaultflow/shared-types';
+import { useWritingCoins } from './writingCoins';
 
 /**
  * 桌面端本地优先笔记仓库（第 2 周）。
@@ -102,6 +103,7 @@ function initialNotes(): Note[] {
 }
 
 const notes = ref<Note[]>(initialNotes());
+const writingCoins = useWritingCoins();
 const folders = ref<Folder[]>(initialFolders());
 const selectedNoteId = ref<string | null>(notes.value[0]?.id ?? null);
 const selectedFolderId = ref<string | null>(null);
@@ -262,6 +264,7 @@ function deleteNote(id: string): void {
   const note = notes.value.find((item) => item.id === id);
   if (!note) return;
   note.isDeleted = true;
+  writingCoins.removeNote(id);
   touch(note);
   if (selectedNoteId.value === id) {
     selectedNoteId.value = filteredNotes.value[0]?.id ?? null;
@@ -276,6 +279,8 @@ function upsertFromSync(note: Note): void {
     return;
   }
   if (note.updatedAt >= notes.value[index].updatedAt) {
+    if (note.isDeleted) writingCoins.removeNote(note.id);
+    else writingCoins.reconcileRemoteNote(note.id, note.contentMd);
     notes.value[index] = { ...note };
   }
 }
@@ -298,6 +303,7 @@ function markDeletedFromSync(id: string, updatedAt: string): void {
   const note = notes.value.find((item) => item.id === id);
   if (!note) return;
   note.isDeleted = true;
+  writingCoins.removeNote(id);
   note.updatedAt = updatedAt;
 }
 

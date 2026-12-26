@@ -1,0 +1,115 @@
+name: Desktop Candidate Validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/release-reliability'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows-x64
+            arch: x64
+            args: '--bundles nsis'
+          - runner: macos-latest
+            platform: macos-arm64
+            arch: aarch64
+            target: aarch64-apple-darwin
+            args: '--bundles dmg,app --target aarch64-apple-darwin'
+          - runner: macos-latest
+            platform: macos-x64
+            arch: x64
+            target: x86_64-apple-darwin
+            args: '--bundles dmg,app --target x86_64-apple-darwin'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './apps/desktop/src-tauri -> target'
+      - run: pnpm install --frozen-lockfile
+
+      - name: Validate WebView2 configuration and signing prerequisites
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e 'const c=require("./apps/desktop/src-tauri/tauri.conf.json");for(const w of c.app.windows){if(/--no-sandbox|msSmartScreenProtection/i.test(w.additionalBrowserArgs||""))throw Error("WebView2 安全配置未恢复");}'
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY 未配置，签名候选构建无法验收"
+            exit 1
+          fi
+
+      - name: Build signed native candidate (no Release)
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm --filter @vaultflow/desktop exec tauri build --ci ${{ matrix.args }}
+
+      - name: Check archive and updater signature
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCHITECTURE: ${{ matrix.arch }}
+        run: node scripts/stage-native-candidate.mjs
+
+      - name: Windows install and sandboxed startup smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows-desktop-smoke.ps1
+
+      - name: Upload native candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-candidate-${{ matrix.platform }}
+          path: candidate/
+          if-no-files-found: warn
+          retention-days: 3
+
+  verify:
+    needs: candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-candidate-*
+          merge-multiple: true
+          path: candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify three actual updater files and signatures
+        shell: bash
+        env:
+          VAULTFLOW_UPDATE_BASE_URL: https://candidate.invalid/updates
+        run: |
+          VERSION=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+          node scripts/build-updater-manifest.mjs candidate "v$VERSION"
+          node -e 'const p=require("./candidate/latest.json").platforms;for(const k of ["windows-x86_64","darwin-aarch64","darwin-x86_64"]){if(!p[k]?.signature||!p[k]?.url)throw Error(k+" missing");}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-candidate-updater-manifest
+          path: candidate/latest.json
+          retention-days: 3

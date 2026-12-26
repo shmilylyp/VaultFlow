@@ -4,6 +4,8 @@ import FolderTree from './components/FolderTree.vue';
 import NoteList from './components/NoteList.vue';
 import TagBar from './components/TagBar.vue';
 import MarkdownEditor from './components/MarkdownEditor.vue';
+import WritingCoinsBar from './components/WritingCoinsBar.vue';
+import { useWritingCoins } from './stores/writingCoins';
 import AiPanel from './components/AiPanel.vue';
 import PublishPanel from './components/PublishPanel.vue';
 import AuthView from './components/AuthView.vue';
@@ -74,6 +76,8 @@ const shareApi = new ApiClient({
   baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
+
+const { recordEdit } = useWritingCoins();
 
 const {
   folders,
@@ -401,10 +405,11 @@ function handleTitleInput(event: Event): void {
 }
 
 function handleContent(value: string): void {
-  if (selectedNote.value) {
-    updateContent(selectedNote.value.id, value);
-    schedulePush(selectedNote.value.id);
-  }
+  const note = selectedNote.value;
+  if (!note) return;
+  recordEdit(note.id, note.contentMd, value);
+  updateContent(note.id, value);
+  schedulePush(note.id);
 }
 
 function handleAddTag(): void {
@@ -900,6 +905,7 @@ onBeforeUnmount(() => {
                 @update:content="handleContent"
                 @save="flush"
               />
+              <WritingCoinsBar @settings="openSettings('writing-coins')" />
             </template>
             <div v-else class="empty-editor">
               <p>还没有笔记，或者当前筛选条件下没有内容。</p>
