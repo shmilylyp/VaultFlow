@@ -173,10 +173,13 @@ try {
 
     $confirmed = $false
     $cdpLog = Join-Path $diagnostics 'webview-cdp.log'
-    $ErrorActionPreference = 'Continue'
-    node scripts/assert-webview-ready.mjs $port 2>&1 | Tee-Object -FilePath $cdpLog
-    $cdpResult = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
+    $cdpErrorLog = Join-Path $diagnostics 'webview-cdp-error.log'
+    # 探针的退出码交给后续实际页面断言处理，避免污染 CI 包装器的 LASTEXITCODE。
+    $probe = Start-Process -FilePath 'node' -ArgumentList 'scripts/assert-webview-ready.mjs', "$port" `
+        -RedirectStandardOutput $cdpLog -RedirectStandardError $cdpErrorLog -Wait -PassThru -NoNewWindow
+    $cdpResult = $probe.ExitCode
+    Get-Content $cdpLog | Write-Host
+    Get-Content $cdpErrorLog | Write-Host
     Write-Host "CDP 验证退出码：$cdpResult"
     $debugOwner = @(Get-WebViewTree $app.Id | Where-Object { $_.CommandLine -match "--remote-debugging-port=$port" })
     if ($cdpResult -eq 0 -and $debugOwner.Count -gt 0) {
