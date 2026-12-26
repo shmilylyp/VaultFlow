@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,29 +49,35 @@ public class FullExportService {
         }
 
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        Set<String> used = new HashSet<>();
+        Set<String> used = new HashSet<>(Set.of("readme.md"));
+        List<String> missing = new ArrayList<>();
+        Map<String, byte[]> available = new LinkedHashMap<>();
+        for (UploadService.AttachmentView a : attachments) {
+            try {
+                available.put(a.getId(), uploadService.readAttachment(userId, a.getId()));
+            } catch (Exception e) {
+                missing.add(a.getFilename());
+                attachmentPaths.remove(a.getId());
+            }
+        }
         try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
             for (Note note : notes) {
-                String dir = note.getFolderId() == null ? "" : safeFileName(note.getFolderId()) + "/";
+                String dir = note.getFolderId() == null ? "" : java.util.Arrays.stream(note.getFolderId().split("/")).map(FullExportService::safeFileName).collect(java.util.stream.Collectors.joining("/")) + "/";
                 String filename = unique(used, dir + safeFileName(note.getTitle()) + ".md");
-                String content = rewriteAttachments(note.getContentMd(), attachmentPaths);
+                String content = rewriteAttachments(note.getContentMd(), attachmentPaths, (int) dir.chars().filter(c -> c == '/').count());
                 String markdown = frontmatter(note) + content;
                 put(zip, filename, markdown.getBytes(StandardCharsets.UTF_8));
             }
             int writtenAttachments = 0;
-            for (UploadService.AttachmentView a : attachments) {
-                try {
-                    byte[] bytes = uploadService.readAttachment(userId, a.getId());
-                    put(zip, "attachments/" + a.getId() + "-" + attachmentPaths.get(a.getId()), bytes);
-                    writtenAttachments++;
-                } catch (Exception ignored) {
-                    // 单个附件损坏不阻断整体导出
-                }
+            for (var entry : available.entrySet()) {
+                put(zip, "attachments/" + entry.getKey() + "-" + attachmentPaths.get(entry.getKey()), entry.getValue());
+                writtenAttachments++;
             }
             String readme = "# VaultFlow 全量备份\n\n"
                     + "- 导出时间：" + LocalDateTime.now() + "\n"
                     + "- 笔记本：" + notes.size() + " 篇（标准 Markdown + YAML 元数据）\n"
                     + "- 附件：" + writtenAttachments + " 个，位于 `attachments/`\n\n"
+                    + (missing.isEmpty() ? "" : "- 未备份附件：" + String.join("、", missing) + "\n\n")
                     + "所有文件均为开放格式，可直接拷贝到 Obsidian / Typora / VS Code 等任意工具使用。\n";
             put(zip, "README.md", readme.getBytes(StandardCharsets.UTF_8));
             Map<String, Object> manifest = new HashMap<>();
@@ -79,6 +86,7 @@ public class FullExportService {
             manifest.put("noteCount", notes.size());
             manifest.put("attachmentCount", writtenAttachments);
             manifest.put("format", "markdown-folder-zip");
+            manifest.put("missingAttachments", missing);
             put(zip, "manifest.json", mapper.writeValueAsBytes(manifest));
         }
         return buffer.toByteArray();
@@ -113,18 +121,17 @@ public class FullExportService {
     }
 
     /** 将服务端附件 URL 改写为相对路径，导出后离线可打开。 */
-    private static String rewriteAttachments(String markdown, Map<String, String> attachmentPaths) {
+    private static String rewriteAttachments(String markdown, Map<String, String> attachmentPaths, int depth) {
         if (markdown == null || markdown.isBlank()) return "";
-        String result = java.util.regex.Pattern.compile("https?://[^\"'\\s)]+/api/upload/([A-Za-z0-9]+)/file")
+        return java.util.regex.Pattern.compile("(?:https?://[^\\s\"'()]+)?/api/upload/([A-Za-z0-9]+)/file")
                 .matcher(markdown)
-                .replaceAll(m -> relativeAttachment(m.group(1), attachmentPaths));
-        return java.util.regex.Pattern.compile("(?<!/)/api/upload/([A-Za-z0-9]+)/file")
-                .matcher(result)
-                .replaceAll(m -> relativeAttachment(m.group(1), attachmentPaths));
+                .replaceAll(m -> java.util.regex.Matcher.quoteReplacement(relativeAttachment(m.group(0), m.group(1), attachmentPaths, depth)));
     }
 
-    private static String relativeAttachment(String id, Map<String, String> attachmentPaths) {
-        return "../attachments/" + id + "-" + attachmentPaths.getOrDefault(id, "file");
+    private static String relativeAttachment(String original, String id, Map<String, String> attachmentPaths, int depth) {
+        if (!attachmentPaths.containsKey(id)) return original;
+        return "../".repeat(depth) + "attachments/" + id + "-"
+                + java.net.URLEncoder.encode(attachmentPaths.get(id), StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static String unique(Set<String> used, String path) {

@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import type { ImportCommitResult, ImportPreview } from '@vaultflow/shared-types';
+import { useNoteStore } from '../stores/notes';
 import { getApiBaseUrl } from '../apiBase';
 
 const emit = defineEmits<{ notify: [message: string]; imported: [] }>();
@@ -11,6 +12,7 @@ const api = new ApiClient({
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
 
+const noteStore = useNoteStore();
 const source = ref('');
 const file = ref<File | null>(null);
 const preview = ref<ImportPreview | null>(null);
@@ -45,6 +47,8 @@ async function doCommit(): Promise<void> {
   error.value = '';
   try {
     result.value = await api.importCommit(file.value, file.value.name, source.value || undefined);
+    for (const id of result.value.noteIds ?? []) noteStore.restoreImportedNote(await api.getNote(id));
+    noteStore.flush();
     emit('notify', `导入完成：${result.value.imported} 篇笔记、${result.value.attachments} 个附件`);
     emit('imported');
   } catch (e) {

@@ -54,9 +54,10 @@ public class ImportService {
         private int attachments;
         private int skipped;
         private List<String> titles = new ArrayList<>();
+        private List<String> noteIds = new ArrayList<>();
     }
 
-    private record ParsedNote(String title, String contentMd, String folderId, String tags) {}
+    private record ParsedNote(String title, String contentMd, String folderId, String tags, String archivePath) {}
     private record Parsed(byte[] zip, String source, List<ParsedNote> notes,
                           Map<String, byte[]> attachments, int skipped) {}
 
@@ -90,11 +91,12 @@ public class ImportService {
         for (ParsedNote note : parsed.notes()) {
             NoteDto.CreateReq req = new NoteDto.CreateReq();
             req.setTitle(note.title());
-            req.setContentMd(rewriteObsidianAttachments(note.contentMd(), attachmentUrls));
+            req.setContentMd(rewriteMarkdownAttachments(rewriteObsidianAttachments(note.contentMd(), attachmentUrls), note.archivePath(), attachmentUrls));
             req.setFolderId(note.folderId());
             req.setTags(note.tags());
             Note created = noteService.create(userId, req);
             result.setImported(result.getImported() + 1);
+            result.getNoteIds().add(created.getId());
             if (result.getTitles().size() < 30) result.getTitles().add(created.getTitle());
         }
         return result;
@@ -119,7 +121,8 @@ public class ImportService {
                 zis.closeEntry();
             }
         }
-        String source = detectSource(files, sourceHint);
+        boolean ownBackup = isVaultFlowBackup(files);
+        String source = ownBackup ? "MARKDOWN" : detectSource(files, sourceHint);
         List<ParsedNote> notes = new ArrayList<>();
         int skipped = 0;
         Map<String, byte[]> attachments = new LinkedHashMap<>();
@@ -127,8 +130,9 @@ public class ImportService {
         for (var item : files.entrySet()) {
             String name = item.getKey();
             byte[] data = item.getValue();
+            if (ownBackup && (name.equals("README.md") || name.equals("manifest.json"))) continue;
             if (name.toLowerCase(Locale.ROOT).endsWith(".md")) {
-                ParsedNote note = parseMarkdown(name, new String(data, StandardCharsets.UTF_8), source);
+                ParsedNote note = parseMarkdown(name, new String(data, StandardCharsets.UTF_8), source, ownBackup);
                 if (note != null) notes.add(note);
                 else skipped++;
             } else if ("FLOMO".equals(source) && (name.toLowerCase(Locale.ROOT).endsWith(".html")
@@ -139,6 +143,60 @@ public class ImportService {
             }
         }
         return new Parsed(zip, source, notes, attachments, skipped);
+    }
+
+    private static boolean isVaultFlowBackup(Map<String, byte[]> files) {
+        byte[] manifest = files.get("manifest.json");
+        if (manifest == null) return false;
+        try {
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(manifest);
+            return "VaultFlow".equals(node.path("product").asText())
+                    && "markdown-folder-zip".equals(node.path("format").asText());
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    private static String ownTitle(String content, String fallback) {
+        if (!content.startsWith("---\n")) return fallback;
+        int end = content.indexOf("\n---\n", 4);
+        if (end < 0) return fallback;
+        for (String line : content.substring(4, end).lines().toList()) {
+            if (!line.startsWith("title: ")) continue;
+            try {
+                return new com.fasterxml.jackson.databind.ObjectMapper().readValue(line.substring(7), String.class);
+            } catch (IOException e) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static String stripFrontmatter(String content) {
+        if (!content.startsWith("---\n")) return content;
+        int end = content.indexOf("\n---\n", 4);
+        return end < 0 ? content : content.substring(end + 5).replaceFirst("^\n", "");
+    }
+
+    private static String rewriteMarkdownAttachments(String markdown, String path, Map<String, String> urls) {
+        if (markdown == null || urls.isEmpty()) return markdown;
+        int slash = path.lastIndexOf('/');
+        String dir = slash < 0 ? "" : path.substring(0, slash + 1);
+        return java.util.regex.Pattern.compile("(\\!?\\[[^\\]\\n]*\\]\\()(<[^>\\n]+>|[^)\\n]+)(\\))").matcher(markdown)
+                .replaceAll(m -> {
+                    String raw = m.group(2);
+                    if (raw.startsWith("<") && raw.endsWith(">")) raw = raw.substring(1, raw.length() - 1);
+                    String key;
+                    try {
+                        String decoded = java.net.URLDecoder.decode(raw.replace("+", "%2B"), StandardCharsets.UTF_8);
+                        if (decoded.contains(":") || decoded.startsWith("/")) return java.util.regex.Matcher.quoteReplacement(m.group());
+                        key = java.nio.file.Path.of(dir + decoded).normalize().toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+                    } catch (IllegalArgumentException e) {
+                        return java.util.regex.Matcher.quoteReplacement(m.group());
+                    }
+                    String url = urls.get(key);
+                    return java.util.regex.Matcher.quoteReplacement(url == null ? m.group() : m.group(1) + url + m.group(3));
+                });
     }
 
     private static String detectSource(Map<String, byte[]> files, String hint) {
@@ -162,17 +220,18 @@ public class ImportService {
         return "MARKDOWN";
     }
 
-    private static ParsedNote parseMarkdown(String path, String content, String source) {
-        String normalized = path.replaceFirst("^[^/]+/", "");
+    private static ParsedNote parseMarkdown(String path, String content, String source, boolean ownBackup) {
+        String normalized = ownBackup ? path : path.replaceFirst("^[^/]+/", "");
         String fileName = normalized.substring(normalized.lastIndexOf('/') + 1);
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(".md")) return null;
         String title = fileName.substring(0, fileName.length() - 3).trim();
+        if (ownBackup) title = ownTitle(content, title);
         String folder = normalized.contains("/") ? normalized.substring(0, normalized.lastIndexOf('/')) : "inbox";
         if ("OBSIDIAN".equals(source) && "".equals(folder)) folder = "inbox";
         String tags = extractFrontmatterTags(content);
         if (tags == null) tags = extractInlineTags(content);
         if (title.isEmpty()) return null;
-        return new ParsedNote(title, content, folder, tags);
+        return new ParsedNote(title, ownBackup ? stripFrontmatter(content) : content, folder, tags, path);
     }
 
     private static String extractFrontmatterTags(String content) {
@@ -247,7 +306,7 @@ public class ImportService {
         if (title.length() > 40) title = title.substring(0, 40);
         if (title.isEmpty()) title = "flomo 速记";
         String md = (time == null || time.isBlank() ? "" : "> 记录于 " + time + "\n\n") + body.trim();
-        return new ParsedNote(title, md, "flomo", tags);
+        return new ParsedNote(title, md, "flomo", tags, "");
     }
 
     /** Obsidian 附件语法 ![[file.png]] → Markdown 图片链接；[[双链]] 原文保留。 */
