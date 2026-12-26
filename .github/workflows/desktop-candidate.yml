@@ -75,7 +75,7 @@ jobs:
 
       - name: Windows install and sandboxed startup smoke
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell
         run: ./scripts/windows-desktop-smoke.ps1
 
       - name: Upload native candidate
