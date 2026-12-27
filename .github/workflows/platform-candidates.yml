@@ -1,0 +1,169 @@
+name: Additional Platform Candidates
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/platform-installers'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            architecture: x64
+            deb_arch: amd64
+          - runner: ubuntu-22.04-arm
+            architecture: arm64
+            deb_arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './apps/desktop/src-tauri -> target'
+      - name: Install Linux build and runtime dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf libxdo-dev xvfb xauth xdotool imagemagick tesseract-ocr fonts-noto-cjk dbus-x11 minisign
+      - run: pnpm install --frozen-lockfile
+      - name: Build signed Linux installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          pnpm --filter @vaultflow/desktop exec tauri build --ci --bundles deb,appimage
+      - name: Verify actual Linux installer and update signature
+        env:
+          ARCH: ${{ matrix.architecture }}
+          DEB_ARCH: ${{ matrix.deb_arch }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+          mkdir -p candidate
+          mapfile -t debs < <(find apps/desktop/src-tauri/target -path '*/bundle/deb/*.deb' -type f)
+          mapfile -t images < <(find apps/desktop/src-tauri/target -path '*/bundle/appimage/*.AppImage' -type f)
+          test "${#debs[@]}" -eq 1
+          test "${#images[@]}" -eq 1
+          test "$(dpkg-deb -f "${debs[0]}" Architecture)" = "$DEB_ARCH"
+          cp "${debs[0]}" "candidate/VaultFlow_${version}_${DEB_ARCH}.deb"
+          cp "${images[0]}" "candidate/VaultFlow_${version}_${ARCH}.AppImage"
+          cp "${images[0]}.sig" "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig"
+          node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").plugins.updater.pubkey' | base64 -d > /tmp/updater.pub
+          base64 -d "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig" >/tmp/updater.sig
+          minisign -Vm "candidate/VaultFlow_${version}_${ARCH}.AppImage" -p /tmp/updater.pub -x /tmp/updater.sig
+          sudo apt-get install -y "$(realpath "candidate/VaultFlow_${version}_${DEB_ARCH}.deb")"
+          package=$(dpkg-deb -f "${debs[0]}" Package)
+          binary=$(dpkg -L "$package" | grep -E '^/usr/bin/[^/]+$' | head -1)
+          test -x "$binary"
+          dbus-run-session -- xvfb-run -a --server-args='-screen 0 1280x900x24' bash scripts/linux-desktop-smoke.sh "$binary" candidate/deb-startup.png
+          chmod +x "candidate/VaultFlow_${version}_${ARCH}.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a --server-args='-screen 0 1280x900x24' bash scripts/linux-desktop-smoke.sh "$(realpath "candidate/VaultFlow_${version}_${ARCH}.AppImage")" candidate/appimage-startup.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-linux-${{ matrix.architecture }}
+          path: candidate/
+          if-no-files-found: warn
+          retention-days: 7
+
+  windows-arm64:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/platform-installers'
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './apps/desktop/src-tauri -> target'
+      - run: pnpm install --frozen-lockfile
+      - name: Build Windows ARM64 installer
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          node -e 'const c=require("./apps/desktop/src-tauri/tauri.conf.json");for(const w of c.app.windows){if(/--no-sandbox|msSmartScreenProtection/i.test(w.additionalBrowserArgs||""))throw Error("WebView2 安全配置未恢复");}'
+          pnpm --filter @vaultflow/desktop exec tauri build --ci --bundles nsis --target aarch64-pc-windows-msvc
+      - name: Stage ARM64 installer and signature
+        shell: bash
+        env:
+          PLATFORM: windows-arm64
+          ARCHITECTURE: arm64
+        run: node scripts/stage-native-candidate.mjs
+      - name: Install and verify WebView2 secure startup
+        shell: powershell
+        run: ./scripts/windows-desktop-smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-windows-arm64
+          path: candidate/
+          if-no-files-found: warn
+          retention-days: 7
+
+  mobile-resources:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/platform-installers'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Compile Android, iOS and WeChat source resources
+        env:
+          CI: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          version=$(node -p 'require("./apps/miniprogram/package.json").version')
+          for platform in app-android app-ios; do
+            pnpm --filter @vaultflow/miniprogram "build:$platform"
+            test -s apps/miniprogram/dist/build/app/manifest.json
+            (cd apps/miniprogram/dist/build/app && zip -qr "${GITHUB_WORKSPACE}/candidate/VaultFlow_${version}_${platform}_resources.zip" .)
+          done
+          pnpm --filter @vaultflow/miniprogram build:mp-weixin
+          test -s apps/miniprogram/dist/build/mp-weixin/app.json
+          (cd apps/miniprogram/dist/build/mp-weixin && zip -qr "${GITHUB_WORKSPACE}/candidate/VaultFlow_${version}_wechat_resources.zip" .)
+          (cd apps/web-clipper && zip -qr "${GITHUB_WORKSPACE}/candidate/VaultFlow_${version}_web-clipper.zip" . -x README.md)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-mobile-resources
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
