@@ -36,6 +36,7 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './apps/desktop/src-tauri -> target'
+          cache-on-failure: true
       - name: Install Linux build and runtime dependencies
         run: |
           sudo apt-get update -qq
@@ -57,12 +58,17 @@ jobs:
           set -euo pipefail
           version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
           mkdir -p candidate
-          mapfile -t debs < <(find apps/desktop/src-tauri/target -path '*/bundle/deb/*.deb' -type f)
-          mapfile -t images < <(find apps/desktop/src-tauri/target -path '*/bundle/appimage/*.AppImage' -type f)
+          mapfile -t debs < <(find apps/desktop/src-tauri/target/release/bundle/deb -maxdepth 1 -type f -name "VaultFlow_${version}_*.deb")
+          mapfile -t images < <(find apps/desktop/src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name "VaultFlow_${version}_*.AppImage")
+          printf 'DEB: %s\n' "${debs[@]}"
+          printf 'AppImage: %s\n' "${images[@]}"
           test "${#debs[@]}" -eq 1
           test "${#images[@]}" -eq 1
-          test "$(dpkg-deb -f "${debs[0]}" Architecture)" = "$DEB_ARCH"
+          actual_arch=$(dpkg-deb -f "${debs[0]}" Architecture)
+          echo "DEB architecture: $actual_arch, expected $DEB_ARCH"
+          test "$actual_arch" = "$DEB_ARCH"
           cp "${debs[0]}" "candidate/VaultFlow_${version}_${DEB_ARCH}.deb"
+          cp "${debs[0]}.sig" "candidate/VaultFlow_${version}_${DEB_ARCH}.deb.sig"
           cp "${images[0]}" "candidate/VaultFlow_${version}_${ARCH}.AppImage"
           cp "${images[0]}.sig" "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig"
           test -s "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig"
