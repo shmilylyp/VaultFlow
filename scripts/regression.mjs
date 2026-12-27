@@ -328,6 +328,8 @@ await check('v1.3.2 引导回退与启动在线更新契约', () => {
   assert(onboarding.indexOf('class="back-link"') < onboarding.indexOf('LICENSE · 激活或自部署'), 'OnboardingView 返回按钮未置于顶部');
   assert(conf.plugins?.updater?.dialog === false && conf.plugins?.updater?.active === true, '更新器应关闭原生弹窗并启用应用内更新');
   assert(app.includes('setTimeout(() => { void checkUpdate(); }, 1200)') && app.includes('setInterval(() => { void checkUpdate(); }'), '启动时未自动检查更新');
+  assert(!updater.includes('!import.meta.env.VITE_UPDATE_MANIFEST_URL'), '默认公开更新源被构建变量条件禁用');
+  assert(conf.plugins.updater.endpoints.includes('https://github.com/shmilylyp/VaultFlow/releases/latest/download/latest.json'), '默认公开更新源缺失');
   assert(updater.includes('downloadAndInstall') && app.includes('installTauriUpdate'), '缺少在线下载安装更新流程');
   return '统一返回按钮 / 启动自动检查 / 应用内一键在线更新';
 });
@@ -379,7 +381,7 @@ await check('免费三档放量与脱敏遥测契约', () => {
   const launch = read('docs/LAUNCH_KIT.md');
   assert(launch.includes('首发帖') && launch.includes('领码问卷草案'), '缺少首发素材与问卷草案');
   const ci = read('.github/workflows/desktop-release.yml');
-  assert(ci.includes('正式分发前应完成平台签名和公证') && !ci.includes('Unblock-File'),
+  assert(ci.includes('--notes-file scripts/desktop-release-notes.md') && read('scripts/desktop-release-notes.md').includes('正式分发前应完成平台签名和公证') && !ci.includes('Unblock-File'),
           'Release 说明应保留系统安装保护');
   const compose = read('docker-compose.yml');
   assert(compose.includes('8090}:8090') && compose.includes('vaultflow-data:/data/vaultflow'),
@@ -449,7 +451,10 @@ await check('workspace 版本一致', () => {
   const pom = read('apps/server/pom.xml');
   const pomVersion = pom.match(/<artifactId>vaultflow-server<\/artifactId>\s*<version>([^<]+)<\/version>/)?.[1];
   assert(pomVersion === version, `pom.xml 版本 ${pomVersion} != ${version}`);
-  return `v${version} × ${manifests.length + 1}`;
+  assert(JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json')).version === version, 'Tauri 版本不一致');
+  assert(read('apps/desktop/src-tauri/Cargo.toml').includes(`version = "${version}"`), 'Rust 版本不一致');
+  assert(JSON.parse(read('apps/miniprogram/src/manifest.json')).versionName === version, '小程序版本不一致');
+  return `v${version} × ${manifests.length + 4}`;
 });
 
 await check('密钥硬编码扫描', () => {

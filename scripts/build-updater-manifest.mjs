@@ -16,4 +16,5 @@ for (const [platform, match] of [
   if (!name) throw new Error('缺少平台签名更新归档：' + platform);
   platforms[platform] = { signature: readFileSync(join(dir, name + '.sig'), 'utf8').trim(), url: base + '/' + encodeURIComponent(name) };
 }
+platforms['windows-x86_64-nsis'] = platforms['windows-x86_64'];
 writeFileSync(join(dir, 'latest.json'), JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2) + '\n');
