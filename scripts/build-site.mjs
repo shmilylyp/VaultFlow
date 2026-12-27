@@ -12,6 +12,7 @@ const ROOT = resolve(process.cwd());
 const SITE = join(ROOT, 'site');
 const DOCS = join(ROOT, 'docs');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
 
 const GROUPS = [
   { title: '快速上手', slugs: ['USER_GUIDE', 'SYSTEM_OVERVIEW', 'REMOTE_AND_FEATURES', 'RELEASE_NOTES'] },
@@ -205,11 +206,11 @@ function layout(title, content, extraScript = '', depth = 0) {
 <link rel="stylesheet" href="${p}assets/site.css"></head><body>
 <header class="topbar"><div class="topbar-in">
 <a class="brand" href="${p}index.html"><img src="${p}assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
-<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}docs/index.html">文档</a><a href="${p}docs/BYOK.html">BYOK</a><a href="${p}docs/MCP.html">MCP</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}docs/index.html">文档</a><a href="${p}docs/BYOK.html">BYOK</a><a href="${p}docs/MCP.html">MCP</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
 <a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_${VERSION}_x64-setup.exe">下载 v${VERSION}</a>
 </div></header>
 ${content}
-<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v${VERSION} · 本地优先，数据归你所有</span><span><a href="${p}docs/PRIVACY.html">隐私政策</a> · <a href="${p}docs/TERMS.html">用户协议</a> · <a href="${p}docs/API.html">API</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v${VERSION} · 本地优先，数据归你所有</span><span><a href="${p}docs/PRIVACY.html">隐私政策</a> · <a href="${p}docs/TERMS.html">用户协议</a> · <a href="${p}docs/API.html">API</a> · <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
 <script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}${extraScript}</script>
 </body></html>`;
 }
@@ -233,7 +234,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <span class="eyebrow">VAULTFLOW · v${VERSION} · LOCAL-FIRST</span>
 <h1>让散落的灵感，<br><em>汇成可复用的知识流</em></h1>
 <p>本地优先的 AI 知识与发布工作台。离线写笔记、自带模型做总结与问答、浏览器一键剪藏、MCP 接入外部 Agent，最后把文章一键排版推送到四大内容平台。</p>
-<div class="cta"><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_${VERSION}_x64-setup.exe">免费下载 Windows 安装包</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/">浏览文档</a></div>
+<div class="cta"><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_${VERSION}_x64-setup.exe">免费下载 Windows 安装包</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/">浏览文档</a><a class="btn ghost" href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">进入讨论区</a></div>
 <div class="badges"><span class="badge">三档全免费</span><span class="badge">离线可用</span><span class="badge">BYOK 密钥加密</span><span class="badge">MCP / PAT</span><span class="badge">内容安全审核</span><span class="badge">一键账号注销</span></div>
 </div>
 <div class="demo-card">
@@ -274,8 +275,8 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 </div></div></section>
 
 <section class="block alt" id="community"><div class="wrap"><div class="community">
-<div><span class="eyebrow">COMMUNITY · 限时领码</span><h3>加入 VaultFlow 用户交流群</h3><p>分享剪藏/发布工作流、交换 MCP 配置模板、领取 <code>FREE_BASE</code> / <code>CLAUDE_TRIAL</code> / <code>FREE_PRO</code> 免费体验码，并反馈首波使用数据。</p>
-<div class="cta"><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">领码问卷 / 讨论区 ↗</a><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/issues/new" target="_blank" rel="noopener">提交问题 / 需求 ↗</a><a class="btn ghost" href="docs/PRIVACY.html#s-3-脱敏遥测与领码问卷">遥测与隐私说明</a></div>
+<div><span class="eyebrow">COMMUNITY · 限时领码</span><h3>墨流用户讨论区</h3><p>在讨论区提出使用问题、功能建议、查看版本公告并分享写作经验。分享剪藏/发布工作流、交换 MCP 配置模板、领取 <code>FREE_BASE</code> / <code>CLAUDE_TRIAL</code> / <code>FREE_PRO</code> 免费体验码，并反馈首波使用数据。</p>
+<div class="cta"><a class="btn primary" href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">进入讨论区 / 领码交流</a><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/issues/new" target="_blank" rel="noopener">提交问题 / 需求 ↗</a><a class="btn ghost" href="docs/PRIVACY.html#s-3-脱敏遥测与领码问卷">遥测与隐私说明</a></div>
 <p style="margin-top:12px;font-size:11px;color:var(--ink-4)">微信群二维码由运营者在 <code>site/assets/community-qr.png</code> 放置后自动展示；未放置时显示此处占位。</p></div>
 <div class="qr-placeholder" id="communityQr"><strong>用户交流群</strong><span>将群二维码放到<br>site/assets/community-qr.png</span></div>
 </div></div></section>`;
