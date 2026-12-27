@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import uniPlugin from '@dcloudio/vite-plugin-uni';
 
 // 插件为 CJS 导出，Vite 以 ESM 加载时 default 可能是包装对象，做一层兼容
@@ -28,8 +28,9 @@ const keepApiSdkLocal: Plugin = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: loadEnv(mode, '.', 'VAULTFLOW_').VAULTFLOW_H5_BASE || '/',
   // PWA manifest / sw.js / 图标等都放在 public/，需显式声明（uni 插件默认改指 src/static）
   publicDir: 'public',
   plugins: [uni(), keepApiSdkLocal],
-});
+}));

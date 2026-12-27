@@ -51,7 +51,7 @@ def verify(site):
                         links.add(resolved)
                 for target in sorted(links):
                     with opener.open(target, timeout=10) as response:
-                        assert response.status == 200 and response.read(1), target
+                        assert response.status == 200 and response.read(), target
                 print(f"GitHub Pages 子路径验收通过：{len(pages)} 个 HTML 页面，{len(links)} 个站内地址")
             finally:
                 server.shutdown()

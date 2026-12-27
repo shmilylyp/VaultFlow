@@ -7,8 +7,8 @@ import { useSessionStore } from './stores/session';
 onMounted(() => {
   void useSessionStore().restoreSession();
   // PWA 离线缓存：仅 HTTPS / localhost 注册，失败静默降级
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {});
   }
 });
 // #endif

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app';
 import type { Note } from '@vaultflow/shared-types';
-import { api } from '../../api/client';
+import { api, requiresExplicitServer } from '../../api/client';
 import { useSessionStore } from '../../stores/session';
 
 const { loggedIn } = useSessionStore();
@@ -106,6 +106,7 @@ onPullDownRefresh(async () => {
     </view>
 
     <view v-else>
+      <button v-if="requiresExplicitServer" class="capture-btn" @click="openAuth">账号与服务端</button>
       <view class="capture-bar">
         <button class="capture-btn" @click="openCapture('photo')">📷 拍照识别</button>
         <button class="capture-btn" @click="openCapture('voice')">🎙 语音转写</button>

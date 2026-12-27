@@ -1,13 +1,28 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
 import { useSessionStore } from '../../stores/session';
-import { isCloudBackend } from '../../api/client';
+import { isCloudBackend, requiresExplicitServer, configuredServer, configureMobileServer } from '../../api/client';
 
 const {
   account, username, password, verificationCode, busy, error, loggedIn,
   login, register, sendVerificationCode, logout,
 } = useSessionStore();
 const mode = ref<'login' | 'register'>('login');
+const showServerSetup = ref(requiresExplicitServer && !configuredServer);
+const serverUrl = ref(configuredServer);
+const connecting = ref(false);
+const serverError = ref('');
+async function connectServer(): Promise<void> {
+  connecting.value = true;
+  serverError.value = '';
+  try {
+    await configureMobileServer(serverUrl.value);
+  } catch (error) {
+    serverError.value = error instanceof Error ? error.message : '连接失败';
+  } finally {
+    connecting.value = false;
+  }
+}
 const nickname = ref('');
 const confirmPassword = ref('');
 const showPassword = ref(false);
@@ -98,7 +113,16 @@ async function requestCode(): Promise<void> {
       <view class="brand-sub">本地优先的 AI 知识与发布工作台</view>
     </view>
 
-    <view v-if="loggedIn" class="card">
+    <view v-if="showServerSetup" class="card">
+      <view class="title">连接墨流服务端</view>
+      <view class="desc">移动端需要可访问的墨流 HTTPS 服务端。仅连接你信任的服务地址。</view>
+      <input id="mobile-server-url" v-model="serverUrl" class="field" placeholder="https://你的服务域名" />
+      <view v-if="serverError" class="error">{{ serverError }}</view>
+      <button class="primary" :disabled="connecting" @click="connectServer">{{ connecting ? '验证中…' : '验证并连接' }}</button>
+      <button v-if="configuredServer" class="ghost" @click="showServerSetup = false">返回登录</button>
+    </view>
+
+    <view v-else-if="loggedIn" class="card">
       <text class="hint">已登录为 {{ username }}</text>
       <button class="ghost" @click="logout">退出登录</button>
     </view>
@@ -113,7 +137,7 @@ async function requestCode(): Promise<void> {
         {{ mode === 'login' ? '使用注册邮箱登录，继续同步你的笔记。' : '用邮箱注册，多端同步与 AI 能力即刻可用。' }}
       </view>
 
-      <input v-model="account" class="field" type="email" placeholder="邮箱地址" />
+      <input id="mobile-account" v-model="account" class="field" type="email" placeholder="邮箱地址" />
       <view class="code-row">
         <input
           v-model="verificationCode"
@@ -129,6 +153,7 @@ async function requestCode(): Promise<void> {
       <input v-if="mode === 'register'" v-model="nickname" class="field" placeholder="昵称（可选）" />
       <view v-if="!isCloudBackend || mode === 'login'" class="password-row">
         <input
+          id="mobile-password"
           v-model="password"
           class="field password-field"
           :password="!showPassword"
@@ -146,7 +171,7 @@ async function requestCode(): Promise<void> {
 
       <view v-if="localError || error" class="error">{{ localError || error }}</view>
 
-      <view class="agree-row" @click="agreed = !agreed">
+      <view id="mobile-accept-terms" class="agree-row" @click="agreed = !agreed">
         <view class="agree-box">{{ agreed ? '✓' : '' }}</view>
         <text class="agree-text">我已阅读并同意</text>
         <text class="legal-link" @click.stop="legalDoc = 'terms'">《用户服务协议》</text>
@@ -157,8 +182,10 @@ async function requestCode(): Promise<void> {
       <button class="primary" :disabled="busy" @click="handleSubmit">
         {{ busy ? '提交中…' : mode === 'login' ? '登录同步' : '注册并开始使用' }}
       </button>
-      <text class="tip">注册后即可在桌面端与小程序共用同一账号；笔记默认仍保存在本地。</text>
+      <text class="tip">{{ requiresExplicitServer ? '当前移动端连接你选择的墨流服务端，笔记由该服务端保存。' : '注册后即可在桌面端与小程序共用同一账号；笔记默认仍保存在本地。' }}</text>
     </view>
+
+    <button v-if="requiresExplicitServer && !showServerSetup" class="ghost" @click="showServerSetup = true">更换服务端</button>
 
     <view v-if="legalDoc" class="legal-mask" @click="legalDoc = null">
       <view class="legal-card" @click.stop>
