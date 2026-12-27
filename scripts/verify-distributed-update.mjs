@@ -28,10 +28,12 @@ for (let attempt = 0; attempt < 6; attempt++) {
   await delay(5000);
 }
 const digest = data => createHash('sha256').update(data).digest('hex');
+const verifiedDownloads = new Map();
 for (const [platform, entry] of Object.entries(expected.platforms)) {
   const remote = actual.platforms?.[platform];
   if (remote?.signature !== entry.signature || remote?.url !== entry.url) throw new Error('平台更新清单不一致：' + platform);
   const name = decodeURIComponent(new URL(entry.url).pathname.split('/').at(-1));
-  if (digest(await download(entry.url)) !== digest(readFileSync(join(directory, name)))) throw new Error('公开产物内容不一致：' + platform);
+  if (!verifiedDownloads.has(entry.url)) verifiedDownloads.set(entry.url, digest(await download(entry.url)));
+  if (verifiedDownloads.get(entry.url) !== digest(readFileSync(join(directory, name)))) throw new Error('公开产物内容不一致：' + platform);
   console.log('公开更新包校验通过：' + platform);
 }
