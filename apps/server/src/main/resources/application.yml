@@ -41,7 +41,7 @@ app:
     # 仅本地联调：打印验证码到服务端日志，默认关闭
     log-code: ${APP_MAIL_LOG_CODE:false}
   # 第 16 周：版本自动更新机制的真相源
-  version: ${APP_VERSION:1.3.2}
+  version: ${APP_VERSION:1.4.0}
   release-url: ${APP_RELEASE_URL:https://github.com/shmilylyp/VaultFlow/releases}
   release-notes: ${APP_RELEASE_NOTES:}
   # 凭据仅环境变量注入：优先 VF_*，兼容既有 APP_* 命名，仓库内只留占位默认值
