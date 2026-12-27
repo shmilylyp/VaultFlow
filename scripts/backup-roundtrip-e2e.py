@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import pathlib
@@ -7,7 +8,6 @@ import urllib.request
 import urllib.parse
 import uuid
 import zipfile
-import base64
 
 base = sys.argv[1].rstrip("/")
 def call(path, token=None, data=None, method=None, content_type="application/json"):
@@ -32,33 +32,74 @@ def zip_upload(path, token, data):
             + data + f"\r\n--{boundary}--\r\n".encode())
     return call(path + "?source=MARKDOWN", token, body, content_type=f"multipart/form-data; boundary={boundary}")
 
-source, target = account(), account()
 img = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zc1sAAAAASUVORK5CYII=")
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w") as z:
-    z.writestr("README.md", "# 说明")
-    z.writestr("manifest.json", json.dumps({"product":"VaultFlow","format":"markdown-folder-zip"}))
-    z.writestr("attachments/sample.png", img)
-    for i, folder in enumerate(["", "一级/", "一级/二级/"]):
-        z.writestr(folder + f"笔记{i}.md", "---\ntitle: \"笔记"+str(i)+"\"\n---\n正文\n![图](" + "../"*i + "attachments/sample.png)")
-assert zip_upload("/api/import/preview", source, buf.getvalue())["totalNotes"] == 3
-assert zip_upload("/api/import/commit", source, buf.getvalue())["imported"] == 3
-export = call("/api/export/full", source)
-with zipfile.ZipFile(io.BytesIO(export)) as z:
-    paths = [name for name in z.namelist() if name.endswith(".md") and name != "README.md"]
-    assert len(paths) == 3
-    for name in paths:
-        body = z.read(name).decode()
-        link = body.rsplit("![图](", 1)[1].split(")", 1)[0]
-        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), urllib.parse.unquote(link)))
-        assert z.read(resolved) == img, (name, resolved)
-preview = zip_upload("/api/import/preview", target, export)
-assert (preview["totalNotes"], preview["totalAttachments"]) == (3, 1), preview
-assert zip_upload("/api/import/commit", target, export)["imported"] == 3
-notes = call("/api/notes?page=1&size=10", target)["records"]
-assert {x["folderId"] for x in notes} == {"inbox", "一级", "一级/二级"}
-for note in notes:
-    link = note["contentMd"].rsplit("![图](", 1)[1].split(")", 1)[0]
-    assert "/api/upload/" in link
-    assert call(urllib.parse.urlsplit(link).path, target) == img
-print("备份恢复端到端通过：三篇笔记、三级路径、一张附件、两账号隔离")
+def backup_fixture(own_backup, attachment_path, notes):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        if own_backup:
+            z.writestr("README.md", "# 说明")
+            z.writestr("manifest.json", json.dumps({"product": "VaultFlow", "format": "markdown-folder-zip"}))
+        z.writestr(attachment_path, img)
+        for path, content in notes.items():
+            z.writestr(path, content)
+    return buf.getvalue()
+
+def get_notes(token):
+    return call("/api/notes?page=1&size=20", token)["records"]
+
+def assert_import(token, archive, expected_folders):
+    expected_count = len(expected_folders)
+    preview = zip_upload("/api/import/preview", token, archive)
+    assert (preview["totalNotes"], preview["totalAttachments"]) == (expected_count, 1), preview
+    result = zip_upload("/api/import/commit", token, archive)
+    assert (result["imported"], result["attachments"]) == (expected_count, 1), result
+    notes = get_notes(token)
+    assert {note["title"]: note["folderId"] for note in notes} == expected_folders, notes
+    for note in notes:
+        link = note["contentMd"].rsplit("![图](", 1)[1].split(")", 1)[0]
+        assert "/api/upload/" in link, (note["title"], link)
+        assert call(urllib.parse.urlsplit(link).path, token) == img, note["title"]
+
+def assert_roundtrip(archive, expected_folders):
+    source, target = account(), account()
+    assert_import(source, archive, expected_folders)
+    exported = call("/api/export/full", source)
+    with zipfile.ZipFile(io.BytesIO(exported)) as z:
+        paths = [name for name in z.namelist() if name.endswith(".md") and name != "README.md"]
+        assert len(paths) == len(expected_folders), paths
+        for name in paths:
+            body = z.read(name).decode()
+            link = body.rsplit("![图](", 1)[1].split(")", 1)[0]
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), urllib.parse.unquote(link)))
+            assert z.read(resolved) == img, (name, resolved)
+    assert_import(target, exported, expected_folders)
+
+folders = ["", "一级/", "一级/二级/"]
+expected = {"笔记0": "inbox", "笔记1": "一级", "笔记2": "一级/二级"}
+standard = backup_fixture(True, "attachments/sample.png", {
+    folder + f"笔记{i}.md": f'---\ntitle: "笔记{i}"\n---\n正文\n![图](' + "../" * i + "attachments/sample.png)"
+    for i, folder in enumerate(folders)
+})
+assert_roundtrip(standard, expected)
+print("新版备份回导通过：根目录、一级及二级目录，附件字节一致")
+
+legacy_link = "![图](../attachments/ABC123-sample.png)"
+legacy = pathlib.Path(__file__).with_name("fixtures").joinpath("vaultflow-1.3.2-backup.zip").read_bytes()
+assert_roundtrip(legacy, {
+    "旧版根目录": "inbox", "旧版一级": "一级", "旧版二级": "一级/二级", "真实同名目录": "未命名笔记",
+})
+print("v1.3.2 实际导出 ZIP 回导通过：三层目录、同名真实目录、附件字节一致")
+
+legacy_root = backup_fixture(True, "attachments/ABC123-sample.png", {"根目录.md": legacy_link})
+assert_import(account(), legacy_root, {"根目录": "inbox"})
+
+def assert_unresolved(own_backup, attachment_path):
+    token = account()
+    archive = backup_fixture(own_backup, attachment_path, {"根目录.md": legacy_link})
+    result = zip_upload("/api/import/commit", token, archive)
+    assert (result["imported"], result["attachments"]) == (1, 1), result
+    assert get_notes(token)[0]["contentMd"] == legacy_link
+
+assert_unresolved(False, "attachments/ABC123-sample.png")
+assert_unresolved(True, "other/ABC123-sample.png")
+print("旧版根目录兼容及安全边界通过：第三方归档、同名非根目录附件不错误匹配")

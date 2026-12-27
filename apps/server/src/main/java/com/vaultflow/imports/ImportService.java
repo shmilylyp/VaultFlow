@@ -59,7 +59,7 @@ public class ImportService {
 
     private record ParsedNote(String title, String contentMd, String folderId, String tags, String archivePath) {}
     private record Parsed(byte[] zip, String source, List<ParsedNote> notes,
-                          Map<String, byte[]> attachments, int skipped) {}
+                          Map<String, byte[]> attachments, int skipped, boolean ownBackup) {}
 
     public Preview preview(MultipartFile file, String sourceHint) throws IOException {
         Parsed parsed = parse(file, sourceHint);
@@ -91,7 +91,7 @@ public class ImportService {
         for (ParsedNote note : parsed.notes()) {
             NoteDto.CreateReq req = new NoteDto.CreateReq();
             req.setTitle(note.title());
-            req.setContentMd(rewriteMarkdownAttachments(rewriteObsidianAttachments(note.contentMd(), attachmentUrls), note.archivePath(), attachmentUrls));
+            req.setContentMd(rewriteMarkdownAttachments(rewriteObsidianAttachments(note.contentMd(), attachmentUrls), note.archivePath(), attachmentUrls, parsed.ownBackup()));
             req.setFolderId(note.folderId());
             req.setTags(note.tags());
             Note created = noteService.create(userId, req);
@@ -142,7 +142,7 @@ public class ImportService {
                 attachments.put(name, data);
             }
         }
-        return new Parsed(zip, source, notes, attachments, skipped);
+        return new Parsed(zip, source, notes, attachments, skipped, ownBackup);
     }
 
     private static boolean isVaultFlowBackup(Map<String, byte[]> files) {
@@ -178,7 +178,7 @@ public class ImportService {
         return end < 0 ? content : content.substring(end + 5).replaceFirst("^\n", "");
     }
 
-    private static String rewriteMarkdownAttachments(String markdown, String path, Map<String, String> urls) {
+    private static String rewriteMarkdownAttachments(String markdown, String path, Map<String, String> urls, boolean ownBackup) {
         if (markdown == null || urls.isEmpty()) return markdown;
         int slash = path.lastIndexOf('/');
         String dir = slash < 0 ? "" : path.substring(0, slash + 1);
@@ -187,16 +187,27 @@ public class ImportService {
                     String raw = m.group(2);
                     if (raw.startsWith("<") && raw.endsWith(">")) raw = raw.substring(1, raw.length() - 1);
                     String key;
+                    String decoded;
                     try {
-                        String decoded = java.net.URLDecoder.decode(raw.replace("+", "%2B"), StandardCharsets.UTF_8);
+                        decoded = java.net.URLDecoder.decode(raw.replace("+", "%2B"), StandardCharsets.UTF_8);
                         if (decoded.contains(":") || decoded.startsWith("/")) return java.util.regex.Matcher.quoteReplacement(m.group());
                         key = java.nio.file.Path.of(dir + decoded).normalize().toString().replace('\\', '/').toLowerCase(Locale.ROOT);
                     } catch (IllegalArgumentException e) {
                         return java.util.regex.Matcher.quoteReplacement(m.group());
                     }
                     String url = urls.get(key);
+                    if (url == null && ownBackup) url = legacyBackupAttachment(decoded, urls);
                     return java.util.regex.Matcher.quoteReplacement(url == null ? m.group() : m.group(1) + url + m.group(3));
                 });
+    }
+
+    private static String legacyBackupAttachment(String decoded, Map<String, String> urls) {
+        String prefix = "../attachments/";
+        if (!decoded.startsWith(prefix)) return null;
+        String filename = decoded.substring(prefix.length());
+        if (filename.isEmpty() || filename.contains("/") || filename.contains("\\") || filename.equals(".") || filename.equals("..")) return null;
+        // v1.3.2 不按笔记目录层级生成附件路径，回退到归档根目录的精确文件名。
+        return urls.get(("attachments/" + filename).toLowerCase(Locale.ROOT));
     }
 
     private static String detectSource(Map<String, byte[]> files, String hint) {
@@ -227,11 +238,23 @@ public class ImportService {
         String title = fileName.substring(0, fileName.length() - 3).trim();
         if (ownBackup) title = ownTitle(content, title);
         String folder = normalized.contains("/") ? normalized.substring(0, normalized.lastIndexOf('/')) : "inbox";
+        if (ownBackup && "未命名笔记".equals(folder) && legacyRootNote(content)) folder = "inbox";
         if ("OBSIDIAN".equals(source) && "".equals(folder)) folder = "inbox";
         String tags = extractFrontmatterTags(content);
         if (tags == null) tags = extractInlineTags(content);
         if (title.isEmpty()) return null;
         return new ParsedNote(title, ownBackup ? stripFrontmatter(content) : content, folder, tags, path);
+    }
+
+    private static boolean legacyRootNote(String content) {
+        if (!content.startsWith("---\n")) return false;
+        int end = content.indexOf("\n---\n", 4);
+        if (end < 0) return false;
+        var lines = content.substring(4, end).lines().toList();
+        // 旧桌面导出将空目录名转换为“未命名笔记”，真实同名目录在元数据中保留 folder。
+        return lines.stream().anyMatch(line -> line.startsWith("title: "))
+                && lines.stream().anyMatch(line -> line.startsWith("tags: ["))
+                && lines.stream().noneMatch(line -> line.startsWith("folder: "));
     }
 
     private static String extractFrontmatterTags(String content) {
