@@ -56,6 +56,21 @@ jobs:
             platform: windows-x64
             arch: x64
             args: '--bundles nsis'
+          - runner: windows-11-arm
+            platform: windows-arm64
+            arch: arm64
+            target: aarch64-pc-windows-msvc
+            args: '--bundles nsis --target aarch64-pc-windows-msvc'
+          - runner: ubuntu-22.04
+            platform: linux-x64
+            arch: x64
+            deb_arch: amd64
+            args: '--bundles deb,appimage'
+          - runner: ubuntu-22.04-arm
+            platform: linux-arm64
+            arch: arm64
+            deb_arch: arm64
+            args: '--bundles deb,appimage'
           - runner: macos-latest
             platform: macos-arm64
             arch: aarch64
@@ -83,6 +98,11 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './apps/desktop/src-tauri -> target'
+      - name: Install Linux build and runtime dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf libxdo-dev xvfb xauth xdotool imagemagick tesseract-ocr fonts-noto-cjk dbus-x11
       - run: pnpm install --frozen-lockfile
 
       - name: Configure update endpoint and verify prerequisites
@@ -104,6 +124,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPIMAGE_EXTRACT_AND_RUN: ${{ runner.os == 'Linux' && '1' || '' }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -124,11 +145,20 @@ jobs:
           pnpm --filter @vaultflow/desktop exec tauri build --ci ${{ matrix.args }}
 
       - name: Stage actual artifacts and signatures
+        if: runner.os != 'Linux'
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
           ARCHITECTURE: ${{ matrix.arch }}
         run: node scripts/stage-native-candidate.mjs
+
+      - name: Verify actual Linux installers and startup
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          DEB_ARCH: ${{ matrix.deb_arch }}
+        run: bash scripts/stage-linux-candidate.sh "$ARCH" "$DEB_ARCH"
 
       - name: Windows installed app security smoke
         if: runner.os == 'Windows'
@@ -166,8 +196,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          for name in "VaultFlow_${version}_x64-setup.exe" "VaultFlow_${version}_aarch64.dmg" "VaultFlow_${version}_x64.dmg" "VaultFlow_${version}_aarch64.app.tar.gz" "VaultFlow_${version}_x64.app.tar.gz"; do test -s "candidate/$name"; done
-          node scripts/build-updater-manifest.mjs candidate "$TAG"
+          for name in "VaultFlow_${version}_x64-setup.exe" "VaultFlow_${version}_arm64-setup.exe" "VaultFlow_${version}_aarch64.dmg" "VaultFlow_${version}_x64.dmg" "VaultFlow_${version}_aarch64.app.tar.gz" "VaultFlow_${version}_x64.app.tar.gz" "VaultFlow_${version}_amd64.deb" "VaultFlow_${version}_arm64.deb" "VaultFlow_${version}_x64.AppImage" "VaultFlow_${version}_arm64.AppImage"; do test -s "candidate/$name"; done
+          node --test scripts/updater-manifest.test.mjs
+          node scripts/build-updater-manifest.mjs candidate "$TAG" all
           sudo apt-get update -qq
           sudo apt-get install -y minisign
           node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").plugins.updater.pubkey' | base64 -d > /tmp/vaultflow-updater.pub
@@ -184,7 +215,7 @@ jobs:
           set -euo pipefail
           # gh release create 先建立草稿并上传全部资产，上传完成后才公开。
           gh release create "$TAG" --target "$GITHUB_SHA" --latest --title "VaultFlow $TAG" --notes-file scripts/desktop-release-notes.md \
-            candidate/*.exe candidate/*.dmg candidate/*.app.tar.gz candidate/*.sig candidate/latest.json
+            candidate/*.exe candidate/*.dmg candidate/*.app.tar.gz candidate/*.deb candidate/*.AppImage candidate/*.sig candidate/latest.json
       - name: Verify anonymous public update distribution
         shell: bash
         run: |
@@ -194,6 +225,6 @@ jobs:
           node scripts/verify-distributed-update.mjs candidate "$TAG" "$endpoint/latest.json"
           mkdir published
           gh release download "$TAG" --dir published
-          for file in candidate/*.exe candidate/*.dmg candidate/*.app.tar.gz candidate/*.sig candidate/latest.json; do
+          for file in candidate/*.exe candidate/*.dmg candidate/*.app.tar.gz candidate/*.deb candidate/*.AppImage candidate/*.sig candidate/latest.json; do
             cmp "$file" "published/${file##*/}"
           done

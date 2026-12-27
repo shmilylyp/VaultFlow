@@ -6,7 +6,10 @@
 - 保留免费放量三档（FREE_BASE、CLAUDE_TRIAL、FREE_PRO）、设置搜索及分类。
 
 ### 安装与升级
-- Windows：下载 x64 setup.exe。
+- Windows：按处理器架构下载 x64 或 ARM64 setup.exe。
 - macOS Apple Silicon：下载 aarch64.dmg；Intel：下载 x64.dmg。
+- Linux：x64 / ARM64 各提供 DEB 与 AppImage。
+- Android、iPhone、iPad：通过[移动网页应用](https://shmilylyp.github.io/VaultFlow/mobile/)安装至主屏幕，需连接自己的墨流 HTTPS 服务端。
+- Chrome/Edge 用户可在[官网下载区](https://shmilylyp.github.io/VaultFlow/#downloads)获取剪藏扩展 ZIP。
 - 升级前备份笔记（自部署用户备份数据卷）。
 - 更新包使用 Tauri 签名；未配置系统级代码签名证书时，操作系统可能拦截安装，正式分发前应完成平台签名和公证，请勿关闭系统安全保护。
