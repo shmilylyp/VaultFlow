@@ -13,3 +13,7 @@ target/
 apps/server/src/main/resources/application-local.yml
 apps/desktop/public/vditor/
 .wbapp_*.genie
+
+# GitHub Pages 构建产物
+site/mobile/
+site/downloads/

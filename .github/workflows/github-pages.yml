@@ -9,6 +9,12 @@ on:
       - 'package.json'
       - 'scripts/build-site.mjs'
       - 'scripts/verify-static-site.py'
+      - 'apps/miniprogram/**'
+      - 'apps/web-clipper/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'scripts/build-pages-clients.sh'
       - '.github/workflows/github-pages.yml'
   workflow_dispatch:
 
@@ -24,11 +30,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Generate website and documentation
         run: node scripts/build-site.mjs
+      - name: Build installable mobile web app and browser extension
+        run: bash scripts/build-pages-clients.sh
       - name: Verify website under repository subpath
         run: python3 scripts/verify-static-site.py site
       - uses: actions/upload-pages-artifact@v3

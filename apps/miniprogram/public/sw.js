@@ -1,65 +1,46 @@
-const CACHE = 'vaultflow-pwa-v1';
-const SHELL = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/favicon.png',
-];
+const ROOT = new URL(self.registration.scope);
+const PREFIX = 'vaultflow-pwa:' + ROOT.pathname + ':';
+const CACHE = PREFIX + 'v2';
+const shellUrl = new URL('index.html', ROOT).href;
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png']
+  .map(path => new URL(path, ROOT).href);
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()),
-  );
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // API / SSE 始终走网络，不缓存用户数据
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/mcp') || url.pathname.startsWith('/s/')) {
+  if (req.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  const path = url.pathname.slice(ROOT.pathname.length);
+  if (['api/', 'mcp', 's/'].some(prefix => path.startsWith(prefix))) return;
+  if (path.startsWith('assets/') || path.startsWith('icons/')) {
+    event.respondWith(caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(req);
+      const network = fetch(req).then(response => {
+        if (response.ok) void cache.put(req, response.clone());
+        return response;
+      });
+      if (hit) {
+        event.waitUntil(network.catch(() => undefined));
+        return hit;
+      }
+      return network;
+    }));
     return;
   }
-
-  // 静态资源：缓存优先 + 后台更新
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
-    event.respondWith(
-      caches.match(req).then((hit) => {
-        const network = fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        });
-        return hit || network;
-      }),
-    );
-    return;
-  }
-
-  // 页面导航：网络优先，离线回退缓存 shell
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && req.mode === 'navigate') {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put('/index.html', copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('/index.html'))),
-  );
+  if (req.mode !== 'navigate') return;
+  event.respondWith(caches.open(CACHE).then(cache => fetch(req)
+    .then(response => {
+      if (response.ok) void cache.put(shellUrl, response.clone());
+      return response;
+    })
+    .catch(() => cache.match(shellUrl))));
 });

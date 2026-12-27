@@ -37,6 +37,8 @@ section.alt{background:var(--sky-2);border-top:1px solid var(--line);border-bott
 .card .icon{width:36px;height:36px;border-radius:10px;background:var(--sea-soft);color:var(--sea-deep);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:12px}
 .card h3{margin:0 0 6px;font-size:16px}
 .card p{margin:0;font-size:12.5px;color:var(--ink-3)}
+.download-cards .card{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.download-cards .btn{margin-top:auto;white-space:normal}
 .pricing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
 .plan{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:26px;display:flex;flex-direction:column}
 .plan.featured{border:2px solid var(--sea);box-shadow:0 14px 36px rgba(43,144,163,.14);position:relative}

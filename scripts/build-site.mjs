@@ -13,6 +13,7 @@ const SITE = join(ROOT, 'site');
 const DOCS = join(ROOT, 'docs');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
+const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${VERSION}`;
 
 const GROUPS = [
   { title: '快速上手', slugs: ['USER_GUIDE', 'SYSTEM_OVERVIEW', 'REMOTE_AND_FEATURES', 'RELEASE_NOTES'] },
@@ -149,6 +150,8 @@ section.alt{background:var(--sky-2);border-top:1px solid var(--line);border-bott
 .card .icon{width:36px;height:36px;border-radius:10px;background:var(--sea-soft);color:var(--sea-deep);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:12px}
 .card h3{margin:0 0 6px;font-size:16px}
 .card p{margin:0;font-size:12.5px;color:var(--ink-3)}
+.download-cards .card{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.download-cards .btn{margin-top:auto;white-space:normal}
 .pricing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
 .plan{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:26px;display:flex;flex-direction:column}
 .plan.featured{border:2px solid var(--sea);box-shadow:0 14px 36px rgba(43,144,163,.14);position:relative}
@@ -207,7 +210,7 @@ function layout(title, content, extraScript = '', depth = 0) {
 <header class="topbar"><div class="topbar-in">
 <a class="brand" href="${p}index.html"><img src="${p}assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
 <nav class="nav"><a href="${p}index.html">首页</a><a href="${p}docs/index.html">文档</a><a href="${p}docs/BYOK.html">BYOK</a><a href="${p}docs/MCP.html">MCP</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
-<a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_${VERSION}_x64-setup.exe">下载 v${VERSION}</a>
+<a class="btn primary" href="${p}index.html#downloads">下载 v${VERSION}</a>
 </div></header>
 ${content}
 <footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v${VERSION} · 本地优先，数据归你所有</span><span><a href="${p}docs/PRIVACY.html">隐私政策</a> · <a href="${p}docs/TERMS.html">用户协议</a> · <a href="${p}docs/API.html">API</a> · <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
@@ -234,7 +237,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <span class="eyebrow">VAULTFLOW · v${VERSION} · LOCAL-FIRST</span>
 <h1>让散落的灵感，<br><em>汇成可复用的知识流</em></h1>
 <p>本地优先的 AI 知识与发布工作台。离线写笔记、自带模型做总结与问答、浏览器一键剪藏、MCP 接入外部 Agent，最后把文章一键排版推送到四大内容平台。</p>
-<div class="cta"><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/latest/download/VaultFlow_${VERSION}_x64-setup.exe">免费下载 Windows 安装包</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/">浏览文档</a><a class="btn ghost" href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">进入讨论区</a></div>
+<div class="cta"><a class="btn primary" href="#downloads">下载与安装</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/">浏览文档</a><a class="btn ghost" href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">进入讨论区</a></div>
 <div class="badges"><span class="badge">三档全免费</span><span class="badge">离线可用</span><span class="badge">BYOK 密钥加密</span><span class="badge">MCP / PAT</span><span class="badge">内容安全审核</span><span class="badge">一键账号注销</span></div>
 </div>
 <div class="demo-card">
@@ -242,6 +245,17 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <div class="demo-cap"><span>30 秒核心工作流演示 · 自动循环</span><span>本地笔记 → AI → 剪藏 → 发布</span></div>
 </div>
 </div></section>
+
+<section class="block alt" id="downloads"><div class="wrap">
+<div class="sec-head"><h2>软件下载</h2><p>桌面正式版 v${VERSION} · 根据设备架构选择安装包</p></div>
+<div class="cards download-cards">
+<div class="card"><h3>Windows x64</h3><p>Intel / AMD 64 位电脑</p><a class="btn primary" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe">下载安装包 (.exe)</a></div>
+<div class="card"><h3>macOS Apple Silicon</h3><p>M 系列芯片 Mac</p><a class="btn primary" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>macOS Intel</h3><p>Intel 芯片 Mac</p><a class="btn primary" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>Android / iPhone / iPad</h3><p>移动网页应用，可添加到主屏幕；同步和 AI 功能需连接自己的墨流 HTTPS 服务端。</p><a class="btn primary" href="mobile/">打开移动端（PWA）</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
+<div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载并解压，打开浏览器扩展管理，启用开发者模式，加载已解压的扩展目录。</p><a class="btn primary" href="downloads/VaultFlow_${VERSION}_web-clipper.zip">下载扩展 ZIP</a></div>
+<div class="card"><h3>Linux / Windows ARM64</h3><p>正在进行原生安装包验收。正式发布后将在此提供对应架构下载。</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases">查看正式版本</a></div>
+</div></div></section>
 
 <section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">WORKFLOW</span><h2>一条完整的内容流水线</h2><p>从记录到分发，不用来回切换工具</p></div><div class="cards">
 <div class="card"><div class="icon">01</div><h3>本地优先的记录</h3><p>Markdown + Vditor 三栏工作台，草稿先落在你的设备上；桌面端可完全离线运行，支持 Obsidian / flomo 一键导入。</p></div>
