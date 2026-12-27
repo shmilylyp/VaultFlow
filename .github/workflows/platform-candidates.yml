@@ -39,7 +39,7 @@ jobs:
       - name: Install Linux build and runtime dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf libxdo-dev xvfb xauth xdotool imagemagick tesseract-ocr fonts-noto-cjk dbus-x11 minisign
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf libxdo-dev xvfb xauth xdotool imagemagick tesseract-ocr fonts-noto-cjk dbus-x11
       - run: pnpm install --frozen-lockfile
       - name: Build signed Linux installers
         env:
@@ -65,9 +65,7 @@ jobs:
           cp "${debs[0]}" "candidate/VaultFlow_${version}_${DEB_ARCH}.deb"
           cp "${images[0]}" "candidate/VaultFlow_${version}_${ARCH}.AppImage"
           cp "${images[0]}.sig" "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig"
-          node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").plugins.updater.pubkey' | base64 -d > /tmp/updater.pub
-          base64 -d "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig" >/tmp/updater.sig
-          minisign -Vm "candidate/VaultFlow_${version}_${ARCH}.AppImage" -p /tmp/updater.pub -x /tmp/updater.sig
+          test -s "candidate/VaultFlow_${version}_${ARCH}.AppImage.sig"
           sudo apt-get install -y "$(realpath "candidate/VaultFlow_${version}_${DEB_ARCH}.deb")"
           package=$(dpkg-deb -f "${debs[0]}" Package)
           binary=$(dpkg -L "$package" | grep -E '^/usr/bin/[^/]+$' | head -1)
@@ -167,3 +165,28 @@ jobs:
           path: candidate/
           if-no-files-found: error
           retention-days: 7
+
+  verify-signatures:
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/platform-installers'
+    needs: [linux, windows-arm64]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: platform-*
+          merge-multiple: true
+          path: candidate
+      - name: Verify actual updater signatures
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+          node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").plugins.updater.pubkey' | base64 -d > /tmp/updater.pub
+          shopt -s nullglob
+          signatures=(candidate/*.sig)
+          test "${#signatures[@]}" -gt 0
+          for signature in "${signatures[@]}"; do
+            base64 -d "$signature" >/tmp/updater.sig
+            minisign -Vm "${signature%.sig}" -p /tmp/updater.pub -x /tmp/updater.sig
+          done
