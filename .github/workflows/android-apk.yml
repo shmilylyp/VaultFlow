@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: android-apk
@@ -27,23 +28,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK command-line tools
+        run: |
+          set -ex
+          SDK_ROOT="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fsSL --retry 3 -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install Android platform and build tools
         run: |
+          set -ex
+          sdkmanager --version
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Gradle 8.7
         run: |
-          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          set -ex
+          curl -fsSL --retry 3 -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
+          chmod +x /tmp/gradle-8.7/bin/gradle
           echo "/tmp/gradle-8.7/bin" >> "$GITHUB_PATH"
 
       - name: Generate self-signed release keystore
         env:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'vaultflow-android-2026' }}
         run: |
+          set -ex
           mkdir -p "$RUNNER_TEMP/vaultflow-key"
           keytool -genkeypair -v \
             -keystore "$RUNNER_TEMP/vaultflow-key/vaultflow.jks" \
@@ -60,8 +77,12 @@ jobs:
           VAULTFLOW_KEY_ALIAS: vaultflow
           VAULTFLOW_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'vaultflow-android-2026' }}
         run: |
+          set -ex
+          java -version
+          gradle --version
+          echo "ANDROID_HOME=$ANDROID_HOME"
           cd apps/android
-          gradle assembleRelease --no-daemon --console=plain
+          gradle assembleRelease --no-daemon --console=plain --stacktrace
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk"
@@ -80,3 +101,18 @@ jobs:
           tag_name: v1.4.1
           files: dist/VaultFlow_1.4.1_android.apk
           fail_on_unmatched_files: true
+
+      - name: Export failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run view "$GITHUB_RUN_ID" --log-failed > /tmp/vaultflow-ci-failure.log 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin ci-debug:ci-debug 2>/dev/null || true
+          git checkout -B ci-debug
+          cp /tmp/vaultflow-ci-failure.log ci-failure.log
+          git add -f ci-failure.log
+          git commit -m "ci: failure log for $GITHUB_RUN_ID" || true
+          git push --force origin ci-debug
