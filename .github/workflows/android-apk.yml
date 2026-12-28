@@ -1,0 +1,82 @@
+name: Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Gradle 8.7
+        run: |
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.7/bin" >> "$GITHUB_PATH"
+
+      - name: Generate self-signed release keystore
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'vaultflow-android-2026' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/vaultflow-key"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/vaultflow-key/vaultflow.jks" \
+            -alias vaultflow \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \
+            -dname "CN=VaultFlow, OU=Mobile, O=VaultFlow, L=Shanghai, S=Shanghai, C=CN" \
+            -noprompt
+
+      - name: Build signed release APK
+        env:
+          VAULTFLOW_KEYSTORE: ${{ runner.temp }}/vaultflow-key/vaultflow.jks
+          VAULTFLOW_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'vaultflow-android-2026' }}
+          VAULTFLOW_KEY_ALIAS: vaultflow
+          VAULTFLOW_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'vaultflow-android-2026' }}
+        run: |
+          cd apps/android
+          gradle assembleRelease --no-daemon --console=plain
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk"
+          sha256sum "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk" | tee "$GITHUB_WORKSPACE/dist/VaultFlow_1.4.1_android.apk.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vaultflow-android-apk
+          path: |
+            dist/VaultFlow_1.4.1_android.apk
+            dist/VaultFlow_1.4.1_android.apk.sha256
+
+      - name: Attach APK to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.4.1
+          files: dist/VaultFlow_1.4.1_android.apk
+          fail_on_unmatched_files: true

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">VaultFlow · 墨流</string>
+    <string name="load_error_title">暂时无法连接</string>
+    <string name="load_error_body">请检查网络后重试。你的笔记已安全保存在云端账号中。</string>
+    <string name="load_error_retry">重新加载</string>
+    <string name="file_chooser_title">选择要上传的文件</string>
+</resources>
