@@ -3,7 +3,9 @@
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = resolve(process.argv[2] ?? 'apps/miniprogram/public/icons');
 
 function crc32(buf) {
@@ -56,10 +58,19 @@ function makePng(size, maskable = false) {
         continue;
       }
       const t = (x + y) / (2 * size);
-      // 天空蓝 -> 海雾青 -> 树叶绿
-      let r = Math.round(90 + (43 - 90) * t + 35 * Math.max(0, t - 0.6));
-      let g = Math.round(168 + (144 - 168) * t + 13 * Math.max(0, t - 0.6));
-      let b = Math.round(216 + (163 - 216) * t - 25 * Math.max(0, t - 0.6));
+      // 天空蓝 #5aa8d8 -> 海青 #2b90a3 -> 树叶绿 #4b9d72（与桌面端、官网图标一致）
+      let r, g, b;
+      if (t <= 0.6) {
+        const k = t / 0.6;
+        r = Math.round(90 + (43 - 90) * k);
+        g = Math.round(168 + (144 - 168) * k);
+        b = Math.round(216 + (163 - 216) * k);
+      } else {
+        const k = (t - 0.6) / 0.4;
+        r = Math.round(43 + (75 - 43) * k);
+        g = Math.round(144 + (157 - 144) * k);
+        b = Math.round(163 + (114 - 163) * k);
+      }
       if (inPoly(x, y, vLeft) || inPoly(x, y, vRight)) {
         r = 255; g = 255; b = 255;
       } else if (inPoly(x, y, accent)) {
@@ -96,3 +107,7 @@ for (const [name, size, maskable] of [
   writeFileSync(file, png);
   console.log(`generated ${file} (${png.length} bytes)`);
 }
+// 官网 favicon / 品牌图标同步为同一套 Sea & Sky 视觉
+const clipperIcon = resolve(ROOT, 'apps/web-clipper/icon.png');
+writeFileSync(clipperIcon, makePng(256, false));
+console.log(`synced ${clipperIcon}`);

@@ -44,7 +44,9 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["SimpChinese"],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       },
       "webviewInstallMode": { "type": "embedBootstrapper", "silent": true },
       "signCommand": "node ../../../scripts/windows-sign.mjs %1"

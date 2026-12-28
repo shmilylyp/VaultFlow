@@ -1,4 +1,4 @@
-// 生成 VaultFlow 桌面端 1024x1024 图标源图，供 `pnpm tauri icon` 派生 ico / icns / png。
+// 生成 VaultFlow 桌面端 1024x1024 图标源图（Sea & Sky 海天渐变 + 白色 V），供 `pnpm tauri icon` 派生 ico / icns / png。
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -57,11 +57,22 @@ for (let y = 0; y < SIZE; y++) {
       continue;
     }
     const t = (x + y) / (2 * SIZE);
-    let r = Math.round(15 + 16 * t), g = Math.round(23 + 35 * t), b = Math.round(42 + 96 * t);
+    let r, g, b;
+    if (t <= 0.6) {
+      const k = t / 0.6;
+      r = Math.round(90 + (43 - 90) * k);
+      g = Math.round(168 + (144 - 168) * k);
+      b = Math.round(216 + (163 - 216) * k);
+    } else {
+      const k = (t - 0.6) / 0.4;
+      r = Math.round(43 + (75 - 43) * k);
+      g = Math.round(144 + (157 - 144) * k);
+      b = Math.round(163 + (114 - 163) * k);
+    }
     if (inPoly(x, y, vLeft) || inPoly(x, y, vRight)) {
-      r = 248; g = 250; b = 252;
+      r = 255; g = 255; b = 255;
     } else if (inPoly(x, y, accent)) {
-      r = 56; g = 189; b = 248;
+      r = 236; g = 248; b = 255;
     }
     pixels[off] = r; pixels[off + 1] = g; pixels[off + 2] = b; pixels[off + 3] = 255;
   }

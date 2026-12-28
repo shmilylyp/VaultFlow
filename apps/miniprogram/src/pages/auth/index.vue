@@ -43,6 +43,11 @@ function goHome(): void {
   if (loc) loc.href = '/';
 }
 
+function enterWorkspace(): void {
+  if (getCurrentPages().length > 1) uni.navigateBack();
+  else uni.reLaunch({ url: '/pages/notes/index' });
+}
+
 function switchMode(next: 'login' | 'register'): void {
   mode.value = next;
   localError.value = '';
@@ -176,7 +181,8 @@ async function requestCode(): Promise<void> {
       <view v-else-if="loggedIn" class="card">
         <view class="title">已登录</view>
         <view class="desc">当前账号：{{ username }}</view>
-        <button class="ghost" @click="logout">退出登录</button>
+        <button class="primary" @click="enterWorkspace">进入云端笔记</button>
+        <button class="ghost" @click="logout">退出登录，切换账号</button>
       </view>
 
       <view v-else class="card">

@@ -14,7 +14,7 @@ const DOCS = join(ROOT, 'docs');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
 const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${VERSION}`;
-const CLOUD_URL = '/app/';
+const CLOUD_URL = '/app/#/pages/auth/index';
 
 const GROUPS = [
   { title: '快速上手', slugs: ['USER_GUIDE', 'SYSTEM_OVERVIEW', 'REMOTE_AND_FEATURES', 'RELEASE_NOTES'] },
