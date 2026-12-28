@@ -14,6 +14,7 @@ const DOCS = join(ROOT, 'docs');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
 const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${VERSION}`;
+const CLOUD_URL = '/app/';
 
 const GROUPS = [
   { title: '快速上手', slugs: ['USER_GUIDE', 'SYSTEM_OVERVIEW', 'REMOTE_AND_FEATURES', 'RELEASE_NOTES'] },
@@ -122,10 +123,20 @@ a{color:var(--sea);text-decoration:none}a:hover{text-decoration:underline}
 .nav{display:flex;gap:18px;margin-left:auto;font-size:13px;color:var(--ink-2)}
 .nav a{color:var(--ink-2)}.nav a:hover{color:var(--sea)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;transition:.16s}
+.topbar-in .btn{white-space:nowrap;flex:none}
 .btn.primary{background:linear-gradient(135deg,#3aa6b8,#2b90a3);color:#fff;box-shadow:0 4px 14px rgba(43,144,163,.22)}
 .btn.primary:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(43,144,163,.3);text-decoration:none}
 .btn.ghost{background:var(--sheet);border-color:var(--line-strong);color:var(--ink-2)}
 .btn.ghost:hover{border-color:var(--sea);color:var(--sea-deep);text-decoration:none}
+.btn.cloud{background:var(--sea-deep);color:#fff;border-color:var(--sea-deep)}
+.btn.cloud:hover{background:var(--sea);border-color:var(--sea);color:#fff;text-decoration:none}
+.choose-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.choose-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:28px}
+.choose-card .eyebrow{margin-bottom:2px}
+.choose-card h3{margin:0;font-family:var(--font-display);font-size:22px}
+.choose-card .btn{margin-top:auto}
+.choose-card ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.9}
+@media(max-width:860px){.choose-grid{grid-template-columns:1fr}}
 .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
 .hero{padding:72px 0 48px;background:linear-gradient(160deg,#d6edfa 0%,#e6f4fc 38%,#f1f9fd 72%,#eef8f2 100%);overflow:hidden}
 .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
@@ -217,8 +228,8 @@ function layout(title, content, extraScript = '', depth = 0) {
 <link rel="stylesheet" href="${p}assets/site.css"></head><body>
 <header class="topbar"><div class="topbar-in">
 <a class="brand" href="${p}index.html"><img src="${p}assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 离线可用 · 存在本机的笔记工作台</small></span></a>
-<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}docs/USER_GUIDE.html">使用说明</a><a href="${p}docs/index.html">全部文档</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">开源仓库 ↗</a></nav>
-<a class="btn primary" href="${p}index.html#downloads">下载 v${VERSION}</a>
+<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}index.html#start">使用方式</a><a href="${p}docs/USER_GUIDE.html">使用说明</a><a href="${p}docs/index.html">全部文档</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">开源仓库 ↗</a></nav>
+<a class="btn cloud" href="${CLOUD_URL}">云端使用</a><a class="btn primary" href="${p}index.html#downloads">下载 v${VERSION}</a>
 </div></header>
 ${content}
 <footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v${VERSION} · 离线可用 · 存在本机</span><span><a href="${p}docs/PRIVACY.html">隐私政策</a> · <a href="${p}docs/TERMS.html">用户协议</a> · <a href="${p}docs/DEVELOPER.html">开发者文档</a> · <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
@@ -245,7 +256,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <span class="eyebrow">VAULTFLOW · v${VERSION} · 打开就能写</span>
 <h1>让散落的灵感，<br><em>汇成可复用的知识流</em></h1>
 <p>打开就能写，断网也不丢。笔记先存在自己的电脑上，需要时再备份或同步到手机；想让 AI 帮忙整理、把文章排好版发出去，也都在同一个地方。</p>
-<div class="cta"><a class="btn primary" href="#downloads">下载电脑版</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/USER_GUIDE.html">3 步上手</a></div>
+<div class="cta"><a class="btn primary" href="#start">选择使用方式</a><a class="btn cloud" href="${CLOUD_URL}">云端使用 · 注册登录</a><a class="btn ghost" href="#community">限时领码</a></div>
 <div class="badges"><span class="badge">免登录直接写</span><span class="badge">离线可用 · 存在本机</span><span class="badge">一键备份</span><span class="badge">三档全免费</span></div>
 </div>
 <div class="demo-card">
@@ -253,6 +264,25 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <div class="demo-cap"><span>30 秒核心工作流演示 · 自动循环</span><span>记下来 → AI 整理 → 排版发布</span></div>
 </div>
 </div></section>
+
+<section class="block" id="start"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">HOW TO START</span><h2>选择适合你的使用方式</h2><p>电脑本地免登录直接写，云端注册登录后随处可用</p></div>
+<div class="choose-grid">
+<div class="card choose-card">
+<span class="eyebrow">本地电脑版 · 免登录</span>
+<h3>下载到电脑上使用</h3>
+<p>打开就能写，断网也不丢。笔记先存在自己的电脑上，一键备份或按需连接手机同步。</p>
+<ul><li>无需注册，安装即用</li><li>Windows / macOS 安装包，自动识别系统</li><li>完整写作、AI 整理、排版发布能力</li></ul>
+<a class="btn primary" href="#downloads">下载电脑版（v${VERSION}）</a>
+</div>
+<div class="card choose-card">
+<span class="eyebrow">云端网页版 · 需注册登录</span>
+<h3>在浏览器里直接使用</h3>
+<p>注册账号后在浏览器打开云端笔记，手机与电脑都能访问，无需安装客户端。</p>
+<ul><li>邮箱验证码注册 / 登录</li><li>笔记保存在云端账号，多端随时查看</li><li>随手速记、拍照识图、录音转文字</li></ul>
+<a class="btn cloud" href="${CLOUD_URL}">注册登录 · 开始云端使用</a>
+</div>
+</div></div></section>
 
 <section class="block alt" id="downloads"><div class="wrap">
 <div class="sec-head"><h2>下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v${VERSION}）</p></div>
@@ -278,7 +308,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <div class="card"><h3>Windows 电脑版</h3><p>Intel / AMD 64 位电脑</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe">下载安装包 (.exe)</a></div>
 <div class="card"><h3>macOS · M 系列芯片</h3><p>Apple Silicon Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg">下载安装包 (.dmg)</a></div>
 <div class="card"><h3>macOS · Intel 芯片</h3><p>Intel Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>手机 / 网页版</h3><p>可添加到手机主屏幕；随手速记、拍照识图、录音转文字。同步与 AI 需连接自己的墨流服务。</p><a class="btn ghost" href="mobile/">打开网页版</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
+<div class="card"><h3>手机 / 云端网页版</h3><p>注册登录后在浏览器直接使用，笔记保存在云端账号；可添加到手机主屏幕，随手速记、拍照识图、录音转文字。</p><a class="btn cloud" href="${CLOUD_URL}">注册登录 · 打开云端版</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
 <div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载解压后在浏览器扩展管理页启用「开发者模式」，加载已解压目录。</p><a class="btn ghost" href="downloads/VaultFlow_${VERSION}_web-clipper.zip">下载扩展 ZIP</a></div>
 <div class="card"><h3>其他系统与校验</h3><p>Linux 与其他电脑架构的安装包正在验收；文件校验信息随签名正式版在发布页提供。</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases">查看正式发布页</a></div>
 </div>
@@ -305,6 +335,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 
 <section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">FAQ</span><h2>常见问题</h2></div><div class="faq">
 <details open><summary>不联网能用吗？数据存在哪里？</summary><p>能。笔记先写在自己的电脑上，离线照常用；只有主动开启云同步后才会另有远端副本。随时可以「一键备份」带走 Markdown 与附件。</p></details>
+<details><summary>云端网页版怎么登录？和电脑版是同一批笔记吗？</summary><p>点首页「云端使用」进入浏览器版，用邮箱验证码注册或登录即可，笔记保存在你的云端账号。桌面端登录同一账号并在「云同步与备份」开启同步后，即可与云端/手机端保持一致；也可以只使用电脑本地版，完全不注册。</p></details>
 <details><summary>用自己的 AI 账号和官方额度有什么区别？</summary><p>接入自己的 AI 账号：在设置里选服务商、粘贴密钥、测试连接即可，密钥加密保存；官方额度：提供有限免费体验，用完可继续用自己的账号。第三方模型费用都由服务商直接结算。</p></details>
 <details><summary>如何免费领取 CLAUDE_TRIAL / FREE_PRO 体验码？</summary><p>在桌面端「设置 → 权益与许可」或下方交流群填写 5 题以内问卷（使用场景、主客户端、批次码等标签），系统按批次幂等下发 <code>FREE-BASE</code> / <code>CLAUDE-TRIAL</code> / <code>FREE-PRO</code> 兑换码；激活后绑定设备指纹（默认上限 3 台），过期自动降级为 <code>FREE_BASE</code>，不收取任何费用。</p></details>
 <details><summary>会收集哪些数据？可以关闭或删除吗？</summary><p>默认仅上报 6 类枚举事件（<code>app_start</code>、<code>license_activated</code>、<code>sync_result</code>、<code>clip_result</code>、<code>publish_result</code>、<code>mcp_call</code>）、耗时与错误码，保留 90 天后自动清理，不含笔记正文、附件与密钥。可在「设置 → 账号与隐私」关闭遥测并一键复制脱敏诊断日志；账号注销入口见 <a href="docs/PRIVACY.html#s-5-账号注销与彻底删除">隐私政策 · 账号注销与彻底删除</a>。</p></details>
@@ -416,7 +447,7 @@ var mac=/Mac/i.test(ua)||/Mac/i.test(plat);
 var mobile=/Android|iPhone|iPad|iPod/i.test(ua);
 var t=document.getElementById('autoTitle'),d=document.getElementById('autoDesc'),b=document.getElementById('autoDownloadBtn'),h=document.getElementById('installHelp');
 function set(title,desc,href,label,os){if(!t||!d||!b)return;t.textContent=title;d.textContent=desc;b.href=href;b.textContent=label;if(h){h.hidden=!os;var w=document.getElementById('installHelpWin'),m=document.getElementById('installHelpMac');if(w)w.hidden=os!=='win';if(m)m.hidden=os!=='mac';}}
-if(mobile){set('手机 / 网页版','添加到主屏幕即可随手速记、拍照识图与录音转文字','mobile/','打开网页版','');}
+if(mobile){set('云端网页版（需注册登录）','邮箱注册登录后在浏览器使用，也可添加到手机主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');}
 else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe','下载 Windows 安装包','win');}
 else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg','下载 macOS 安装包','mac');}
 else {set('选择适合你的版本','当前系统未匹配自动下载，可在下方选择电脑版或网页版','#moreDownloads','查看更多版本','');}
