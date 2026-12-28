@@ -1,7 +1,7 @@
 {
   "name": "VaultFlow · 墨流",
   "short_name": "VaultFlow",
-  "description": "墨流 · 本地优先的 AI 知识与发布工作台",
+  "description": "墨流 · 注册登录、多端同步的云端笔记工作台",
   "id": "./",
   "start_url": "./",
   "scope": "./",

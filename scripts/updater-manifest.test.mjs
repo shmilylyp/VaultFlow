@@ -7,7 +7,7 @@ import test from 'node:test';
 
 test('generated release manifest requires every requested architecture and installer signature', () => {
   const directory = mkdtempSync(join(tmpdir(), 'vaultflow-release-'));
-  const tag = 'v1.4.0';
+  const tag = 'v1.4.1';
   const version = tag.slice(1);
   const filename = suffix => `VaultFlow_${version}_${suffix}`;
   const suffixes = ['x64-setup.exe', 'arm64-setup.exe', 'aarch64.app.tar.gz', 'x64.app.tar.gz', 'amd64.deb', 'arm64.deb', 'x64.AppImage', 'arm64.AppImage'];

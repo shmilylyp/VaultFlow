@@ -278,8 +278,8 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <div class="card choose-card">
 <span class="eyebrow">云端网页版 · 需注册登录</span>
 <h3>在浏览器里直接使用</h3>
-<p>注册账号后在浏览器打开云端笔记，手机与电脑都能访问，无需安装客户端。</p>
-<ul><li>邮箱验证码注册 / 登录</li><li>笔记保存在云端账号，多端随时查看</li><li>随手速记、拍照识图、录音转文字</li></ul>
+<p>注册账号后在浏览器打开云端笔记，手机与电脑都能访问；鸿蒙手机可「添加到桌面」像 APP 一样全屏使用。</p>
+<ul><li>邮箱验证码注册 / 登录</li><li>笔记保存在云端账号，多端随时查看</li><li>鸿蒙 / Android / iPhone 均可添加到桌面</li><li>随手速记、拍照识图、录音转文字</li></ul>
 <a class="btn cloud" href="${CLOUD_URL}">注册登录 · 开始云端使用</a>
 </div>
 </div></div></section>
@@ -300,15 +300,19 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <div id="installHelpMac" hidden>
 <p>macOS：打开 .dmg 后若提示「来自身份不明的开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」；也可按住 Control 键点按安装包选择「打开」。</p>
 </div>
-<p class="small">接入正式代码签名后，上述提示会自动消失，此说明即可下线。</p>
+<div id="installHelpHarmony" hidden>
+<p>鸿蒙手机：点「打开鸿蒙版 · 注册登录」后，在浏览器菜单选「添加到桌面」，确认后从桌面图标全屏启动；首次使用需邮箱验证码注册登录，笔记保存在云端账号。</p>
+</div>
+<p class="small">电脑版接入正式代码签名后，系统放行提示会自动消失；手机版无需安装 APK / HAP，添加到桌面即可。</p>
 </details>
 <details class="more-versions" id="moreDownloads">
-<summary>更多版本与校验（其他架构、手机版、浏览器扩展、校验信息）</summary>
+<summary>更多版本与校验（其他架构、鸿蒙 / 手机版、浏览器扩展、校验信息）</summary>
 <div class="cards download-cards" style="margin-top:16px">
 <div class="card"><h3>Windows 电脑版</h3><p>Intel / AMD 64 位电脑</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe">下载安装包 (.exe)</a></div>
 <div class="card"><h3>macOS · M 系列芯片</h3><p>Apple Silicon Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg">下载安装包 (.dmg)</a></div>
 <div class="card"><h3>macOS · Intel 芯片</h3><p>Intel Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>手机 / 云端网页版</h3><p>注册登录后在浏览器直接使用，笔记保存在云端账号；可添加到手机主屏幕，随手速记、拍照识图、录音转文字。</p><a class="btn cloud" href="${CLOUD_URL}">注册登录 · 打开云端版</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
+<div class="card"><h3>鸿蒙手机 · 可安装网页版</h3><p>HarmonyOS NEXT / 鸿蒙手机无需下载 APK 或 HAP，浏览器打开后「添加到桌面」即像 APP 一样全屏启动，图标与电脑版统一。</p><a class="btn cloud" href="${CLOUD_URL}">打开鸿蒙版 · 注册登录</a><p>步骤：打开页面 → 浏览器菜单「添加到桌面」→ 从桌面图标进入，邮箱验证码登录即可同步笔记。</p></div>
+<div class="card"><h3>Android / iPhone · 云端网页版</h3><p>注册登录后在浏览器直接使用，笔记保存在云端账号；随手速记、拍照识图、录音转文字。</p><a class="btn cloud" href="${CLOUD_URL}">注册登录 · 打开云端版</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
 <div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载解压后在浏览器扩展管理页启用「开发者模式」，加载已解压目录。</p><a class="btn ghost" href="downloads/VaultFlow_${VERSION}_web-clipper.zip">下载扩展 ZIP</a></div>
 <div class="card"><h3>其他系统与校验</h3><p>Linux 与其他电脑架构的安装包正在验收；文件校验信息随签名正式版在发布页提供。</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases">查看正式发布页</a></div>
 </div>
@@ -336,6 +340,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">FAQ</span><h2>常见问题</h2></div><div class="faq">
 <details open><summary>不联网能用吗？数据存在哪里？</summary><p>能。笔记先写在自己的电脑上，离线照常用；只有主动开启云同步后才会另有远端副本。随时可以「一键备份」带走 Markdown 与附件。</p></details>
 <details><summary>云端网页版怎么登录？和电脑版是同一批笔记吗？</summary><p>点首页「云端使用」进入浏览器版，用邮箱验证码注册或登录即可，笔记保存在你的云端账号。桌面端登录同一账号并在「云同步与备份」开启同步后，即可与云端/手机端保持一致；也可以只使用电脑本地版，完全不注册。</p></details>
+<details><summary>鸿蒙手机怎么安装 VaultFlow？</summary><p>用鸿蒙自带浏览器打开云端版，点菜单「添加到桌面」，确认后即可从桌面图标全屏启动，无需下载 APK 或 HAP、无需安装额外证书。首次打开用邮箱验证码注册登录，笔记保存在云端账号；图标与电脑版一致。</p></details>
 <details><summary>用自己的 AI 账号和官方额度有什么区别？</summary><p>接入自己的 AI 账号：在设置里选服务商、粘贴密钥、测试连接即可，密钥加密保存；官方额度：提供有限免费体验，用完可继续用自己的账号。第三方模型费用都由服务商直接结算。</p></details>
 <details><summary>如何免费领取 CLAUDE_TRIAL / FREE_PRO 体验码？</summary><p>在桌面端「设置 → 权益与许可」或下方交流群填写 5 题以内问卷（使用场景、主客户端、批次码等标签），系统按批次幂等下发 <code>FREE-BASE</code> / <code>CLAUDE-TRIAL</code> / <code>FREE-PRO</code> 兑换码；激活后绑定设备指纹（默认上限 3 台），过期自动降级为 <code>FREE_BASE</code>，不收取任何费用。</p></details>
 <details><summary>会收集哪些数据？可以关闭或删除吗？</summary><p>默认仅上报 6 类枚举事件（<code>app_start</code>、<code>license_activated</code>、<code>sync_result</code>、<code>clip_result</code>、<code>publish_result</code>、<code>mcp_call</code>）、耗时与错误码，保留 90 天后自动清理，不含笔记正文、附件与密钥。可在「设置 → 账号与隐私」关闭遥测并一键复制脱敏诊断日志；账号注销入口见 <a href="docs/PRIVACY.html#s-5-账号注销与彻底删除">隐私政策 · 账号注销与彻底删除</a>。</p></details>
@@ -444,10 +449,12 @@ const DETECT_JS = `(function(){
 var ua=navigator.userAgent||'',plat=navigator.platform||'';
 var win=/Win/i.test(ua)||/Win/i.test(plat);
 var mac=/Mac/i.test(ua)||/Mac/i.test(plat);
+var harmony=/HarmonyOS|OpenHarmony|ArkWeb/i.test(ua);
 var mobile=/Android|iPhone|iPad|iPod/i.test(ua);
 var t=document.getElementById('autoTitle'),d=document.getElementById('autoDesc'),b=document.getElementById('autoDownloadBtn'),h=document.getElementById('installHelp');
-function set(title,desc,href,label,os){if(!t||!d||!b)return;t.textContent=title;d.textContent=desc;b.href=href;b.textContent=label;if(h){h.hidden=!os;var w=document.getElementById('installHelpWin'),m=document.getElementById('installHelpMac');if(w)w.hidden=os!=='win';if(m)m.hidden=os!=='mac';}}
-if(mobile){set('云端网页版（需注册登录）','邮箱注册登录后在浏览器使用，也可添加到手机主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');}
+function set(title,desc,href,label,os){if(!t||!d||!b)return;t.textContent=title;d.textContent=desc;b.href=href;b.textContent=label;if(h){h.hidden=!os;var w=document.getElementById('installHelpWin'),m=document.getElementById('installHelpMac'),p=document.getElementById('installHelpHarmony');if(w)w.hidden=os!=='win';if(m)m.hidden=os!=='mac';if(p)p.hidden=os!=='harmony';}}
+if(harmony){set('鸿蒙手机版 · 添加到桌面','浏览器菜单选「添加到桌面」，即可像 APP 一样全屏使用','${CLOUD_URL}','打开鸿蒙版 · 注册登录','harmony');}
+else if(mobile){set('云端网页版（需注册登录）','邮箱注册登录后在浏览器使用，也可添加到手机主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');}
 else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe','下载 Windows 安装包','win');}
 else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg','下载 macOS 安装包','mac');}
 else {set('选择适合你的版本','当前系统未匹配自动下载，可在下方选择电脑版或网页版','#moreDownloads','查看更多版本','');}
