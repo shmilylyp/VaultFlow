@@ -29,7 +29,8 @@ const keepApiSdkLocal: Plugin = {
 };
 
 export default defineConfig(({ mode }) => ({
-  base: loadEnv(mode, '.', 'VAULTFLOW_').VAULTFLOW_H5_BASE || '/',
+  base: (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VAULTFLOW_H5_BASE
+    || loadEnv(mode, '.', 'VAULTFLOW_').VAULTFLOW_H5_BASE || '/',
   // PWA manifest / sw.js / 图标等都放在 public/，需显式声明（uni 插件默认改指 src/static）
   publicDir: 'public',
   plugins: [uni(), keepApiSdkLocal],
