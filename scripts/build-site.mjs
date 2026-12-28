@@ -117,7 +117,7 @@ const CSS = `:root{--sky-0:#e6f4fc;--sky-1:#f1f9fd;--sky-2:#f8fcfe;--sea:#2b90a3
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);background:var(--sky-1);line-height:1.75;-webkit-font-smoothing:antialiased}
 a{color:var(--sea);text-decoration:none}a:hover{text-decoration:underline}
 .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.topbar-in{max-width:1140px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:18px}
+.topbar-in{max-width:1140px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);font-size:16px}
 .brand img{width:30px;height:30px;border-radius:8px}
 .brand small{display:block;font-weight:400;font-size:10px;color:var(--ink-4);letter-spacing:.08em}
@@ -218,7 +218,14 @@ blockquote p{margin:4px 0}
 .install-help summary,.more-versions summary{cursor:pointer;font-size:12.5px;color:var(--sea-deep);font-weight:600}
 .install-help p{margin:8px 0;font-size:12px;color:var(--ink-2)}
 .install-help p.small{color:var(--ink-3);font-size:11px}
-@media(max-width:860px){.hero-grid,.pricing,.community,.doc-layout{grid-template-columns:1fr}.sidebar{position:static}.doc-body{padding:22px}.nav{display:none}}
+@media(max-width:1080px){.brand small{display:none}.nav{gap:12px}}
+@media(max-width:860px){.hero-grid,.pricing,.community,.doc-layout,.app-grid{grid-template-columns:1fr}.sidebar{position:static}.doc-body{padding:22px}.nav,.top-cloud{display:none}.topbar-in{padding:10px 14px;gap:8px}.topbar-in .btn{padding:8px 12px;font-size:12px}.brand small{display:none}.brand{font-size:14px}}
+.app-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:18px}
+.app-card{padding:26px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.app-card h3{margin:0;font-family:var(--font-display);font-size:21px}
+.app-card ul{margin:2px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.9}
+.app-card .btn{margin-top:auto}
+.app-meta{font-size:11px;color:var(--ink-4);font-family:var(--font-mono)}
 `;
 
 function layout(title, content, extraScript = '', depth = 0) {
@@ -229,8 +236,8 @@ function layout(title, content, extraScript = '', depth = 0) {
 <link rel="stylesheet" href="${p}assets/site.css"></head><body>
 <header class="topbar"><div class="topbar-in">
 <a class="brand" href="${p}index.html"><img src="${p}assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 离线可用 · 存在本机的笔记工作台</small></span></a>
-<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}index.html#start">使用方式</a><a href="${p}docs/USER_GUIDE.html">使用说明</a><a href="${p}docs/index.html">全部文档</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">开源仓库 ↗</a></nav>
-<a class="btn cloud" href="${CLOUD_URL}">云端使用</a><a class="btn primary" href="${p}index.html#downloads">下载 v${VERSION}</a>
+<nav class="nav"><a href="${p}index.html">首页</a><a href="${p}index.html#start">使用方式</a><a href="${p}index.html#app">手机 App</a><a href="${p}docs/USER_GUIDE.html">使用说明</a><a href="${p}docs/index.html">全部文档</a><a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a></nav>
+<a class="btn cloud top-cloud" href="${CLOUD_URL}">云端使用</a><a class="btn ghost" href="${p}index.html#downloads">下载电脑版</a><a class="btn primary" id="topAppBtn" href="${p}index.html#app">下载 App</a>
 </div></header>
 ${content}
 <footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v${VERSION} · 离线可用 · 存在本机</span><span><a href="${p}docs/PRIVACY.html">隐私政策</a> · <a href="${p}docs/TERMS.html">用户协议</a> · <a href="${p}docs/DEVELOPER.html">开发者文档</a> · <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
@@ -257,7 +264,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <span class="eyebrow">VAULTFLOW · v${VERSION} · 打开就能写</span>
 <h1>让散落的灵感，<br><em>汇成可复用的知识流</em></h1>
 <p>打开就能写，断网也不丢。笔记先存在自己的电脑上，需要时再备份或同步到手机；想让 AI 帮忙整理、把文章排好版发出去，也都在同一个地方。</p>
-<div class="cta"><a class="btn primary" href="#start">选择使用方式</a><a class="btn cloud" href="${CLOUD_URL}">云端使用 · 注册登录</a><a class="btn ghost" href="#community">限时领码</a></div>
+<div class="cta"><a class="btn primary" href="#start">选择使用方式</a><a class="btn cloud" href="${CLOUD_URL}">云端使用 · 注册登录</a><a class="btn ghost" href="#app">下载手机 App</a></div>
 <div class="badges"><span class="badge">免登录直接写</span><span class="badge">离线可用 · 存在本机</span><span class="badge">一键备份</span><span class="badge">三档全免费</span></div>
 </div>
 <div class="demo-card">
@@ -285,8 +292,28 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 </div>
 </div></div></section>
 
-<section class="block alt" id="downloads"><div class="wrap">
-<div class="sec-head"><h2>下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v${VERSION}）</p></div>
+<section class="block alt" id="app"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">MOBILE APP</span><h2>手机 App 下载</h2><p>Android 直接下载 APK 安装；鸿蒙与 iPhone 可添加到桌面全屏使用，无需注册开发者账号</p></div>
+<div class="app-grid">
+<div class="card app-card">
+<span class="eyebrow">Android · APK 安装包</span>
+<h3>把墨流装到手机里</h3>
+<p>下载后直接安装，打开用邮箱验证码注册登录，笔记与电脑端自动同步；支持随手速记、拍照识图、录音转文字。</p>
+<ul><li>Android 7.0 及以上 · v${VERSION} 自签名正式包</li><li>包名 com.vaultflow.mobile · 图标与电脑版统一</li><li>无需注册任何开发者账号或签名证书</li></ul>
+<a class="btn primary" id="appApkBtn" href="${APK_URL}">下载 Android APK (v${VERSION})</a>
+<p class="app-meta">若提示「未知来源应用」，允许安装即可 · <a href="docs/APK_GUIDE.html">查看安装与注册教程 →</a></p>
+</div>
+<div class="card app-card">
+<span class="eyebrow">鸿蒙 / iPhone · 添加到桌面</span>
+<h3>像 App 一样全屏使用</h3>
+<p>HarmonyOS NEXT（鸿蒙 5+）不支持 APK，iPhone 也不安装 APK；打开云端版后在浏览器菜单选「添加到桌面 / 主屏幕」即可。</p>
+<ul><li>HarmonyOS 4 及以下可直接安装左侧 APK</li><li>邮箱验证码注册登录，笔记保存在云端账号</li><li>无需下载 HAP、无需额外证书</li></ul>
+<a class="btn cloud" href="${CLOUD_URL}">打开云端版 · 注册登录</a>
+</div>
+</div></div></section>
+
+<section class="block" id="downloads"><div class="wrap">
+<div class="sec-head"><h2>电脑版下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v${VERSION}）</p></div>
 <div class="download-primary">
 <div class="card auto-card">
 <h3 id="autoTitle">正在识别你的设备…</h3>
@@ -458,11 +485,12 @@ var mac=/Mac/i.test(ua)||/Mac/i.test(plat);
 var harmony=/HarmonyOS|OpenHarmony|ArkWeb/i.test(ua);
 var android=/Android/i.test(ua)&&!harmony;
 var mobile=/Android|iPhone|iPad|iPod/i.test(ua);
-var t=document.getElementById('autoTitle'),d=document.getElementById('autoDesc'),b=document.getElementById('autoDownloadBtn'),h=document.getElementById('installHelp');
+var t=document.getElementById('autoTitle'),d=document.getElementById('autoDesc'),b=document.getElementById('autoDownloadBtn'),h=document.getElementById('installHelp'),top=document.getElementById('topAppBtn');
 function set(title,desc,href,label,os){if(!t||!d||!b)return;t.textContent=title;d.textContent=desc;b.href=href;b.textContent=label;if(h){h.hidden=!os;var w=document.getElementById('installHelpWin'),m=document.getElementById('installHelpMac'),p=document.getElementById('installHelpHarmony'),a=document.getElementById('installHelpAndroid');if(w)w.hidden=os!=='win';if(m)m.hidden=os!=='mac';if(p)p.hidden=os!=='harmony';if(a)a.hidden=os!=='android';}}
-if(harmony){set('鸿蒙手机版 · 添加到桌面','浏览器菜单选「添加到桌面」，即可像 APP 一样全屏使用；HarmonyOS 4 及以下也可安装 APK','${CLOUD_URL}','打开鸿蒙版 · 注册登录','harmony');}
-else if(android){set('Android 手机版 · APK 安装包','下载 APK 直接安装，首次打开用邮箱验证码注册登录，无需注册开发者账号','${APK_URL}','下载 Android APK (.apk)','android');}
-else if(mobile){set('iPhone / iPad · 云端网页版','邮箱注册登录后在浏览器使用，也可添加到主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');}
+function topApp(href,label){if(top){top.href=href;top.textContent=label;}}
+if(harmony){set('鸿蒙手机版 · 添加到桌面','浏览器菜单选「添加到桌面」，即可像 APP 一样全屏使用；HarmonyOS 4 及以下也可安装 APK','${CLOUD_URL}','打开鸿蒙版 · 注册登录','harmony');topApp('${CLOUD_URL}','打开鸿蒙版');}
+else if(android){set('Android 手机版 · APK 安装包','下载 APK 直接安装，首次打开用邮箱验证码注册登录，无需注册开发者账号','${APK_URL}','下载 Android APK (.apk)','android');topApp('${APK_URL}','下载 APK');}
+else if(mobile){set('iPhone / iPad · 云端网页版','邮箱注册登录后在浏览器使用，也可添加到主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');topApp('${CLOUD_URL}','打开手机版');}
 else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe','下载 Windows 安装包','win');}
 else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg','下载 macOS 安装包','mac');}
 else {set('选择适合你的版本','当前系统未匹配自动下载，可在下方选择电脑版或网页版','#moreDownloads','查看更多版本','');}

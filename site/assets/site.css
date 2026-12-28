@@ -2,7 +2,7 @@
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);background:var(--sky-1);line-height:1.75;-webkit-font-smoothing:antialiased}
 a{color:var(--sea);text-decoration:none}a:hover{text-decoration:underline}
 .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.topbar-in{max-width:1140px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:18px}
+.topbar-in{max-width:1140px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);font-size:16px}
 .brand img{width:30px;height:30px;border-radius:8px}
 .brand small{display:block;font-weight:400;font-size:10px;color:var(--ink-4);letter-spacing:.08em}
@@ -103,4 +103,11 @@ blockquote p{margin:4px 0}
 .install-help summary,.more-versions summary{cursor:pointer;font-size:12.5px;color:var(--sea-deep);font-weight:600}
 .install-help p{margin:8px 0;font-size:12px;color:var(--ink-2)}
 .install-help p.small{color:var(--ink-3);font-size:11px}
-@media(max-width:860px){.hero-grid,.pricing,.community,.doc-layout{grid-template-columns:1fr}.sidebar{position:static}.doc-body{padding:22px}.nav{display:none}}
+@media(max-width:1080px){.brand small{display:none}.nav{gap:12px}}
+@media(max-width:860px){.hero-grid,.pricing,.community,.doc-layout,.app-grid{grid-template-columns:1fr}.sidebar{position:static}.doc-body{padding:22px}.nav,.top-cloud{display:none}.topbar-in{padding:10px 14px;gap:8px}.topbar-in .btn{padding:8px 12px;font-size:12px}.brand small{display:none}.brand{font-size:14px}}
+.app-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:18px}
+.app-card{padding:26px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.app-card h3{margin:0;font-family:var(--font-display);font-size:21px}
+.app-card ul{margin:2px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2);line-height:1.9}
+.app-card .btn{margin-top:auto}
+.app-meta{font-size:11px;color:var(--ink-4);font-family:var(--font-mono)}
