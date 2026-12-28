@@ -101,7 +101,7 @@ function Assert-WebViewProtection([int]$rootPid) {
     }
     Write-Host "检测到 $($renderers.Count) 个 renderer，令牌隔离存在且未发现禁用保护参数"
 }
-function Test-OnboardingAccessibility([IntPtr]$handle, [int]$seconds) {
+function Test-WorkspaceAccessibility([IntPtr]$handle, [int]$seconds) {
     try {
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
@@ -119,14 +119,14 @@ function Test-OnboardingAccessibility([IntPtr]$handle, [int]$seconds) {
                     if ($name) { $names += $name }
                 } catch {}
             }
-            $names = @($names | Select-Object -Unique -First 80)
+            $names = @($names | Select-Object -Unique -First 160)
             $snapshot = ($names -join ' | ')
             if ($snapshot -ne $last) {
                 Write-Host "UI Automation 可见元素：$snapshot"
                 $last = $snapshot
             }
-            if ($snapshot.Contains('纯本地使用') -and $snapshot.Contains('选择使用方式')) {
-                Write-Host '已从已安装程序窗口的无障碍树读取首启文案'
+            if ($snapshot.Contains('VaultFlow') -and ($snapshot.Contains('新建笔记') -or $snapshot.Contains('全部笔记'))) {
+                Write-Host '已从已安装程序窗口的无障碍树读取冷启动工作台文案'
                 return $true
             }
         } catch {
@@ -184,17 +184,17 @@ try {
     $debugOwner = @(Get-WebViewTree $app.Id | Where-Object { $_.CommandLine -match "--remote-debugging-port=$port" })
     if ($cdpResult -eq 0 -and $debugOwner.Count -gt 0) {
         $confirmed = $true
-        [void](Test-OnboardingAccessibility $app.MainWindowHandle 3)
+        [void](Test-WorkspaceAccessibility $app.MainWindowHandle 3)
     } else {
-        $confirmed = Test-OnboardingAccessibility $app.MainWindowHandle 30
+        $confirmed = Test-WorkspaceAccessibility $app.MainWindowHandle 30
     }
     Assert-WebViewProtection $app.Id
-    if (!$confirmed) { throw '未从真实 DOM 或 UI Automation 证实首启页面已渲染' }
+    if (!$confirmed) { throw '未从真实 DOM 或 UI Automation 证实冷启动工作台已渲染' }
     $app.Refresh()
     if (!$app.CloseMainWindow()) { throw '主窗口未响应关闭请求' }
     if (!$app.WaitForExit(20000)) { throw '应用未正常退出' }
     if ($app.ExitCode -ne 0) { throw "应用退出码 $($app.ExitCode)" }
-    Write-Host 'Windows 安装、实际首启页面、WebView2 renderer 安全参数及正常关闭验证通过'
+    Write-Host 'Windows 安装、冷启动工作台、WebView2 renderer 安全参数及正常关闭验证通过'
 } finally {
     if ($app -and !$app.HasExited) {
         try { [void](Write-WebViewTree $app.Id) } catch { Write-Host $_.Exception.Message }

@@ -53,8 +53,9 @@ while (Date.now() < deadline) {
         const result = await evaluate(target);
         report('Runtime.evaluate', result);
         if (result?.ready === 'complete' && result.appChildren > 0 &&
-            result.text.includes('纯本地使用') && result.text.includes('选择使用方式')) {
-          console.log('已读取首次启动页面的真实 DOM');
+            result.text.includes('VaultFlow') && result.text.includes('新建笔记') &&
+            (result.text.includes('全部笔记') || result.text.includes('今日待办'))) {
+          console.log('已读取冷启动工作台的真实 DOM');
           process.exit(0);
         }
       } catch (error) {

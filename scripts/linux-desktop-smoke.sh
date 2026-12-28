@@ -13,8 +13,9 @@ for _ in $(seq 1 30); do
   window=$(xdotool search --onlyvisible --name 'VaultFlow' 2>/dev/null | head -n 1 || true)
   if [ -n "$window" ]; then
     import -window "$window" "$screenshot"
-    if tesseract "$screenshot" stdout -l eng 2>/dev/null | grep -iEq 'VaultFlow|FIRST RUN'; then
-      echo "已验证 Linux 实际启动页面：$binary"
+    ocr=$(tesseract "$screenshot" stdout -l eng 2>/dev/null || true)
+    if printf '%s' "$ocr" | grep -iEq 'VaultFlow|FIRST RUN|NEW NOTE|NOTES|VAULT'; then
+      echo "已验证 Linux 冷启动工作台页面：$binary"
       exit 0
     fi
   fi
