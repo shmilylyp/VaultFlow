@@ -44,6 +44,13 @@ let retryCount = 0;
 const api = new ApiClient({
   baseUrl: () => getApiBaseUrl(),
   getToken: () => token.value,
+  // 服务端重启或数据重置后旧令牌失效：自动清理本地登录态，提示重新登录，本地笔记不受影响
+  onUnauthorized: () => {
+    if (token.value) {
+      logout();
+      message.value = '登录已失效，请重新登录（本地笔记不受影响）';
+    }
+  },
 });
 
 const loggedIn = computed(() => Boolean(token.value));
@@ -179,7 +186,7 @@ function applyAuth(result: LoginResponse, display: string): void {
   message.value = '登录成功';
   void loadStatus().then((current) => {
     if (current?.enabled === false) {
-      message.value = '登录成功；远程同步未配置，笔记仅保存在本机（可在系统设置中配置同步源）';
+      message.value = '登录成功；尚未开启云同步，笔记仍离线可用 · 存在本机（可在「设置 → 云同步与备份」开启）';
       return;
     }
     void pull();
@@ -381,7 +388,7 @@ async function flushPush(): Promise<void> {
 
 async function syncNow(): Promise<void> {
   if (!(await ensureRemoteConfigured())) {
-    message.value = '远程同步未配置，仅使用本地笔记；请在「系统设置 → 远程同步」中填写凭据';
+    message.value = '尚未开启云同步，笔记仍离线可用 · 存在本机；可在「设置 → 云同步与备份」中开启';
     return;
   }
   const started = Date.now();

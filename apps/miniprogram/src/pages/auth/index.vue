@@ -33,7 +33,7 @@ const agreed = ref(false);
 const legalDoc = ref<'privacy' | 'terms' | null>(null);
 const legalText = {
   privacy: 'VaultFlow 隐私政策（摘要）：本地笔记仅保存在你的设备；云端账号仅存储提供同步与 AI 所必需的笔记、附件、同步配置（凭据加密）、用量与订单数据。不出售数据、不做广告画像。AI 输入/输出与公开内容经内容安全审核。可在桌面端「设置 → 账号与隐私」随时注销账号并彻底删除全部云端数据与同步源绑定。完整政策见 VaultFlow 官网 /legal/privacy。',
-  terms: 'VaultFlow 用户服务协议（摘要）：你需对账号内容负责，不得传播违法违规内容；免费版与 Pro 版权益按订单生效，BYOK 费用由第三方模型商收取；你对自己的笔记保留全部权利。违规账号可被封禁，可随时注销终止服务。完整条款见 VaultFlow 官网 /legal/terms。',
+  terms: 'VaultFlow 用户服务协议（摘要）：你需对账号内容负责，不得传播违法违规内容；免费版与 Pro 版权益按订单生效，自定义 AI 账号费用由第三方服务商收取；你对自己的笔记保留全部权利。违规账号可被封禁，可随时注销终止服务。完整条款见 VaultFlow 官网 /legal/terms。',
 };
 
 onUnmounted(() => { if (timer) clearInterval(timer); });
@@ -110,7 +110,7 @@ async function requestCode(): Promise<void> {
   <view class="page">
     <view class="brand">
       <view class="brand-name">VaultFlow · 墨流</view>
-      <view class="brand-sub">本地优先的 AI 知识与发布工作台</view>
+      <view class="brand-sub">离线可用 · 存在本机的 AI 笔记工作台</view>
     </view>
 
     <view v-if="showServerSetup" class="card">

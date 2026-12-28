@@ -17,3 +17,9 @@ apps/desktop/public/vditor/
 # GitHub Pages 构建产物
 site/mobile/
 site/downloads/
+
+# 临时部署中转目录
+.deploy-relay/
+
+# 临时部署中转目录
+.deploy-relay/

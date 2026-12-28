@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { Folder, Note } from '@vaultflow/shared-types';
 
 const props = defineProps<{
@@ -13,6 +13,7 @@ const props = defineProps<{
   lastSyncAt: string | null;
   localVersion: string;
   syncing: boolean;
+  uiMode: 'simple' | 'advanced';
 }>();
 
 const emit = defineEmits<{
@@ -27,6 +28,37 @@ const emit = defineEmits<{
 }>();
 
 const activeNotes = computed(() => props.notes.filter((note) => !note.isDeleted));
+
+// 轻量待办清单：仅存在本机，不涉及同步协议与后端契约
+type TodoItem = { id: string; text: string; done: boolean };
+const TODO_KEY = 'vaultflow.todos.v1';
+function loadTodos(): TodoItem[] {
+  try {
+    const raw = localStorage.getItem(TODO_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+const todos = ref<TodoItem[]>(loadTodos());
+const todoInput = ref('');
+function saveTodos(): void {
+  try { localStorage.setItem(TODO_KEY, JSON.stringify(todos.value)); } catch { /* 忽略 */ }
+}
+function addTodo(): void {
+  const text = todoInput.value.trim();
+  if (!text) return;
+  todos.value.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, text, done: false });
+  todoInput.value = '';
+  saveTodos();
+}
+function toggleTodo(id: string): void {
+  const item = todos.value.find((t) => t.id === id);
+  if (item) { item.done = !item.done; saveTodos(); }
+}
+function removeTodo(id: string): void {
+  todos.value = todos.value.filter((t) => t.id !== id);
+  saveTodos();
+}
 
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -134,9 +166,9 @@ const quickEntries = [
         <path d="M0 178 Q 160 142, 320 176 T 640 168 T 800 178 L800 220 L0 220Z" fill="rgba(75,157,114,.22)" />
       </svg>
       <div class="hero-copy">
-        <span class="eyebrow">OVERVIEW · 首页看板</span>
+        <span class="eyebrow">{{ props.uiMode === 'simple' ? 'TODAY · 待办与看板' : 'OVERVIEW · 首页看板' }}</span>
         <h1>{{ greeting }}，{{ displayName }}</h1>
-        <p>{{ dateLabel }} · {{ loggedIn ? '已连接云端同步，知识随处可达。' : '本地模式，笔记仅保存在这台设备。' }}</p>
+        <p>{{ dateLabel }} · {{ loggedIn ? '已连接云同步，多端保持一致。' : '离线可用 · 存在本机，随时可一键备份。' }}</p>
       </div>
       <div class="hero-actions">
         <button class="hero-primary" @click="emit('create-note')">
@@ -145,10 +177,10 @@ const quickEntries = [
           </svg>
           新建笔记
         </button>
-        <button class="hero-ghost" :disabled="syncing" @click="loggedIn ? emit('sync-now') : emit('login-entry')">
+        <button v-if="props.uiMode === 'advanced'" class="hero-ghost" :disabled="syncing" @click="loggedIn ? emit('sync-now') : emit('login-entry')">
           {{ loggedIn ? (syncing ? '同步中…' : '立即同步') : '登录 / 注册' }}
         </button>
-        <button class="hero-ghost" @click="emit('open-settings')">系统设置</button>
+        <button class="hero-ghost" @click="emit('open-settings')">{{ props.uiMode === 'simple' ? '设置' : '系统设置' }}</button>
       </div>
     </section>
 
@@ -176,9 +208,28 @@ const quickEntries = [
       </div>
       <div class="kpi-card kpi-status">
         <span class="kpi-label">同步状态</span>
-        <strong class="kpi-value kpi-word">{{ statusLabel }}</strong>
+        <strong class="kpi-value kpi-word">{{ props.uiMode === 'simple' && statusLabel === '同步未配置' ? '尚未开启云同步' : statusLabel }}</strong>
         <span class="kpi-foot">{{ syncTimeLabel }}</span>
       </div>
+    </section>
+
+    <!-- 极简模式：今日待办 -->
+    <section v-if="props.uiMode === 'simple'" class="dash-card todo-card">
+      <header class="card-head">
+        <div><h3>今日待办</h3><span>存在本机，勾选即保存</span></div>
+        <span class="todo-count">{{ todos.filter((t) => !t.done).length }} 项待完成</span>
+      </header>
+      <div class="todo-add">
+        <input v-model="todoInput" placeholder="写下一件要做的事，回车添加" @keyup.enter="addTodo" />
+        <button class="hero-primary" @click="addTodo">添加</button>
+      </div>
+      <ul v-if="todos.length" class="todo-list">
+        <li v-for="item in todos" :key="item.id" :class="{ done: item.done }">
+          <label><input type="checkbox" :checked="item.done" @change="toggleTodo(item.id)" /><span>{{ item.text }}</span></label>
+          <button class="todo-del" title="删除" @click="removeTodo(item.id)">×</button>
+        </li>
+      </ul>
+      <p v-else class="todo-empty">还没有待办，写一条试试。</p>
     </section>
 
     <div class="dash-grid">
@@ -435,6 +486,22 @@ const quickEntries = [
 .entry-text strong { font-size: 12px; font-weight: 500; color: var(--ink); }
 .entry-text em { font-style: normal; font-size: 10px; color: var(--ink-3); }
 .entry-arrow { margin-left: auto; color: var(--ink-4); font-size: 13px; }
+
+.todo-card { margin-bottom: 16px; }
+.todo-count { font-size: 11px; color: var(--sea-deep); background: var(--sea-soft); padding: 3px 9px; border-radius: 20px; }
+.todo-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.todo-add input {
+  flex: 1; height: 34px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--sheet); font-size: 12px; color: var(--ink);
+}
+.todo-add input:focus { outline: none; border-color: var(--sea); }
+.todo-add .hero-primary { height: 34px; padding: 0 16px; font-size: 12px; }
+.todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.todo-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--sky-1); }
+.todo-list label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: 12px; color: var(--ink); cursor: pointer; }
+.todo-list li.done span { text-decoration: line-through; color: var(--ink-3); }
+.todo-del { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; font-size: 15px; }
+.todo-empty { margin: 0; font-size: 12px; color: var(--ink-3); }
 
 @media (max-width: 1180px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

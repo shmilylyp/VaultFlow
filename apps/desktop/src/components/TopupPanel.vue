@@ -52,7 +52,7 @@ async function switchByok(): Promise<void> {
   busy.value = true;
   try {
     await api.setBillingMode('BYOK');
-    emit('notify', '已切换为 BYOK 轨道；请在「AI 模型与密钥」填写自己的 Key，调用不再扣官方额度');
+    emit('notify', '已切换为自定义 AI 账号；请在「设置 → 自定义 AI 账号」接入密钥，调用不再扣官方额度');
     await load();
     emit('changed');
   } catch (e) {
@@ -70,7 +70,7 @@ onMounted(load);
     <div class="pane-head">
       <div>
         <h3>AI 额度与加油包</h3>
-        <p>按日 / 月统计 LLM Token、OCR 页数与 ASR 时长；额度用尽可购买加油包或一键切回 BYOK。</p>
+        <p>按日 / 月统计对话用量、图片识别页数与录音转写时长；额度用尽可购买加油包或接入自己的 AI 账号。</p>
       </div>
       <span class="pane-badge">METERING</span>
     </div>
@@ -81,7 +81,7 @@ onMounted(load);
       <div><span>加油包余额</span><strong>{{ quota.packQuotaRemaining }} / {{ quota.packQuotaTotal }}</strong></div>
     </div>
     <div class="s-actions">
-      <button class="s-secondary" :disabled="busy" @click="switchByok">一键切换 BYOK Key</button>
+      <button class="s-secondary" :disabled="busy" @click="switchByok">接入自己的 AI 账号</button>
       <button class="s-fade" :disabled="busy" @click="load">刷新</button>
     </div>
     <div class="pane-divider"><span>加油包与订阅</span></div>

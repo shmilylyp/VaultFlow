@@ -11,13 +11,16 @@ import PublishPanel from './components/PublishPanel.vue';
 import AuthView from './components/AuthView.vue';
 import OnboardingView from './components/OnboardingView.vue';
 import LocalFilePanel from './components/LocalFilePanel.vue';
-import SettingsModal from './components/SettingsModal.vue';
 import DashboardPanel from './components/DashboardPanel.vue';
 import ExportModal from './components/ExportModal.vue';
 import HelpPanel from './components/HelpPanel.vue';
+import AdminPanel from './components/AdminPanel.vue';
 import ConflictModal from './components/ConflictModal.vue';
 import type { HelpTab } from './components/HelpPanel.vue';
-import type { SettingsLayout, SettingsSection } from './components/SettingsModal.vue';
+import SettingsModal, {
+  settingsMenuGroups, settingsSectionLabel,
+  type SettingsGroupKey, type SettingsLayout, type SettingsSection,
+} from './components/SettingsModal.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
 import type { ShareLink, SyncConflictView, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
@@ -29,18 +32,19 @@ import { installDiagnosticsHooks, recordError, recordInfo } from './diagnostics'
 import { flushTelemetry, track } from './telemetry';
 import { cacheCredential, getDeviceFingerprint, getDeviceName, isEntitlementError } from './license';
 import { runFullBackup } from './stores/fullExport';
+import { useUiMode } from './uiMode';
 
-type MenuKey = 'dashboard' | 'notes' | 'ai' | 'publish' | 'sync' | 'shares' | 'help';
+type MenuKey = 'dashboard' | 'notes' | 'ai' | 'publish' | 'sync' | 'shares' | 'help' | 'admin';
 type StartView = 'dashboard' | 'notes';
 const START_VIEW_KEY = 'vaultflow.start-view.v1';
 function loadStartView(): StartView {
-  try { return localStorage.getItem(START_VIEW_KEY) === 'notes' ? 'notes' : 'dashboard'; }
-  catch { return 'dashboard'; }
+  try { return localStorage.getItem(START_VIEW_KEY) === 'dashboard' ? 'dashboard' : 'notes'; }
+  catch { return 'notes'; }
 }
-// 首次启动引导：3 个清晰选项，避免让用户手动改 .env.local 或读文档
+// 默认直接进入工作台：免登录、免选同步源、免填密钥，不弹启动引导
 const ONBOARDING_KEY = 'vaultflow.onboarding.v1';
 const onboardingDone = ref(true);
-try { onboardingDone.value = localStorage.getItem(ONBOARDING_KEY) === '1'; } catch { /* 忽略存储受限 */ }
+const { uiMode, isSimple, isAdvanced, setUiMode } = useUiMode();
 function finishOnboarding(mode: string): void {
   try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch { /* 忽略 */ }
   onboardingDone.value = true;
@@ -57,11 +61,10 @@ const startView = ref<StartView>(loadStartView());
 function setStartView(view: StartView): void {
   startView.value = view;
   try { localStorage.setItem(START_VIEW_KEY, view); } catch { /* 忽略存储受限 */ }
-  activeMenu.value = view;
-  showNotice(`已切换启动视图：${view === 'dashboard' ? '首页看板' : '笔记工作台'}`);
+  showNotice(`已保存启动视图：${view === 'dashboard' ? '待办 / 看板' : '全部笔记'}（下次打开生效）`);
 }
 
-const menus: { key: MenuKey; icon: string; label: string; en: string }[] = [
+const menus: { key: MenuKey; icon: string; label: string; en: string; adminOnly?: boolean }[] = [
   { key: 'dashboard', icon: 'M3.5 9.5L10 4l6.5 5.5M5.5 8.5V16h9V8.5M8 16v-4h4v4', label: '首页看板', en: 'OVERVIEW' },
   { key: 'notes', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v13a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5zM7 8h6M7 11h6M7 14h4', label: '笔记工作台', en: 'DESK' },
   { key: 'ai', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6zM15.5 14l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z', label: 'AI 助手', en: 'INTELLIGENCE' },
@@ -69,9 +72,20 @@ const menus: { key: MenuKey; icon: string; label: string; en: string }[] = [
   { key: 'sync', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13', label: '同步与本地', en: 'SYNC' },
   { key: 'shares', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1', label: '分享管理', en: 'SHARE' },
   { key: 'help', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16H8l-4 3zM7 8h6M7 11h4', label: '使用与系统说明', en: 'GUIDE' },
+  { key: 'admin', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5', label: '管理员中心', en: 'ADMIN', adminOnly: true },
 ];
+const simpleMenuLabels: Partial<Record<MenuKey, string>> = {
+  notes: '全部笔记',
+  dashboard: '待办 / 看板',
+  ai: 'AI 助手',
+};
+const isAdmin = ref(false);
+const visibleMenus = computed(() => menus.filter((m) =>
+  (!m.adminOnly || isAdmin.value) && (isAdvanced.value || Boolean(simpleMenuLabels[m.key]))));
+function menuLabel(key: MenuKey): string {
+  return (isSimple.value && simpleMenuLabels[key]) || menus.find((m) => m.key === key)?.label || '笔记';
+}
 const activeMenu = ref<MenuKey>(startView.value);
-
 const shareApi = new ApiClient({
   baseUrl: () => getApiBaseUrl(),
   getToken: () => localStorage.getItem('workbench.token.v1'),
@@ -126,6 +140,17 @@ const {
   syncNow,
 } = useSyncStore();
 
+async function refreshAdmin(): Promise<void> {
+  if (!loggedIn.value) { isAdmin.value = false; return; }
+  try {
+    const view = await shareApi.licenseStatus(await getDeviceFingerprint());
+    isAdmin.value = Boolean(view.admin);
+    if (!isAdmin.value && activeMenu.value === 'admin') activeMenu.value = 'dashboard';
+  } catch { isAdmin.value = false; }
+}
+void refreshAdmin();
+watch(loggedIn, () => { void refreshAdmin(); });
+
 const {
   busy: localFileBusy,
   lastFilePath,
@@ -173,6 +198,28 @@ function openSettings(section: SettingsSection = 'profile'): void {
   settingsSection.value = section;
   settingsOpen.value = true;
 }
+// 左侧菜单中的三组配置页（数据与同步 / 智能与开放 / 系统与管理）
+const activeSettingSection = ref<SettingsSection | null>(null);
+const openMenuGroups = ref<SettingsGroupKey[]>(settingsMenuGroups.map((g) => g.key));
+function toggleMenuGroup(key: SettingsGroupKey): void {
+  if (layout.value.railCollapsed) {
+    layout.value.railCollapsed = false;
+    if (!openMenuGroups.value.includes(key)) openMenuGroups.value = [...openMenuGroups.value, key];
+    return;
+  }
+  openMenuGroups.value = openMenuGroups.value.includes(key)
+    ? openMenuGroups.value.filter((k) => k !== key)
+    : [...openMenuGroups.value, key];
+}
+function gotoSetting(section: SettingsSection): void {
+  activeSettingSection.value = section;
+  settingsOpen.value = false;
+  exportOpen.value = false;
+}
+function handleHelpSettings(section: 'sync' | 'profile'): void {
+  if (section === 'sync') gotoSetting('sync');
+  else openSettings('profile');
+}
 const helpTab = ref<HelpTab>('remote');
 function openHelp(tab: HelpTab = 'remote'): void {
   helpTab.value = tab;
@@ -215,11 +262,26 @@ const shareType = ref<'PUBLIC' | 'PASSWORD'>('PUBLIC');
 const sharePassword = ref('');
 const shareLink = ref('');
 
-const authVisible = computed(() => onboardingDone.value && !loggedIn.value && !localMode.value);
-const activeMenuLabel = computed(() => menus.find((m) => m.key === activeMenu.value)?.label ?? '笔记');
+const authVisible = computed(() => onboardingDone.value && isAdvanced.value && !loggedIn.value && !localMode.value);
+const activeMenuLabel = computed(() => activeSettingSection.value
+  ? settingsSectionLabel(activeSettingSection.value)
+  : menuLabel(activeMenu.value));
 const activeNotes = computed(() => notes.value.filter((note) => !note.isDeleted));
 
+// 切换到常规菜单页时自动退出左侧设置页
+watch(activeMenu, () => { activeSettingSection.value = null; });
+// 切换界面模式时仅保存模式，不强制跳转到其他设置页；仅当切回极简时退出高级设置页
+watch(uiMode, (mode) => {
+  if (mode === 'simple') {
+    if (activeSettingSection.value && activeSettingSection.value !== 'simple') activeSettingSection.value = 'simple';
+    if (settingsOpen.value) settingsSection.value = 'simple';
+  } else if (settingsOpen.value) {
+    settingsSection.value = 'profile';
+  }
+});
+
 function gotoMenu(key: MenuKey): void {
+  activeSettingSection.value = null;
   activeMenu.value = key;
   if (key === 'shares') void loadShares();
   if (key === 'sync') {
@@ -623,7 +685,7 @@ onBeforeUnmount(() => {
   </div>
 
   <OnboardingView
-    v-if="!onboardingDone"
+    v-if="!onboardingDone && isAdvanced"
     @done="finishOnboarding"
     @notify="showNotice"
   />
@@ -687,8 +749,9 @@ onBeforeUnmount(() => {
               class="sync-status"
               :class="{ offline: health === 'idle', error: health === 'error' }"
               :title="lastSyncAt ? `上次同步 ${new Date(lastSyncAt).toLocaleString('zh-CN')}` : '尚未同步'"
-            >{{ statusLabel }}</span>
+            >{{ isSimple ? '已登录' : statusLabel }}</span>
             <button
+              v-if="isAdvanced"
               class="sync-btn"
               :disabled="syncing || !remoteConfigured"
               :title="remoteConfigured ? '拉取远端变更并推送本地改动' : '未配置远程同步源，无需同步'"
@@ -696,7 +759,7 @@ onBeforeUnmount(() => {
             >立即同步</button>
           </template>
           <template v-else>
-            <span class="local-chip">本地模式</span>
+            <span class="local-chip">{{ isSimple ? '离线可用' : '本地模式' }}</span>
             <button class="sync-btn" @click="handleLoginEntry">登录 / 注册</button>
           </template>
         </div>
@@ -715,6 +778,7 @@ onBeforeUnmount(() => {
 
     <div class="app-body">
       <nav class="menu-rail" :class="{ collapsed: layout.railCollapsed }">
+        <div class="rail-scroll">
         <div class="rail-head">
           <span class="rail-caption">WORKSPACE</span>
           <button
@@ -728,10 +792,10 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <button
-          v-for="item in menus"
+          v-for="item in visibleMenus"
           :key="item.key"
           class="menu-item"
-          :class="{ active: activeMenu === item.key }"
+          :class="{ active: !activeSettingSection && activeMenu === item.key }"
           :title="layout.railCollapsed ? item.label : undefined"
           @click="gotoMenu(item.key)"
         >
@@ -739,32 +803,118 @@ onBeforeUnmount(() => {
             <path :d="item.icon" />
           </svg>
           <span class="menu-text">
-            <span class="menu-label">{{ item.label }}</span>
+            <span class="menu-label">{{ menuLabel(item.key) }}</span>
             <span class="menu-en">{{ item.en }}</span>
           </span>
         </button>
         <button
+          v-if="isSimple"
+          class="menu-item"
+          :class="{ active: activeSettingSection === 'simple' }"
+          :title="layout.railCollapsed ? '设置' : undefined"
+          @click="gotoSetting('simple')"
+        >
+          <svg class="menu-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" />
+          </svg>
+          <span class="menu-text">
+            <span class="menu-label">设置</span>
+            <span class="menu-en">SETTINGS</span>
+          </span>
+        </button>
+        <template v-if="isAdvanced">
+        <div v-if="!layout.railCollapsed" class="rail-section-cap">CONFIG · 配置</div>
+        <div v-for="group in settingsMenuGroups.filter((g) => g.key !== 'developer')" :key="group.key" class="rail-group">
+          <button
+            class="rail-group-head"
+            :class="{ active: group.items.some((i) => i.key === activeSettingSection) }"
+            :title="layout.railCollapsed ? group.label : undefined"
+            :aria-expanded="!layout.railCollapsed && openMenuGroups.includes(group.key)"
+            @click="toggleMenuGroup(group.key)"
+          >
+            <svg class="menu-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path :d="group.icon" />
+            </svg>
+            <span class="menu-text">
+              <span class="menu-label">{{ group.label }}</span>
+              <span class="menu-en">{{ group.en }}</span>
+            </span>
+            <svg v-if="!layout.railCollapsed" class="group-chevron" :class="{ folded: openMenuGroups.includes(group.key) }" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+          <div v-if="!layout.railCollapsed && openMenuGroups.includes(group.key)" class="rail-group-items">
+            <button
+              v-for="sub in group.items"
+              :key="sub.key"
+              class="rail-sub-item"
+              :class="{ active: activeSettingSection === sub.key }"
+              @click="gotoSetting(sub.key)"
+            >
+              <span class="rail-sub-dot" />
+              <span>{{ sub.label }}</span>
+            </button>
+          </div>
+        </div>
+        </template>
+        </div>
+        <div class="rail-bottom">
+        <button
           class="rail-account"
-          :class="{ collapsed: layout.railCollapsed }"
-          title="个人信息与系统设置"
-          @click="openSettings('profile')"
+          :class="{ collapsed: layout.railCollapsed, active: isSimple && activeSettingSection === 'profile' }"
+          :title="isSimple ? '个人信息与退出登录' : '个人信息与账号权益'"
+          @click="isSimple ? gotoSetting('profile') : openSettings('profile')"
         >
           <span class="rail-avatar">{{ avatarLetter }}</span>
           <span class="rail-account-text">
             <strong>{{ displayName }}</strong>
-            <em>{{ loggedIn ? '个人信息 · 系统设置' : '本地模式 · 系统设置' }}</em>
+            <em>{{ isSimple ? (loggedIn ? '个人信息 · 退出登录' : '个人信息 · 登录') : (loggedIn ? '个人信息 · 账号权益' : '本地模式 · 账号权益') }}</em>
           </span>
           <svg class="rail-gear" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" />
+            <path :d="isSimple
+              ? 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0'
+              : 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4'" />
           </svg>
         </button>
         <div class="rail-foot">VAULTFLOW <span>v{{ localVersion }}</span></div>
+        </div>
       </nav>
 
       <main class="menu-content">
+        <!-- 左侧菜单中的三组配置页 -->
+        <SettingsModal
+          v-if="activeSettingSection"
+          page-mode
+          :open="true"
+          :initial-section="activeSettingSection"
+          :logged-in="loggedIn"
+          :layout="layout"
+          :version="localVersion"
+          :note="selectedNote"
+          :notes="notes"
+          :folder-paths="folderPaths"
+          :syncing="syncing"
+          :status-label="statusLabel"
+          :providers="providers"
+          :start-view="startView"
+          :ui-mode="uiMode"
+          @update:ui-mode="setUiMode"
+          @notify="showNotice"
+          @changed="onSyncConfigChanged"
+          @update:layout="layout = { ...layout, ...$event }"
+          @update:start-view="setStartView"
+          @open-export="openSettingsLocalExport"
+          @open-full-backup="handleFullBackup"
+          @open-help="openHelp"
+          @reopen-onboarding="reopenOnboarding"
+          @check-update="checkUpdate(true)"
+          @logged-out="gotoMenu('notes')"
+          @need-login="gotoMenu('notes')"
+        />
+
         <!-- 首页看板 -->
         <DashboardPanel
-          v-if="activeMenu === 'dashboard'"
+          v-else-if="activeMenu === 'dashboard'"
           :notes="notes"
           :folders="folders"
           :tag-counts="tagCounts"
@@ -775,6 +925,7 @@ onBeforeUnmount(() => {
           :last-sync-at="lastSyncAt"
           :local-version="localVersion"
           :syncing="syncing"
+          :ui-mode="uiMode"
           @create-note="handleDashboardCreate"
           @open-note="handleDashboardOpenNote"
           @select-tag="handleDashboardSelectTag"
@@ -905,7 +1056,7 @@ onBeforeUnmount(() => {
                 @update:content="handleContent"
                 @save="flush"
               />
-              <WritingCoinsBar @settings="openSettings('writing-coins')" />
+              <WritingCoinsBar @settings="gotoSetting('writing-coins')" />
             </template>
             <div v-else class="empty-editor">
               <p>还没有笔记，或者当前筛选条件下没有内容。</p>
@@ -941,6 +1092,7 @@ onBeforeUnmount(() => {
               <AiPanel
                 :note-content="selectedNote.contentMd"
                 :note-id="selectedNote.id"
+                :ui-mode="uiMode"
                 @apply="handleAiApply"
                 @open-note="handleOpenNoteFromAi"
               />
@@ -1010,12 +1162,12 @@ onBeforeUnmount(() => {
           <div class="section-card">
             <div class="settings-head">
               <strong>远程同步配置</strong>
-              <button class="text-btn" @click="openSettings('sync')">打开配置与连接诊断 →</button>
+              <button class="text-btn" @click="gotoSetting('sync')">打开配置与连接诊断 →</button>
             </div>
             <p class="settings-hint">
               当前生效：<code>{{ status?.providerType || 'NONE' }}</code> · {{ statusLabel }}
               <span v-if="status?.message && status.enabled">（{{ status.message }}）</span>
-              。远程同步配置已统一收至「左下角头像 → 系统设置 → 远程同步」，含逐项填写步骤、令牌权限说明与连接诊断结果；本页仅保留同步状态与本地文件操作。
+              。云同步配置入口为左侧「设置 → 云同步与备份」（开发者模式下也可从「数据与同步」进入），含逐项填写步骤与连接诊断结果；本页保留同步状态与本地文件操作。
             </p>
           </div>
 
@@ -1068,12 +1220,19 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <!-- 管理员中心（仅管理员可见） -->
+        <div v-else-if="activeMenu === 'admin'" class="single-page">
+          <div class="single-scroll">
+            <AdminPanel @notify="showNotice" />
+          </div>
+        </div>
+
         <!-- 使用与系统说明 -->
         <HelpPanel
           v-else
           :initial-tab="helpTab"
           :version="localVersion"
-          @open-settings="openSettings"
+          @open-settings="handleHelpSettings"
           @open-export="openExportModal([])"
           @open-notes="activeMenu = 'notes'"
         />
@@ -1093,6 +1252,8 @@ onBeforeUnmount(() => {
       :status-label="statusLabel"
       :providers="providers"
       :start-view="startView"
+      :ui-mode="uiMode"
+      @update:ui-mode="setUiMode"
       @close="settingsOpen = false"
       @update:start-view="setStartView"
       @notify="showNotice"
@@ -1216,13 +1377,21 @@ onBeforeUnmount(() => {
 }
 .app-body { flex: 1; min-height: 0; display: flex; }
 .menu-rail {
-  width: 178px; flex: 0 0 178px; display: flex; flex-direction: column;
+  width: 178px; flex: 0 0 178px; display: flex; flex-direction: column; overflow: hidden;
   padding: 18px 11px 14px; border-right: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(255, 255, 255, .78) 0%, rgba(233, 246, 246, .65) 100%);
   backdrop-filter: blur(10px);
   transition: width .22s ease, flex-basis .22s ease, padding .22s ease;
 }
 .menu-rail.collapsed { width: 56px; flex-basis: 56px; padding: 14px 8px; }
+.rail-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.rail-scroll::-webkit-scrollbar { width: 4px; }
+.rail-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(43, 144, 163, .22); }
+.rail-scroll::-webkit-scrollbar-thumb:hover { background: rgba(43, 144, 163, .4); }
+.rail-bottom {
+  flex: none; padding-top: 10px; border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(233, 246, 246, 0) 0%, rgba(233, 246, 246, .75) 100%);
+}
 .rail-head { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
 .rail-caption {
   font-family: var(--font-mono); font-size: 9px; letter-spacing: .2em;
@@ -1263,13 +1432,48 @@ onBeforeUnmount(() => {
 }
 .menu-item.active .menu-en { color: rgba(255, 255, 255, .75); }
 .menu-rail.collapsed .menu-text { display: none; }
+.rail-section-cap {
+  margin: 12px 0 6px; padding: 0 10px;
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .18em; color: var(--ink-4);
+  border-top: 1px solid var(--line); padding-top: 12px;
+}
+.menu-rail.collapsed .rail-section-cap { display: none; }
+.rail-group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
+.rail-group-head {
+  position: relative; display: flex; align-items: center; gap: 11px; width: 100%;
+  min-height: 40px; padding: 5px 11px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink-2); text-align: left; cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+.rail-group-head:hover { background: rgba(255, 255, 255, .85); color: var(--sea-deep); }
+.rail-group-head.active { color: var(--sea-deep); background: var(--sea-soft); }
+.rail-group-head.active .menu-icon { opacity: 1; color: var(--sea); }
+.menu-rail.collapsed .rail-group-head { justify-content: center; padding: 0; min-height: 42px; }
+.group-chevron { width: 13px; height: 13px; flex: none; margin-left: auto; color: var(--ink-4); transition: transform .18s ease; }
+.group-chevron.folded { transform: rotate(180deg); }
+.rail-group-items {
+  display: flex; flex-direction: column; gap: 1px;
+  margin: 1px 0 2px 18px; padding-left: 9px; border-left: 1px solid var(--line);
+}
+.rail-sub-item {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 6px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-3); font-size: 11.5px;
+  text-align: left; cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.rail-sub-item:hover { background: rgba(255, 255, 255, .85); color: var(--sea-deep); }
+.rail-sub-item.active { background: var(--sea-soft); color: var(--sea-deep); font-weight: 600; }
+.rail-sub-dot { width: 4px; height: 4px; flex: none; border-radius: 50%; background: var(--line-strong); }
+.rail-sub-item.active .rail-sub-dot { background: var(--sea); }
 .rail-account {
-  margin-top: auto; display: flex; align-items: center; gap: 9px; width: 100%;
+  display: flex; align-items: center; gap: 9px; width: 100%;
   padding: 8px 9px; border: 1px solid var(--line); border-radius: 11px;
   background: rgba(255, 255, 255, .82); color: var(--ink-2); text-align: left;
   transition: background .16s ease, border-color .16s ease, color .16s ease;
 }
-.rail-account:hover { border-color: var(--sea); background: var(--sea-soft); color: var(--sea-deep); }
+.rail-account:hover, .rail-account.active { border-color: var(--sea); background: var(--sea-soft); color: var(--sea-deep); }
+.rail-account.active { box-shadow: 0 2px 10px rgba(43, 144, 163, .14); }
+.rail-account.active .rail-account-text em { color: var(--sea); }
 .rail-avatar {
   width: 29px; height: 29px; flex: none; display: grid; place-items: center;
   border-radius: 50%; background: linear-gradient(135deg, #45aebd, #2b90a3);

@@ -1,14 +1,26 @@
-# VaultFlow 公网入口：自动 HTTPS + 静态 H5 + 后端 API 反代
+# VaultFlow 公网入口：自动 HTTPS + 官网 + 手机端 H5 + 后端 API 反代
 # VF_DOMAIN 由 docker-compose.yml 注入，默认 vaultflow.shmilylyp.cn
 {$VF_DOMAIN:vaultflow.shmilylyp.cn} {
-	root * /srv
 	encode zstd gzip
 
-	@backend path /api/* /mcp /s/*
-	reverse_proxy @backend vaultflow-server:8090
+	@backend path /api/* /mcp /s/* /legal/*
+	handle @backend {
+		reverse_proxy vaultflow-server:8090
+	}
 
-	try_files {path} /index.html
-	file_server
+	redir /app /app/ 301
+	handle /app/* {
+		uri strip_prefix /app
+		root * /srv/h5
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle {
+		root * /srv/site
+		try_files {path} /index.html
+		file_server
+	}
 
 	header {
 		-Server

@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import type { SyncConfigSaveRequest, SyncConfigView, SyncTestResult } from '@vaultflow/shared-types';
+import { ApiError } from '@vaultflow/api-sdk';
 import { useSyncStore } from '../stores/sync';
 
-const props = defineProps<{ loggedIn: boolean }>();
+const props = defineProps<{ loggedIn: boolean; simple?: boolean }>();
 const emit = defineEmits<{ notify: [message: string]; changed: [] }>();
 const { getSyncConfig, saveSyncConfig, resetSyncConfig, diagnoseSyncProvider } = useSyncStore();
 
 type ProviderKey = 'GITEE' | 'GITHUB' | 'GITLAB' | 'S3' | 'WEBDAV';
 const tabs: { key: ProviderKey; label: string }[] = [
-  { key: 'GITEE', label: 'Gitee' },
-  { key: 'GITHUB', label: 'GitHub' },
-  { key: 'GITLAB', label: 'GitLab' },
-  { key: 'S3', label: 'S3' },
-  { key: 'WEBDAV', label: 'WebDAV' },
+  { key: 'GITEE', label: 'Gitee（推荐）' },
+  { key: 'GITHUB', label: 'GitHub 代码库备份' },
+  { key: 'GITLAB', label: 'GitLab 代码库备份' },
+  { key: 'S3', label: '对象存储（S3）' },
+  { key: 'WEBDAV', label: '支持网盘（WebDAV）' },
 ];
+const primaryTabs = computed(() => (props.simple ? tabs.filter((t) => t.key === 'GITEE') : tabs));
+const advancedTabs = computed(() => tabs.filter((t) => t.key !== 'GITEE'));
 
 /** 每种同步源的填写指引，字段含义与常见错误一目了然 */
 const guides: Record<ProviderKey, { steps: string[]; pitfall: string }> = {
@@ -61,6 +64,8 @@ const guides: Record<ProviderKey, { steps: string[]; pitfall: string }> = {
 
 const config = ref<SyncConfigView | null>(null);
 const active = ref<ProviderKey>('GITEE');
+const showAdvanced = ref(!props.simple);
+watch(active, (key) => { if (key !== 'GITEE') showAdvanced.value = true; });
 const busy = ref(false);
 const banner = ref<{ kind: 'ok' | 'fail' | 'info'; title: string; detail: string; hint: string; endpoint: string } | null>(null);
 const error = ref('');
@@ -97,13 +102,29 @@ function fillForm(view: SyncConfigView): void {
   error.value = '';
 }
 
+/** 区分鉴权失效与同步源配置错误，避免把登录问题误导成 Gitee 参数问题 */
+function failureBanner(action: string, e: unknown, configHint: string): { kind: 'fail'; title: string; detail: string; hint: string; endpoint: string } {
+  const detail = `${action}失败：${e instanceof Error ? e.message : String(e)}`;
+  const isAuth = (e instanceof ApiError && (e.code === 401 || e.code === 403))
+    || /登录已失效|登录已过期|账号已被封禁/.test(detail);
+  return isAuth
+    ? {
+        kind: 'fail',
+        title: '登录状态不可用',
+        detail,
+        hint: '这不是同步源配置问题：请点顶栏「登录 / 注册」重新登录后再试，本地笔记不受影响；若明确提示账号已被封禁，请联系管理员解封。',
+        endpoint: '',
+      }
+    : { kind: 'fail', title: `${action}失败`, detail, hint: configHint, endpoint: '' };
+}
+
 async function loadConfig(): Promise<void> {
   if (!props.loggedIn) return;
   try {
     fillForm(await getSyncConfig());
   } catch (e) {
     error.value = `读取同步配置失败：${e instanceof Error ? e.message : String(e)}`;
-    banner.value = { kind: 'fail', title: '读取同步配置失败', detail: error.value, hint: '请确认后端已启动，并在「系统设置 → 界面与服务」点「重新检测」核对后端地址。', endpoint: '' };
+    banner.value = failureBanner('读取同步配置', e, '请确认后端已启动，并在左侧菜单「系统与管理 → 界面与服务」点「重新检测」核对后端地址。');
   }
 }
 
@@ -146,12 +167,12 @@ function validate(): string {
   }
   if (p === 'S3') {
     if (!form.s3.bucket.trim() || !form.s3.accessKey.trim()) return '请填写 Bucket 与 Access Key';
-    if (!/^https?:\/\//i.test(form.s3.endpoint.trim())) return 'S3 Endpoint 需以 http:// 或 https:// 开头';
+    if (!/^https?:\/\//i.test(form.s3.endpoint.trim())) return '对象存储服务地址需以 http:// 或 https:// 开头';
     return !form.s3.secretKey.trim() && !hasToken.value ? '请填写 Secret Key' : '';
   }
-  if (!/^https?:\/\//i.test(form.webdav.url.trim())) return 'WebDAV URL 需以 http:// 或 https:// 开头';
-  if (!form.webdav.username.trim()) return '请填写 WebDAV 用户名';
-  return !form.webdav.password.trim() && !hasToken.value ? '请填写 WebDAV 密码' : '';
+  if (!/^https?:\/\//i.test(form.webdav.url.trim())) return '网盘服务地址需以 http:// 或 https:// 开头';
+  if (!form.webdav.username.trim()) return '请填写网盘用户名';
+  return !form.webdav.password.trim() && !hasToken.value ? '请填写网盘密码（应用专用密码）' : '';
 }
 
 function buildPayload(): SyncConfigSaveRequest {
@@ -192,7 +213,7 @@ async function save(silent = false): Promise<boolean> {
   } catch (e) {
     error.value = `保存失败：${e instanceof Error ? e.message : String(e)}`;
     const netFail = error.value.includes('无法连接后端服务');
-    banner.value = { kind: 'fail', title: '保存配置失败', detail: error.value, hint: netFail ? '这不是 Gitee 配置问题：前端没连上后端。请确认服务已启动，到「系统设置 → 界面与服务」点「重新检测」核对后端地址后重试。' : guide.value.pitfall, endpoint: '' };
+    banner.value = failureBanner('保存配置', e, netFail ? '这不是 Gitee 配置问题：前端没连上后端。请确认服务已启动，到左侧菜单「系统与管理 → 界面与服务」点「重新检测」核对后端地址后重试。' : guide.value.pitfall);
     return false;
   } finally {
     busy.value = false;
@@ -216,7 +237,7 @@ async function test(): Promise<void> {
     emit('notify', banner.value.title);
   } catch (e) {
     error.value = `测试失败：${e instanceof Error ? e.message : String(e)}`;
-    banner.value = { kind: 'fail', title: '连接诊断请求失败', detail: error.value, hint: '确认后端服务在线、JWT 有效，然后重试。', endpoint: '' };
+    banner.value = failureBanner('连接诊断请求', e, '确认后端服务在线、登录有效，然后重试。');
   } finally {
     busy.value = false;
   }
@@ -240,7 +261,7 @@ async function reset(): Promise<void> {
     emit('notify', banner.value.title);
   } catch (e) {
     error.value = `重置失败：${e instanceof Error ? e.message : String(e)}`;
-    banner.value = { kind: 'fail', title: '重置失败', detail: error.value, hint: '', endpoint: '' };
+    banner.value = failureBanner('重置', e, '');
   } finally {
     busy.value = false;
   }
@@ -260,13 +281,13 @@ defineExpose({ diagnoseProvider });
   <div class="sync-config-panel">
     <div class="panel-head">
       <div>
-        <h3>远程同步配置</h3>
-        <p>远程同步是可选功能；只有在此保存并测试通过后才启用。凭据加密存于服务端，按用户隔离。</p>
+        <h3>{{ props.simple ? '云同步与备份' : '远程同步配置' }}</h3>
+        <p>{{ props.simple ? '推荐先用 Gitee 免费仓库做多端同步；也可直接备份到本地。只有测试通过后才启用同步。' : '远程同步是可选功能；只有在此保存并测试通过后才启用。凭据加密存于服务端，按用户隔离。' }}</p>
       </div>
-      <span class="badge">REMOTE</span>
+      <span class="badge">{{ props.simple ? '推荐' : 'REMOTE' }}</span>
     </div>
 
-    <div v-if="!loggedIn" class="login-tip">请先登录后再配置远程同步源；未配置时笔记仍保存在本机。</div>
+    <div v-if="!loggedIn" class="login-tip">请先点顶栏「登录 / 注册」，再开启云同步；未配置时笔记仍离线可用 · 存在本机。</div>
 
     <template v-else>
       <div class="source-line">
@@ -277,13 +298,26 @@ defineExpose({ diagnoseProvider });
 
       <div class="tabs">
         <button
-          v-for="tab in tabs"
+          v-for="tab in primaryTabs"
           :key="tab.key"
           class="tab"
           :class="{ selected: active === tab.key }"
           :disabled="busy"
           @click="active = tab.key; banner = null; error = ''"
         >{{ tab.label }}</button>
+        <details v-if="props.simple" class="adv-storage" :open="showAdvanced">
+          <summary>高级存储与自定义同步（网盘 / 对象存储 / 代码库）</summary>
+          <div class="tabs">
+            <button
+              v-for="tab in advancedTabs"
+              :key="tab.key"
+              class="tab"
+              :class="{ selected: active === tab.key }"
+              :disabled="busy"
+              @click="active = tab.key; banner = null; error = ''; showAdvanced = true"
+            >{{ tab.label }}</button>
+          </div>
+        </details>
       </div>
 
       <div class="guide-box">
@@ -334,22 +368,22 @@ defineExpose({ diagnoseProvider });
         <!-- S3 -->
         <template v-else-if="active === 'S3'">
           <div class="field-row">
-            <label class="field"><span>Endpoint</span><input v-model="form.s3.endpoint" placeholder="https://s3.amazonaws.com" :disabled="busy" /></label>
-            <label class="field"><span>Region</span><input v-model="form.s3.region" placeholder="us-east-1" :disabled="busy" /></label>
+            <label class="field"><span>服务地址（Endpoint）</span><input v-model="form.s3.endpoint" placeholder="https://s3.amazonaws.com" :disabled="busy" /></label>
+            <label class="field"><span>存储区域（Region）</span><input v-model="form.s3.region" placeholder="us-east-1" :disabled="busy" /></label>
           </div>
           <div class="field-row">
-            <label class="field"><span>Bucket</span><input v-model="form.s3.bucket" placeholder="vaultflow-sync" :disabled="busy" /></label>
-            <label class="field"><span>Access Key</span><input v-model="form.s3.accessKey" :disabled="busy" /></label>
+            <label class="field"><span>存储空间（Bucket）</span><input v-model="form.s3.bucket" placeholder="vaultflow-sync" :disabled="busy" /></label>
+            <label class="field"><span>访问密钥（Access Key）</span><input v-model="form.s3.accessKey" :disabled="busy" /></label>
           </div>
           <label class="field">
-            <span>Secret Key <em v-if="hasToken">（已保存 {{ tokenHint }}，留空保留）</em></span>
+            <span>秘密密钥（Secret Key）<em v-if="hasToken">（已保存 {{ tokenHint }}，留空保留）</em></span>
             <input v-model="form.s3.secretKey" type="password" autocomplete="off" :disabled="busy" />
           </label>
         </template>
 
         <!-- WebDAV -->
         <template v-else>
-          <label class="field"><span>WebDAV URL（完整目录）</span><input v-model="form.webdav.url" placeholder="https://dav.example.com/notes" :disabled="busy" /></label>
+          <label class="field"><span>网盘地址（完整目录，WebDAV）</span><input v-model="form.webdav.url" placeholder="https://dav.example.com/notes" :disabled="busy" /></label>
           <div class="field-row">
             <label class="field"><span>用户名</span><input v-model="form.webdav.username" :disabled="busy" /></label>
             <label class="field">
@@ -454,5 +488,8 @@ defineExpose({ diagnoseProvider });
 .test-hint { opacity: .9; }
 .status { margin-top: 12px; font-size: 12px; color: var(--leaf-deep); word-break: break-all; }
 .status.error { color: #c96a5b; }
+.adv-storage { margin-top: 8px; width: 100%; }
+.adv-storage summary { cursor: pointer; font-size: 12px; color: var(--sea-deep); padding: 6px 2px; }
+.adv-storage .tabs { margin-top: 8px; }
 @media (max-width: 640px) { .field-row { grid-template-columns: 1fr; } }
 </style>

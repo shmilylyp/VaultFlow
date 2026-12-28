@@ -56,7 +56,7 @@ function seedNotes(): Note[] {
   const content = [
     '# 欢迎使用 VaultFlow',
     '',
-    'VaultFlow 是一个本地优先的 Markdown 笔记工作台。左侧是目录树与标签，中间是笔记列表，右侧是编辑器。',
+    'VaultFlow 是离线可用、存在本机的笔记工作台。左侧是目录树与标签，中间是笔记列表，右侧是编辑器。',
     '',
     '## 试试这些操作',
     '',

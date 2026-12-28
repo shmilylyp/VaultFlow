@@ -3,15 +3,15 @@
 ## 1. 一键私有化部署（推荐）
 
 ```bash
-cp .env.example .env
-# 必填：生成两组随机串
-openssl rand -hex 32   # 填 VF_CRYPTO_KEY
-openssl rand -hex 32   # 填 VF_JWT_SECRET
-docker compose up -d --build
-docker compose ps
+# 腾讯云 CVM / 任意 Linux 服务器：放行 80、443（Caddy 自动 HTTPS）与可选 8090
+bash deploy/setup.sh your.domain.com
+# 或手工启动：cp .env.example .env && 填 VF_CRYPTO_KEY / VF_JWT_SECRET / VF_DOMAIN
+# VAULTFLOW_H5_BASE=/app/ pnpm --filter @vaultflow/miniprogram build:h5
+# docker compose up -d --build && docker compose ps
 curl http://localhost:8090/api/sync/status
 ```
 
+- 同域入口（Caddy）：`/` 官网与文档、`/app/` 手机端 H5、`/api/*` `/mcp` `/s/*` 后端 API；`VF_DOMAIN` 需已解析到本机并放行 80/443。
 - 服务端口：`${VF_PORT:-8090}`。
 - 数据卷：`vaultflow-data`，内含文件型 H2 库（`/data/vaultflow/vaultflow`）与分片上传目录（`/data/vaultflow/uploads`）。
 - 健康检查：`GET /api/sync/status`，30s 间隔。
@@ -47,7 +47,7 @@ pnpm dev                 # 桌面端 Vite（localhost:5173）
 cd apps/server && mvn spring-boot:run
 ```
 
-默认 H2 内存库，启动自动执行 `db/schema.sql`。JDK 8 无法编译 Java 21 后端；`pnpm regression` 对此做静态检查并明确提示。
+默认文件型 H2（`~/.vaultflow/data/notes.mv.db`，可用 `APP_DB_URL` / `APP_DATA_DIR` 覆盖），启动自动执行 `db/schema.sql`，重启不丢账号与同步配置。JDK 8 无法编译 Java 21 后端；`pnpm regression` 对此做静态检查并明确提示。
 
 ## 4. 备份与恢复
 

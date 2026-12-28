@@ -52,6 +52,10 @@ function openAi(): void {
   uni.navigateTo({ url: '/pages/ai/index' });
 }
 
+function openPair(): void {
+  uni.navigateTo({ url: '/pages/pair/index' });
+}
+
 /** 速记：Append 追加写入当天 Inbox 笔记，不覆盖已有内容（第 5 周）。 */
 async function appendQuickNote(): Promise<void> {
   const text = quickText.value.trim();
@@ -108,9 +112,10 @@ onPullDownRefresh(async () => {
     <view v-else>
       <button v-if="requiresExplicitServer" class="capture-btn" @click="openAuth">账号与服务端</button>
       <view class="capture-bar">
-        <button class="capture-btn" @click="openCapture('photo')">📷 拍照识别</button>
-        <button class="capture-btn" @click="openCapture('voice')">🎙 语音转写</button>
-        <button class="capture-btn" @click="openAi">✨ AI 助手</button>
+        <button class="capture-btn" @click="openCapture('photo')">拍照识别</button>
+        <button class="capture-btn" @click="openCapture('voice')">语音转写</button>
+        <button class="capture-btn" @click="openAi">AI 助手</button>
+        <button class="capture-btn" @click="openPair">连接电脑</button>
       </view>
 
       <view class="search-bar">
@@ -149,11 +154,11 @@ onPullDownRefresh(async () => {
         <textarea
           v-model="quickText"
           class="quick-input"
-          placeholder="快速记录一句话，自动追加到当天 Inbox…"
+          placeholder="快速记录一句话，自动追加到当天收件箱…"
           :auto-height="true"
         />
         <button class="primary" :disabled="loading || !quickText.trim()" @click="appendQuickNote">
-          存入 Inbox
+          存入收件箱
         </button>
         <button class="ghost" @click="quickOpen = false">取消</button>
       </view>
@@ -171,9 +176,10 @@ onPullDownRefresh(async () => {
 }
 .gate-title { font-size: 20px; font-weight: 700; color: var(--vf-primary-deep); }
 .gate-desc { font-size: 13px; color: var(--vf-muted); }
-.capture-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+.capture-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .capture-btn {
-  flex: 1; margin: 0; padding: 0 6px; background: var(--vf-sheet); color: var(--vf-primary-deep);
+  margin: 0; padding: 0 8px; height: 36px; line-height: 36px; white-space: nowrap;
+  background: var(--vf-sheet); color: var(--vf-primary-deep);
   border: 1px solid var(--vf-line); border-radius: 10px; font-size: 12px; box-shadow: var(--vf-shadow);
 }
 .search-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }

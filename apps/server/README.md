@@ -10,7 +10,7 @@ mvn spring-boot:run
 java -jar target/vaultflow-server-1.0.0.jar
 ```
 
-默认端口 8090，H2 内存库自动执行 `db/schema.sql`。生产用 `application-local.yml` 覆盖数据源与 `JWT_SECRET`。
+默认端口 8090，文件型 H2（`~/.vaultflow/data/notes.mv.db`，可用 `APP_DB_URL` / `APP_DATA_DIR` 覆盖）自动执行 `db/schema.sql`，重启不丢账号与同步配置。生产用 `application-local.yml` 覆盖数据源与 `JWT_SECRET`。
 
 Java 根包 `com.vaultflow`，同步适配器位于 `com.vaultflow.sync.adapter`（`S3SyncAdapter`、`GitHubSyncAdapter`、`GiteeSyncAdapter`、`GitlabSyncAdapter`、`WebDavSyncAdapter`），AI 位于 `com.vaultflow.ai`，知识库 `com.vaultflow.knowledge`，MCP `com.vaultflow.mcp`。全仓库 UTF-8，Author `shmilylyp`。
 

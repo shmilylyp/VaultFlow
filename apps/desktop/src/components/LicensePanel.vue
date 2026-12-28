@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import type { LicenseKeyView, LicenseStatusView } from '@vaultflow/shared-types';
+import type { LicenseStatusView } from '@vaultflow/shared-types';
 import { ApiClient, ApiError } from '@vaultflow/api-sdk';
 import { getApiBaseUrl } from '../apiBase';
 import {
@@ -31,24 +31,28 @@ const busy = ref(false);
 const error = ref('');
 const allowUpload = ref(diagnosticsUploadEnabled());
 const allowTelemetry = ref(telemetryEnabled());
+const PRIMARY_CLIENTS = [
+  'VaultFlow桌面端',
+  'VaultFlow小程序',
+  'VaultFlow网页版',
+  'WorkBuddy',
+  'ClaudeCode',
+  'Cursor',
+  '其他客户端',
+];
 const claimForm = ref({
   email: '',
   nickname: '',
   scene: '写作与知识整理',
-  primaryClient: 'VaultFlow 桌面端',
+  primaryClient: 'VaultFlow桌面端',
   batchCode: 'CLAUDE-TRIAL' as 'FREE-BASE' | 'CLAUDE-TRIAL' | 'FREE-PRO',
 });
 const claimedKey = ref('');
 const claimBusy = ref(false);
-const adminKeys = ref<LicenseKeyView[]>([]);
-const batchForm = ref({ count: 10, planType: 'PRO' as 'PRO' | 'CLOUD', durationDays: 365, quota: 3, batch: '' });
-const importText = ref('');
-const generatedCodes = ref<string[]>([]);
-const adminBusy = ref(false);
 
 const FREE_PLAN_LABELS: Record<string, string> = {
   FREE_BASE: 'FREE_BASE · 本地基础',
-  CLAUDE_TRIAL: 'CLAUDE_TRIAL · MCP 全量体验',
+  CLAUDE_TRIAL: 'CLAUDE_TRIAL · 外部 AI 工具全量体验',
   FREE_PRO: 'FREE_PRO · 五源同步试用',
 };
 const planLabel = computed(() => {
@@ -59,7 +63,6 @@ const planLabel = computed(() => {
 });
 const deviceCount = computed(() => status.value?.devices.length ?? 0);
 const quota = computed(() => status.value?.quota ?? 3);
-const isAdmin = computed(() => Boolean(status.value?.admin));
 
 async function loadStatus(): Promise<void> {
   if (!props.loggedIn) return;
@@ -72,7 +75,6 @@ async function loadStatus(): Promise<void> {
     await cacheCredential(view.credential, pem);
     signedValid.value = view.credential ? Boolean(await verifyCredential(view.credential, pem)) : false;
     offline.value = null;
-    if (isAdmin.value) await loadKeys();
   } catch {
     const userId = localStorage.getItem('vaultflow.user.v1');
     let id: string | null = null;
@@ -84,13 +86,8 @@ async function loadStatus(): Promise<void> {
   }
 }
 
-async function loadKeys(): Promise<void> {
-  try { adminKeys.value = await api.listLicenseKeys(); } catch { adminKeys.value = []; }
-}
-
 async function activate(): Promise<void> {
   error.value = '';
-  generatedCodes.value = [];
   if (!keyInput.value.trim()) { error.value = '请输入 License Key'; return; }
   busy.value = true;
   try {
@@ -168,51 +165,6 @@ async function claimFreeKey(): Promise<void> {
   }
 }
 
-async function generateBatch(): Promise<void> {
-  if (!isAdmin.value) return;
-  adminBusy.value = true;
-  error.value = '';
-  try {
-    const resp = await api.generateLicenseKeys({ ...batchForm.value });
-    generatedCodes.value = resp.codes;
-    await loadKeys();
-    emit('notify', `已生成 ${resp.codes.length} 个兑换码（明文仅显示一次）`);
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : String(e);
-  } finally {
-    adminBusy.value = false;
-  }
-}
-
-async function importCodes(): Promise<void> {
-  if (!isAdmin.value) return;
-  const codes = importText.value.split(/\r?\n|,|\s+/).map((s) => s.trim()).filter(Boolean);
-  if (!codes.length) { error.value = '请粘贴兑换码（每行一个，或用逗号分隔）'; return; }
-  adminBusy.value = true;
-  error.value = '';
-  try {
-    const resp = await api.importLicenseKeys({ codes, ...batchForm.value });
-    generatedCodes.value = resp.codes;
-    importText.value = '';
-    await loadKeys();
-    emit('notify', `已导入 ${resp.codes.length} 个兑换码`);
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : String(e);
-  } finally {
-    adminBusy.value = false;
-  }
-}
-
-async function revokeKey(id: string): Promise<void> {
-  try {
-    await api.revokeLicenseKey(id);
-    await loadKeys();
-    emit('notify', '兑换码已撤销');
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : String(e);
-  }
-}
-
 watch(() => props.active, (active) => { if (active) void loadStatus(); });
 onMounted(() => { void loadStatus(); });
 </script>
@@ -225,7 +177,7 @@ onMounted(() => { void loadStatus(); });
         <h3>{{ planLabel }}</h3>
         <p v-if="status?.expireAt">有效期至 {{ status.expireAt.slice(0, 10) }} · 已绑定 {{ deviceCount }} / {{ quota }} 台设备</p>
         <p v-else-if="offline">离线凭证有效至 {{ new Date(offline.validUntil * 1000).toLocaleDateString('zh-CN') }}（{{ OFFLINE_GRACE_DAYS }} 天宽限）</p>
-        <p v-else>免费版：本地写作、单源同步、全量导出与基础 MCP 工具永久免费。</p>
+        <p v-else>免费版：离线写作、单源同步、全量导出与基础外部 AI 工具永久免费。</p>
       </div>
       <span class="lic-badge" :class="{ paid: status?.active || offline }">{{ status?.active || offline ? 'PRO' : 'FREE' }}</span>
     </div>
@@ -234,18 +186,21 @@ onMounted(() => { void loadStatus(); });
 
     <div class="lic-block">
       <h4>免费领取体验码（限时放量）</h4>
-      <p class="lic-hint">5 题以内问卷，按邮箱哈希 + 批次幂等下发，不采集笔记正文与密钥。三档全免费：<code>FREE_BASE</code> 本地基础 / <code>CLAUDE_TRIAL</code> 全量 MCP + 自带 Key / <code>FREE_PRO</code> 五源同步限时试用。</p>
-      <div class="lic-grid">
+      <p class="lic-hint">5 题以内问卷，按邮箱哈希 + 批次幂等下发，不采集笔记正文与密钥。三档全免费：<code>FREE_BASE</code> 本地基础 / <code>CLAUDE_TRIAL</code> 全量外部 AI 工具 + 自定义 AI 账号 / <code>FREE_PRO</code> 多源同步限时试用。</p>
+      <div class="lic-grid claim">
         <label>邮箱 *<input v-model="claimForm.email" type="email" placeholder="仅存 SHA-256 摘要" /></label>
-        <label>昵称<input v-model="claimForm.nickname" placeholder="选填" /></label>
-        <label>使用场景<input v-model="claimForm.scene" /></label>
-        <label>主客户端<input v-model="claimForm.primaryClient" /></label>
+        <label>昵称<input v-model="claimForm.nickname" maxlength="32" placeholder="选填" /></label>
+        <label>使用场景<input v-model="claimForm.scene" maxlength="32" placeholder="如 写作与知识整理" /></label>
+        <label>主客户端<select v-model="claimForm.primaryClient">
+          <option v-for="client in PRIMARY_CLIENTS" :key="client" :value="client">{{ client }}</option>
+        </select></label>
         <label>体验档位<select v-model="claimForm.batchCode">
           <option value="FREE-BASE">FREE-BASE · 本地基础</option>
-          <option value="CLAUDE-TRIAL">CLAUDE-TRIAL · MCP 全量体验</option>
+          <option value="CLAUDE-TRIAL">CLAUDE-TRIAL · 外部 AI 工具全量体验</option>
           <option value="FREE-PRO">FREE-PRO · 五源同步试用</option>
         </select></label>
       </div>
+      <p class="lic-form-note">昵称、使用场景选填；填写时请勿带空格或标点（最多 32 字）。</p>
       <div class="lic-row">
         <button class="lic-btn" :disabled="claimBusy" @click="claimFreeKey">{{ claimBusy ? '领取中…' : '免费领码' }}</button>
         <span v-if="claimedKey" class="lic-fp">已下发：<code>{{ claimedKey }}</code>（可点击下方直接激活）</span>
@@ -287,34 +242,6 @@ onMounted(() => { void loadStatus(); });
       <label class="lic-check"><input v-model="allowTelemetry" type="checkbox" @change="toggleTelemetry" /> 允许脱敏遥测（6 类枚举事件、耗时与错误码，保留 90 天；不含笔记正文/附件/密钥，可随时关闭）</label>
     </div>
 
-    <div v-if="isAdmin" class="lic-block admin">
-      <h4>后台发码管理</h4>
-      <p class="lic-hint">仅 APP_ADMIN_EMAILS 中的邮箱可见。兑换码 SHA-256 摘要落库，明文只在生成/导入时返回一次。</p>
-      <div class="lic-grid">
-        <label>数量<input v-model.number="batchForm.count" type="number" min="1" max="500" /></label>
-        <label>方案<select v-model="batchForm.planType"><option value="PRO">PRO</option><option value="CLOUD">CLOUD</option></select></label>
-        <label>天数<input v-model.number="batchForm.durationDays" type="number" min="1" max="3650" /></label>
-        <label>设备上限<input v-model.number="batchForm.quota" type="number" min="1" max="10" /></label>
-        <label>批次<input v-model="batchForm.batch" placeholder="如 面包多-2026" /></label>
-      </div>
-      <div class="lic-row">
-        <button class="lic-btn" :disabled="adminBusy" @click="generateBatch">批量生成</button>
-      </div>
-      <textarea v-model="importText" rows="3" placeholder="粘贴外部平台兑换码，每行一个（自动去重）" class="lic-area"></textarea>
-      <div class="lic-row"><button class="lic-btn ghost" :disabled="adminBusy" @click="importCodes">导入兑换码</button></div>
-      <textarea v-if="generatedCodes.length" :value="generatedCodes.join('\n')" readonly rows="5" class="lic-area codes"></textarea>
-      <table v-if="adminKeys.length" class="lic-table">
-        <thead><tr><th>兑换码</th><th>批次</th><th>状态</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="k in adminKeys.slice(0, 20)" :key="k.id">
-            <td><code>{{ k.codeHint }}</code></td>
-            <td>{{ k.batch }}</td>
-            <td>{{ k.status }}</td>
-            <td><button v-if="k.status === 'UNUSED'" class="lic-mini" @click="revokeKey(k.id)">撤销</button></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </template>
 
@@ -346,9 +273,19 @@ onMounted(() => { void loadStatus(); });
 .lic-table em { font-style: normal; color: var(--leaf-deep); }
 .lic-mini { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sheet); color: var(--ink-3); font-size: 10.5px; cursor: pointer; }
 .lic-mini:hover { border-color: #d98b8b; color: #b65445; }
-.lic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 9px; margin-bottom: 10px; }
-.lic-grid label { display: grid; gap: 4px; font-size: 11px; color: var(--ink-2); }
-.lic-grid input, .lic-grid select { height: 33px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 12px; }
+.lic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.lic-grid.claim { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; margin-bottom: 8px; }
+.lic-grid.claim label:last-child { grid-column: 1 / -1; }
+.lic-grid label { display: grid; gap: 6px; font-size: 11.5px; color: var(--ink-2); }
+.lic-grid input, .lic-grid select {
+  width: 100%; height: 38px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--sheet); font-size: 12.5px; color: var(--ink);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.lic-grid input:focus, .lic-grid select:focus { outline: none; border-color: var(--sea); box-shadow: 0 0 0 3px var(--sea-soft); }
+.lic-grid select { cursor: pointer; }
+.lic-form-note { margin: 0 0 12px; font-size: 10.5px; color: var(--ink-4); }
 .lic-area { width: 100%; margin-top: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--sheet); font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
 .lic-area.codes { color: var(--leaf-deep); }
 </style>

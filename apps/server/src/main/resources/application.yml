@@ -5,8 +5,8 @@ spring:
   application:
     name: vaultflow-server
   datasource:
-    # Cloud 版通过 APP_DB_URL / APP_DB_DRIVER 切换 PostgreSQL 或 MySQL；自部署默认 H2
-    url: ${APP_DB_URL:jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1}
+    # Cloud 版通过 APP_DB_URL / APP_DB_DRIVER 切换 PostgreSQL 或 MySQL；自部署默认文件型 H2，重启不丢账号与同步配置
+    url: ${APP_DB_URL:jdbc:h2:file:${app.data.dir}/notes;MODE=MySQL;DB_CLOSE_DELAY=-1}
     driver-class-name: ${APP_DB_DRIVER:org.h2.Driver}
     username: ${APP_DB_USERNAME:sa}
     password: ${APP_DB_PASSWORD:}
@@ -25,6 +25,9 @@ mybatis-plus:
 
 # BYOK 凭据加密主密钥：仅环境变量注入，仓库内只保留占位默认值
 app:
+  # 本地文件型 H2 数据目录（可通过 APP_DB_URL 覆盖为其他数据库）
+  data:
+    dir: ${APP_DATA_DIR:${user.home}/.vaultflow/data}
   # 允许的跨域来源，逗号分隔；留空则允许所有来源（本地桌面工具默认）
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:}

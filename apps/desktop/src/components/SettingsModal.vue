@@ -1,21 +1,7 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { ApiClient, ApiError } from '@vaultflow/api-sdk';
-import type { AgentConfig, AiProviderView, Note, SyncProviderInfo } from '@vaultflow/shared-types';
-import SyncConfigPanel from './SyncConfigPanel.vue';
-import LocalFilePanel from './LocalFilePanel.vue';
-import LicensePanel from './LicensePanel.vue';
-import ImportPanel from './ImportPanel.vue';
-import TopupPanel from './TopupPanel.vue';
-import OpsPanel from './OpsPanel.vue';
-import WritingCoinsSettings from './WritingCoinsSettings.vue';
-import { useSyncStore } from '../stores/sync';
-import { useAiStore } from '../stores/ai';
-import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
-import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
-
+<script lang="ts">
 export type SettingsSection =
-  | 'profile' | 'privacy' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'ops' | 'appearance' | 'writing-coins';
+  | 'simple' | 'developer'
+  | 'profile' | 'privacy' | 'license' | 'sync' | 'ai' | 'agent' | 'billing' | 'external' | 'import' | 'local' | 'appearance' | 'writing-coins';
 
 export type SettingsLayout = {
   railCollapsed: boolean;
@@ -25,8 +11,87 @@ export type SettingsLayout = {
   tagsCollapsed: boolean;
 };
 
+export type SettingsGroupKey = 'account' | 'data' | 'intelligence' | 'system' | 'developer';
+export type SettingsNavItem = { key: SettingsSection; label: string; en: string; icon: string; group: SettingsGroupKey };
+
+// 系统设置弹窗仅保留「账号与权益」；其余三组已移至主界面左侧菜单。
+const groups: { key: SettingsGroupKey; label: string; en: string }[] = [
+  { key: 'account', label: '账号与权益', en: 'ACCOUNT' },
+];
+
+const sections: SettingsNavItem[] = [
+  { key: 'simple', label: '设置', en: 'SETTINGS', group: 'account', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2' },
+  { key: 'profile', label: '个人信息', en: 'PROFILE', group: 'account', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
+  { key: 'privacy', label: '账号与隐私', en: 'PRIVACY', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
+  { key: 'license', label: '权益与许可', en: 'LICENSE', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
+  { key: 'sync', label: '云同步与备份', en: 'SYNC', group: 'data', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
+  { key: 'local', label: '本地文件', en: 'LOCAL', group: 'data', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 12.5h12' },
+  { key: 'import', label: '一键导入', en: 'IMPORT', group: 'data', icon: 'M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1' },
+  { key: 'ai', label: '自定义 AI 账号', en: 'AI ACCOUNT', group: 'intelligence', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
+  { key: 'agent', label: 'Agent 与计费', en: 'AGENT', group: 'intelligence', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
+  { key: 'billing', label: '额度与加油包', en: 'QUOTA', group: 'intelligence', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
+  { key: 'external', label: '外部 AI 接入', en: 'CONNECT', group: 'developer', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
+  { key: 'writing-coins', label: '写作反馈', en: 'WRITING', group: 'system', icon: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v8M7 8h6M7 12h6' },
+  { key: 'appearance', label: '界面与模式', en: 'DISPLAY', group: 'system', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
+];
+
+// 左侧菜单分组：从系统设置中挪出的三组配置页面，共享同一批 pane 实现。
+export const settingsMenuGroups: {
+  key: SettingsGroupKey;
+  label: string;
+  en: string;
+  icon: string;
+  items: SettingsNavItem[];
+}[] = [
+  {
+    key: 'data', label: '数据与同步', en: 'DATA',
+    icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 8h12',
+    items: sections.filter((s) => s.group === 'data'),
+  },
+  {
+    key: 'intelligence', label: '智能与开放', en: 'INTELLIGENCE',
+    icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z',
+    items: sections.filter((s) => s.group === 'intelligence'),
+  },
+  {
+    key: 'system', label: '系统与管理', en: 'SYSTEM',
+    icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4',
+    items: sections.filter((s) => s.group === 'system'),
+  },
+  {
+    key: 'developer', label: '开发者选项', en: 'DEVELOPER',
+    icon: 'M6 6l-3 4 3 4M14 6l3 4-3 4M11.5 4l-3 12',
+    items: [
+      { key: 'developer', label: '开发者选项', en: 'TOOLS', group: 'developer', icon: 'M6 6l-3 4 3 4M14 6l3 4-3 4M11.5 4l-3 12' },
+      ...sections.filter((s) => s.group === 'developer'),
+    ],
+  },
+];
+
+export function settingsSectionLabel(section: SettingsSection): string {
+  return sections.find((s) => s.key === section)?.label ?? '系统设置';
+}
+</script>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { ApiClient, ApiError } from '@vaultflow/api-sdk';
+import type { AgentConfig, AiProviderView, Note, SyncProviderInfo } from '@vaultflow/shared-types';
+import SyncConfigPanel from './SyncConfigPanel.vue';
+import LocalFilePanel from './LocalFilePanel.vue';
+import LicensePanel from './LicensePanel.vue';
+import ImportPanel from './ImportPanel.vue';
+import TopupPanel from './TopupPanel.vue';
+import WritingCoinsSettings from './WritingCoinsSettings.vue';
+import PairingPanel from './PairingPanel.vue';
+import { useSyncStore } from '../stores/sync';
+import { useAiStore } from '../stores/ai';
+import { EXTERNAL_TOOLS, useExternalTools } from '../stores/externalTools';
+import { DEFAULT_BASE_URL, detectApiBaseUrl, getApiBaseUrl, hasExplicitApiBase, setApiBaseUrl } from '../apiBase';
+
 const props = defineProps<{
   open: boolean;
+  pageMode?: boolean;
   initialSection?: SettingsSection;
   loggedIn: boolean;
   layout: SettingsLayout;
@@ -38,6 +103,7 @@ const props = defineProps<{
   statusLabel: string;
   providers: SyncProviderInfo[];
   startView: 'dashboard' | 'notes';
+  uiMode?: 'simple' | 'advanced';
 }>();
 
 const emit = defineEmits<{
@@ -46,40 +112,17 @@ const emit = defineEmits<{
   changed: [];
   'update:layout': [patch: Partial<SettingsLayout>];
   'update:startView': [view: 'dashboard' | 'notes'];
+  'update:uiMode': [mode: 'simple' | 'advanced'];
   'open-export': [];
   'open-full-backup': [];
   'reopen-onboarding': [];
   'check-update': [];
   'open-help': [tab: 'remote' | 'system'];
+  'logged-out': [];
+  'need-login': [];
 }>();
 
-type SettingsGroupKey = 'account' | 'data' | 'intelligence' | 'system';
-type SettingsNavItem = { key: SettingsSection; label: string; en: string; icon: string; group: SettingsGroupKey };
-
-const groups: { key: SettingsGroupKey; label: string; en: string }[] = [
-  { key: 'account', label: '账号与权益', en: 'ACCOUNT' },
-  { key: 'data', label: '数据与同步', en: 'DATA' },
-  { key: 'intelligence', label: '智能与开放', en: 'INTELLIGENCE' },
-  { key: 'system', label: '系统与管理', en: 'SYSTEM' },
-];
-
-const sections: SettingsNavItem[] = [
-  { key: 'profile', label: '个人信息', en: 'PROFILE', group: 'account', icon: 'M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 16.5a6.5 6.5 0 0 1 13 0' },
-  { key: 'privacy', label: '账号与隐私', en: 'PRIVACY', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
-  { key: 'license', label: '权益与许可', en: 'LICENSE', group: 'account', icon: 'M10 2.5l6 2.5v5c0 3.6-2.4 6.4-6 7.5-3.6-1.1-6-3.9-6-7.5V5zM7.5 10l1.8 1.8 3.4-3.6' },
-  { key: 'sync', label: '远程同步', en: 'SYNC', group: 'data', icon: 'M16.5 7A6.5 6.5 0 0 0 5.2 5.3L3.5 7M3.5 13A6.5 6.5 0 0 0 14.8 14.7l1.7-1.7M3.5 3.5V7H7M16.5 16.5V13H13' },
-  { key: 'local', label: '本地文件', en: 'LOCAL', group: 'data', icon: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9A1.5 1.5 0 0 1 14.5 16h-9A1.5 1.5 0 0 1 4 14.5zM4 12.5h12' },
-  { key: 'import', label: '一键导入', en: 'IMPORT', group: 'data', icon: 'M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1' },
-  { key: 'ai', label: 'AI 模型与密钥', en: 'MODELS', group: 'intelligence', icon: 'M10 2.5l1.6 4.9L16.5 9l-4.9 1.6L10 15.5l-1.6-4.9L3.5 9l4.9-1.6z' },
-  { key: 'agent', label: 'Agent 与计费', en: 'AGENT', group: 'intelligence', icon: 'M4 4.5h12v11H4zM7 8h6M7 11h4M7 14h5' },
-  { key: 'billing', label: '额度与加油包', en: 'QUOTA', group: 'intelligence', icon: 'M10 2.5l6.5 3.5v5c0 3.7-2.6 6.4-6.5 7.5-3.9-1.1-6.5-3.8-6.5-7.5V6zM7.5 10h5M10 7.5v5' },
-  { key: 'external', label: '外部 AI 接入', en: 'CONNECT', group: 'intelligence', icon: 'M8.5 11.5a3.5 3.5 0 0 0 5 0l2-2a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0l-2 2a3.5 3.5 0 0 0 5 5l1-1' },
-  { key: 'writing-coins', label: '写作反馈', en: 'WRITING', group: 'system', icon: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 6v8M7 8h6M7 12h6' },
-  { key: 'appearance', label: '界面与服务', en: 'SYSTEM', group: 'system', icon: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4' },
-  { key: 'ops', label: '管理后台', en: 'OPS', group: 'system', icon: 'M3.5 16.5h13M5 13l3-3 2.5 2 4-5' },
-];
-
-const active = ref<SettingsSection>('profile');
+const active = ref<SettingsSection>(props.initialSection ?? 'profile');
 const navQuery = ref('');
 const openGroups = ref<SettingsGroupKey[]>(['account']);
 
@@ -222,6 +265,60 @@ const presets: { label: string; baseUrl: string; model: string }[] = [
   { label: '自定义兼容接口', baseUrl: '', model: '' },
 ];
 
+// 极简模式：厂商下拉 -> 粘贴 Key -> 测试连接，高级参数默认折叠
+const simpleTab = ref<'backup' | 'ai' | 'appearance' | 'pairing'>('backup');
+const aiVendors = [
+  { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  { label: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
+  { label: '智谱 AI', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+  { label: '其他 AI 服务（高级）', baseUrl: '', model: '' },
+];
+const wizard = reactive({
+  vendor: 'DeepSeek',
+  capability: 'LLM' as 'LLM' | 'OCR' | 'ASR',
+  apiKey: '',
+});
+
+function friendlyAiError(error: unknown): string {
+  const raw = error instanceof ApiError ? error.message : (error instanceof Error ? error.message : String(error));
+  if (/401|unauthorized|invalid.*key|密钥/i.test(raw)) return '密钥无效或已过期：请到 AI 服务商后台重新复制密钥，粘贴后重试。';
+  if (/404|not found|模型不存在|model/i.test(raw)) return '服务地址或模型名不匹配：展开「高级参数」核对服务地址（通常以 /v1 结尾）与模型名称。';
+  if (/429|额度|quota|限流/i.test(raw)) return '请求过于频繁或账户余额不足，请稍后再试或在服务商后台查看余量。';
+  if (/timeout|网络|failed to fetch|连接|ECONN/i.test(raw)) return '暂时连不上 AI 服务：请检查网络，或展开「高级参数」核对服务地址。';
+  return `连接校验未通过：${raw.slice(0, 160)}，请核对密钥与服务地址后重试。`;
+}
+
+function applyWizardVendor(): void {
+  const vendor = aiVendors.find((v) => v.label === wizard.vendor);
+  if (vendor?.baseUrl) { aiForm.baseUrl = vendor.baseUrl; aiForm.modelName = vendor.model; }
+  aiForm.capability = wizard.capability;
+  aiForm.isDefault = true;
+}
+
+async function testWizardConnection(): Promise<void> {
+  aiError.value = '';
+  if (!wizard.apiKey.trim()) {
+    aiError.value = '请先粘贴 API Key：在所选服务商后台「API 密钥 / Key 管理」页面创建并复制。';
+    return;
+  }
+  applyWizardVendor();
+  aiForm.apiKey = wizard.apiKey.trim();
+  await saveAiProvider();
+  if (aiError.value) return;
+  aiBusy.value = true;
+  try {
+    await api.aiChat('请只回复：OK');
+    wizard.apiKey = '';
+    emit('notify', '连接成功，AI 助手已可以使用');
+  } catch (e) {
+    aiError.value = `${friendlyAiError(e)}（账号配置已保存，修正后可直接重试）`;
+  } finally {
+    aiBusy.value = false;
+  }
+}
+
 async function loadAiProviders(): Promise<void> {
   if (!props.loggedIn) return;
   try {
@@ -239,7 +336,7 @@ function applyPreset(preset: (typeof presets)[number]): void {
 async function saveAiProvider(): Promise<void> {
   aiError.value = '';
   if (!aiForm.baseUrl.trim() || !aiForm.modelName.trim() || !aiForm.apiKey.trim()) {
-    aiError.value = '请填写接口地址、模型名称与 API Key';
+    aiError.value = '请补全服务地址、模型名称与 API Key；服务地址通常以 /v1 结尾。';
     return;
   }
   aiBusy.value = true;
@@ -256,7 +353,7 @@ async function saveAiProvider(): Promise<void> {
     await refreshAiStoreProviders();
     emit('notify', 'AI 模型配置已保存（密钥加密存储）');
   } catch (e) {
-    aiError.value = `保存失败：${e instanceof ApiError ? e.message : String(e)}`;
+    aiError.value = friendlyAiError(e);
   } finally {
     aiBusy.value = false;
   }
@@ -339,12 +436,15 @@ function toggleLayout(key: keyof SettingsLayout): void {
 }
 
 // ---- 弹窗生命周期 ----
+function closeDialog(): void {
+  if (!props.pageMode) emit('close');
+}
 function onKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && props.open) emit('close');
+  if (e.key === 'Escape' && props.open) closeDialog();
 }
 
 watch(() => props.open, (isOpen) => {
-  if (isOpen) {
+  if (!props.pageMode && isOpen) {
     active.value = props.initialSection ?? 'profile';
     openGroups.value = [groupOf(active.value)];
     navQuery.value = '';
@@ -361,7 +461,7 @@ watch(() => props.open, (isOpen) => {
   }
 });
 watch(() => props.initialSection, (section) => {
-  if (props.open && section) {
+  if ((props.open || props.pageMode) && section) {
     active.value = section;
     expandGroup(section);
     void loadSection(section);
@@ -369,6 +469,7 @@ watch(() => props.initialSection, (section) => {
 });
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+if (props.pageMode && props.initialSection) void loadSection(props.initialSection);
 
 const privacyApi = new ApiClient({ baseUrl: () => getApiBaseUrl(), getToken: () => useSyncStore().token.value });
 const moderation = ref<{ provider: string; enabled: boolean } | null>(null);
@@ -406,7 +507,7 @@ async function handleDeleteAccount(): Promise<void> {
     deletePassword.value = '';
     deleteConfirm.value = '';
     logout();
-    emit('close');
+    closeDialog();
     emit('changed');
     emit('notify', '账号与全部云端数据已彻底删除，本地笔记仍保留在本机');
   } catch (e) {
@@ -417,7 +518,11 @@ async function handleDeleteAccount(): Promise<void> {
 }
 
 async function loadSection(section: SettingsSection): Promise<void> {
-  if (section === 'privacy') {
+  if (section === 'simple') {
+    await Promise.all([loadSyncStoreProviders(), loadAiProviders()]);
+  } else if (section === 'developer') {
+    await Promise.all([loadExtTokens(), loadExtEndpoint()]);
+  } else if (section === 'privacy') {
     await loadModeration();
   } else if (section === 'profile') {
     if (props.loggedIn) await loadProfile();
@@ -444,12 +549,14 @@ function selectSection(section: SettingsSection): void {
 
 function handleLogout(): void {
   logout();
-  emit('close');
+  closeDialog();
+  emit('logged-out');
   emit('notify', '已退出登录，笔记仍保存在本地');
 }
 
 function closeForLogin(): void {
-  emit('close');
+  closeDialog();
+  emit('need-login');
   emit('notify', '请点击顶栏「登录 / 注册」进入账号');
 }
 
@@ -464,15 +571,15 @@ function onSyncChanged(): void {
 </script>
 
 <template>
-  <div v-if="open" class="settings-mask" @click.self="emit('close')">
-    <section class="settings-dialog" role="dialog" aria-modal="true" aria-label="系统设置">
-      <header class="settings-top">
+  <div v-if="open || pageMode" :class="pageMode ? 'settings-page' : 'settings-mask'" @click.self="closeDialog">
+    <section :class="pageMode ? 'settings-page-inner' : 'settings-dialog'" :role="pageMode ? undefined : 'dialog'" :aria-modal="pageMode ? undefined : 'true'" aria-label="系统设置">
+      <header v-if="!pageMode" class="settings-top">
         <div class="settings-brand">
-          <span class="settings-eyebrow">VAULTFLOW · PREFERENCES</span>
-          <h2>系统设置</h2>
-          <p>按使用场景分组，快速找到需要调整的配置</p>
+          <span class="settings-eyebrow">{{ props.uiMode === 'simple' ? 'VAULTFLOW · SETTINGS' : 'VAULTFLOW · PREFERENCES' }}</span>
+          <h2>{{ props.uiMode === 'simple' ? '设置' : '系统设置' }}</h2>
+          <p>{{ props.uiMode === 'simple' ? '备份、自定义 AI 账号与界面偏好，都在这里' : '管理账号与个人权益；更多配置已移至左侧菜单' }}</p>
         </div>
-        <button class="settings-close" title="关闭（Esc）" @click="emit('close')">
+        <button class="settings-close" title="关闭（Esc）" @click="closeDialog">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <path d="M5 5l10 10M15 5L5 15" />
           </svg>
@@ -480,7 +587,7 @@ function onSyncChanged(): void {
       </header>
 
       <div class="settings-body">
-        <nav class="settings-nav" aria-label="设置分类">
+        <nav v-if="!pageMode && props.uiMode !== 'simple'" class="settings-nav" aria-label="设置分类">
           <label class="settings-nav-search">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
               <circle cx="9" cy="9" r="5.5" /><path d="M13.2 13.2l3.3 3.3" />
@@ -527,9 +634,187 @@ function onSyncChanged(): void {
           <div class="settings-nav-foot">v{{ version }}</div>
         </nav>
 
-        <div class="settings-content">
+        <div class="settings-content" :class="{ 'page-content': pageMode }">
+          <!-- 极简模式：任务导向设置 -->
+          <div v-if="active === 'simple'" class="settings-pane simple-pane">
+            <div class="simple-tabs" role="tablist" aria-label="设置分组">
+              <button role="tab" :class="{ active: simpleTab === 'backup' }" @click="simpleTab = 'backup'">云同步与备份</button>
+              <button role="tab" :class="{ active: simpleTab === 'ai' }" @click="simpleTab = 'ai'">自定义 AI 账号</button>
+              <button role="tab" :class="{ active: simpleTab === 'appearance' }" @click="simpleTab = 'appearance'">外观与模式</button>
+              <button role="tab" :class="{ active: simpleTab === 'pairing' }" @click="simpleTab = 'pairing'">连接手机</button>
+            </div>
+
+            <div v-if="simpleTab === 'backup'" class="simple-block">
+              <div class="pane-head">
+                <div>
+                  <h3>离线可用 · 存在本机</h3>
+                  <p>笔记默认保存在这台设备上，不联网也能写。需要换设备时，用下面任一方式备份即可。</p>
+                </div>
+                <span class="pane-badge">推荐</span>
+              </div>
+              <div class="backup-hero">
+                <div>
+                  <h4>立即备份到本地</h4>
+                  <p>把全部笔记与附件打包成 ZIP 或 Markdown 文件，随时带走。</p>
+                </div>
+                <div class="s-actions" style="margin: 0;">
+                  <button class="s-primary" @click="emit('open-full-backup')">一键备份到本地</button>
+                  <button class="s-secondary" @click="emit('open-export')">选择格式导出</button>
+                </div>
+              </div>
+              <SyncConfigPanel
+                :logged-in="loggedIn"
+                simple
+                @notify="emit('notify', $event)"
+                @changed="onSyncChanged"
+              />
+            </div>
+
+            <div v-else-if="simpleTab === 'ai'" class="simple-block">
+              <div class="pane-head">
+                <div>
+                  <h3>自定义 AI 账号</h3>
+                  <p>选一家 AI 服务商、粘贴密钥、点一次测试连接即可。密钥加密保存，不会回传明文。</p>
+                </div>
+                <span class="pane-badge">3 步接入</span>
+              </div>
+              <div v-if="!loggedIn" class="settings-empty">请先点顶栏「登录 / 注册」，再接入自己的 AI 账号。</div>
+              <template v-else>
+                <div class="form-grid two">
+                  <label class="s-field">
+                    <span>① 选择 AI 服务商</span>
+                    <select v-model="wizard.vendor" @change="applyWizardVendor">
+                      <option v-for="v in aiVendors" :key="v.label" :value="v.label">{{ v.label }}</option>
+                    </select>
+                  </label>
+                  <label class="s-field">
+                    <span>用途</span>
+                    <select v-model="wizard.capability" @change="applyWizardVendor">
+                      <option value="LLM">对话与整理</option>
+                      <option value="OCR">图片识别文字</option>
+                      <option value="ASR">录音转文字</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="s-field">
+                  <span>② 粘贴 API Key（在服务商后台「API 密钥」页面创建）</span>
+                  <input v-model="wizard.apiKey" type="password" autocomplete="off" placeholder="粘贴后仅用于本次校验与加密保存" />
+                </label>
+                <div class="s-actions">
+                  <button class="s-primary" :disabled="aiBusy" @click="testWizardConnection">{{ aiBusy ? '正在校验…' : '③ 测试连接并保存' }}</button>
+                </div>
+                <details class="simple-details">
+                  <summary>高级参数（服务地址 / 模型名称）</summary>
+                  <div class="form-grid two">
+                    <label class="s-field"><span>服务地址（高级）</span><input v-model="aiForm.baseUrl" placeholder="https://api.example.com/v1" /></label>
+                    <label class="s-field"><span>模型（高级）</span><input v-model="aiForm.modelName" placeholder="模型名称" /></label>
+                  </div>
+                </details>
+                <p v-if="aiError" class="s-status error">{{ aiError }}</p>
+                <div class="pane-divider"><span>已接入的 AI 账号</span></div>
+                <table class="s-table">
+                  <thead><tr><th>用途</th><th>服务商 / 模型</th><th>操作</th></tr></thead>
+                  <tbody>
+                    <tr v-for="p in aiProviders" :key="p.id">
+                      <td>{{ p.capability === 'LLM' ? '对话与整理' : p.capability === 'OCR' ? '图片识别' : '录音转写' }}</td>
+                      <td>{{ p.modelName }}</td>
+                      <td><button class="s-link danger" :disabled="aiBusy" @click="removeAiProvider(p.id)">移除</button></td>
+                    </tr>
+                    <tr v-if="!aiProviders.length"><td colspan="3" class="s-empty">还没有接入 AI 账号；不接入也能正常写笔记与备份</td></tr>
+                  </tbody>
+                </table>
+              </template>
+            </div>
+
+            <div v-else-if="simpleTab === 'appearance'" class="simple-block">
+              <div class="pane-head">
+                <div><h3>外观与模式</h3><p>按使用习惯调整界面；仅改变显示，不影响已保存的同步与 AI 配置。</p></div>
+              </div>
+              <div class="mode-cards">
+                <button class="mode-card" :class="{ active: props.uiMode !== 'advanced' }" @click="emit('update:uiMode', 'simple')">
+                  <strong>极简模式</strong><em>只保留写笔记、待办看板、AI 助手与设置</em>
+                </button>
+                <button class="mode-card" :class="{ active: props.uiMode === 'advanced' }" @click="emit('update:uiMode', 'advanced')">
+                  <strong>开发者模式</strong><em>显示高级存储、服务地址、协议与开发者选项</em>
+                </button>
+              </div>
+              <div class="pane-divider"><span>启动视图</span></div>
+              <div class="start-view-row">
+                <button class="sv-btn" :class="{ active: startView === 'notes' }" @click="emit('update:startView', 'notes')">全部笔记</button>
+                <button class="sv-btn" :class="{ active: startView === 'dashboard' }" @click="emit('update:startView', 'dashboard')">待办 / 看板</button>
+              </div>
+              <details class="simple-details">
+                <summary>面板显隐</summary>
+                <div class="toggle-list">
+                  <label v-for="item in layoutToggles" :key="item.key" class="toggle-row">
+                    <span><strong>{{ item.label }}</strong><em>{{ item.hint }}</em></span>
+                    <input type="checkbox" :checked="layout[item.key]" @change="toggleLayout(item.key)" />
+                  </label>
+                </div>
+              </details>
+              <div class="about-row">
+                <span>VaultFlow · 墨流 v{{ version }}</span>
+                <span>离线可用 · 存在本机</span>
+                <button class="s-link" @click="emit('open-help', 'remote')">新手使用说明</button>
+              </div>
+            </div>
+
+            <div v-else class="simple-block"><PairingPanel @notify="emit('notify', $event)" /></div>
+          </div>
+
+          <!-- 开发者选项：MCP / 外部 AI 接入与底层诊断 -->
+          <div v-else-if="active === 'developer'" class="settings-pane">
+            <div class="pane-head">
+              <div>
+                <h3>开发者选项</h3>
+                <p>供自部署与开发者使用：连接外部 AI 工具（MCP / JSON-RPC）、访问令牌与底层诊断。普通使用无需配置。</p>
+              </div>
+              <span class="pane-badge">DEVELOPER</span>
+            </div>
+            <details class="simple-details" open>
+              <summary>连接外部 AI 工具（MCP Server / JSON-RPC 2.0）</summary>
+              <p class="settings-hint">通过 Bearer 令牌让 WorkBuddy、ClaudeCode、Cursor 等工具搜索与整理笔记。协议与字段名保持兼容。</p>
+              <div v-if="!loggedIn" class="settings-empty">请先登录后生成访问令牌。</div>
+              <template v-else>
+                <div class="s-actions">
+                  <button class="s-primary" :disabled="extBusy" @click="createExtToken">{{ extBusy ? '生成中…' : '生成访问令牌（PAT）' }}</button>
+                </div>
+                <p v-if="extCreatedToken" class="s-status ok">新令牌仅显示一次：{{ extCreatedToken }}</p>
+                <table v-if="extTokens.length" class="s-table">
+                  <thead><tr><th>名称</th><th>客户端</th><th>过期</th><th>操作</th></tr></thead>
+                  <tbody>
+                    <tr v-for="t in extTokens" :key="t.id"><td>{{ t.name }}</td><td>{{ t.client }}</td><td>{{ t.expiresAt ? String(t.expiresAt).slice(0, 10) : '永久' }}</td><td><button class="s-link danger" @click="revokeExtToken(t.id)">撤销</button></td></tr>
+                  </tbody>
+                </table>
+                <div class="ext-config">
+                  <strong>MCP 客户端配置</strong>
+                  <button class="s-link" @click="copyExtText(extMcpConfig(), 'MCP 配置已复制')">复制配置</button>
+                </div>
+                <pre class="ext-pre">{{ extMcpConfig() }}</pre>
+              </template>
+            </details>
+            <details class="simple-details">
+              <summary>服务地址与底层路径（高级）</summary>
+              <label class="s-field">
+                <span>服务地址（原后端地址 / Endpoint）</span>
+                <input v-model="apiBaseDraft" :placeholder="`自动检测（默认尝试 ${DEFAULT_BASE_URL}）`" />
+              </label>
+              <div class="s-actions">
+                <button class="s-primary" @click="saveApiBase">保存地址</button>
+                <button class="s-secondary" @click="detectBackend">重新检测</button>
+                <button class="s-secondary" @click="resetApiBase">恢复自动检测</button>
+              </div>
+              <p v-if="apiBaseSaved" class="s-status ok">{{ apiBaseSaved }}</p>
+              <p class="settings-hint">当前地址：{{ getApiBaseUrl() }} · 数据目录与本地数据库路径仅在运行环境或诊断报告中展示。</p>
+            </details>
+            <div class="s-actions" style="margin-top: 14px;">
+              <button class="s-secondary" @click="selectSection('external')">外部 AI 接入详细配置</button>
+              <button class="s-secondary" @click="emit('open-help', 'system')">系统说明（数据与隐私）</button>
+            </div>
+          </div>
+
           <!-- 个人信息 -->
-          <div v-if="active === 'profile'" class="settings-pane">
+          <div v-else-if="active === 'profile'" class="settings-pane">
             <div class="pane-head">
               <div>
                 <h3>个人信息</h3>
@@ -594,7 +879,7 @@ function onSyncChanged(): void {
 
             <div class="pane-divider"><span>启动方式与更新</span></div>
             <div class="s-actions">
-              <button class="s-primary" @click="emit('close'); emit('check-update')">检查更新</button>
+              <button class="s-primary" @click="closeDialog(); emit('check-update')">检查更新</button>
               <button class="s-secondary" @click="emit('reopen-onboarding')">重新选择使用方式</button>
             </div>
           </div>
@@ -626,7 +911,7 @@ function onSyncChanged(): void {
 
             <div class="pane-divider"><span>注销账号（不可逆）</span></div>
             <p class="settings-hint" style="margin: 0 0 10px;">
-              将彻底删除云端全部笔记、附件、同步源绑定与凭据、分享/评论、PAT/License 设备绑定、AI 用量与订单记录，并解除兑换码个人绑定。本地笔记不受影响；请务必先导出备份。
+              将彻底删除云端全部笔记、附件、同步源绑定与凭据、分享/评论、访问令牌与授权设备绑定、AI 用量与订单记录，并解除兑换码个人绑定。本机笔记不受影响；请务必先导出备份。
             </p>
             <div v-if="!loggedIn" class="settings-empty">当前为本地模式，无云端账号可注销。</div>
             <template v-else>
@@ -656,7 +941,7 @@ function onSyncChanged(): void {
               :logged-in="loggedIn"
               @notify="emit('notify', $event)"
               @changed="emit('changed')"
-              @open-full-backup="emit('open-full-backup'); emit('close')"
+              @open-full-backup="emit('open-full-backup'); closeDialog()"
             />
           </div>
 
@@ -693,10 +978,10 @@ function onSyncChanged(): void {
           <div v-else-if="active === 'ai'" class="settings-pane">
             <div class="pane-head">
               <div>
-                <h3>AI 模型与 BYOK 密钥</h3>
-                <p>按能力配置 OpenAI 兼容接口；密钥在服务端加密存储，不会回传明文。</p>
+                <h3>自定义 AI 账号</h3>
+                <p>按用途接入自己常用的 AI 服务；密钥加密存储，不会回传明文。</p>
               </div>
-              <span class="pane-badge">BYOK</span>
+              <span class="pane-badge">高级</span>
             </div>
             <div v-if="!loggedIn" class="settings-empty">请先登录后配置个人 AI 模型。</div>
             <template v-else>
@@ -714,11 +999,11 @@ function onSyncChanged(): void {
                   </select>
                 </label>
                 <label class="s-field">
-                  <span>模型名称</span>
+                  <span>模型名称（高级）</span>
                   <input v-model="aiForm.modelName" placeholder="gpt-4o-mini" />
                 </label>
               </div>
-              <label class="s-field"><span>接口地址（OpenAI 兼容 Base URL）</span><input v-model="aiForm.baseUrl" placeholder="https://api.openai.com/v1" /></label>
+              <label class="s-field"><span>服务地址（高级，通常以 /v1 结尾）</span><input v-model="aiForm.baseUrl" placeholder="https://api.openai.com/v1" /></label>
               <label class="s-field"><span>API Key</span><input v-model="aiForm.apiKey" type="password" autocomplete="off" placeholder="仅此一次明文传输" /></label>
               <label class="s-check"><input v-model="aiForm.isDefault" type="checkbox" />设为该能力的默认模型</label>
               <div class="s-actions">
@@ -726,7 +1011,7 @@ function onSyncChanged(): void {
               </div>
               <div class="pane-divider"><span>已配置模型</span></div>
               <table class="s-table">
-                <thead><tr><th>能力</th><th>模型</th><th>接口地址</th><th>默认</th><th>操作</th></tr></thead>
+                <thead><tr><th>用途</th><th>模型（高级）</th><th>服务地址（高级）</th><th>默认</th><th>操作</th></tr></thead>
                 <tbody>
                   <tr v-for="p in aiProviders" :key="p.id">
                     <td><code>{{ p.capability }}</code></td>
@@ -738,7 +1023,7 @@ function onSyncChanged(): void {
                       <button class="s-link danger" :disabled="aiBusy" @click="removeAiProvider(p.id)">删除</button>
                     </td>
                   </tr>
-                  <tr v-if="!aiProviders.length"><td colspan="5" class="s-empty">尚未配置 BYOK 模型</td></tr>
+                  <tr v-if="!aiProviders.length"><td colspan="5" class="s-empty">尚未配置自定义 AI 账号</td></tr>
                 </tbody>
               </table>
               <p v-if="aiError" class="s-status error">{{ aiError }}</p>
@@ -750,7 +1035,7 @@ function onSyncChanged(): void {
             <div class="pane-head">
               <div>
                 <h3>Agent 工作流与计费</h3>
-                <p>AUTO 按是否有 BYOK 自动选轨；HOSTED 按 tokens 扣减官方托管额度。</p>
+                <p>自动选择：已接入自己的 AI 账号时优先使用；否则按用量扣减官方额度。</p>
               </div>
               <span class="pane-badge">AGENT</span>
             </div>
@@ -891,11 +1176,6 @@ function onSyncChanged(): void {
             <ImportPanel :key="active" @notify="(m) => emit('notify', m)" @imported="emit('changed')" />
           </div>
 
-          <!-- 管理后台 -->
-          <div v-else-if="active === 'ops'" class="settings-pane">
-            <OpsPanel :key="active" @notify="(m) => emit('notify', m)" />
-          </div>
-
           <!-- 本地文件 -->
           <div v-else-if="active === 'local'" class="settings-pane">
             <LocalFilePanel
@@ -917,10 +1197,19 @@ function onSyncChanged(): void {
           <div v-else class="settings-pane">
             <div class="pane-head">
               <div>
-                <h3>界面与服务</h3>
-                <p>布局显隐与后端服务地址保存在本机，不影响其他设备。</p>
+                <h3>外观与模式</h3>
+                <p>界面模式与布局偏好保存在本机，不影响已保存的同步与 AI 配置。</p>
               </div>
               <span class="pane-badge">SYSTEM</span>
+            </div>
+            <div class="pane-divider"><span>界面模式</span></div>
+            <div class="mode-cards">
+              <button class="mode-card" :class="{ active: props.uiMode !== 'advanced' }" @click="emit('update:uiMode', 'simple')">
+                <strong>极简模式</strong><em>只保留写笔记、待办看板、AI 助手与设置</em>
+              </button>
+              <button class="mode-card" :class="{ active: props.uiMode === 'advanced' }" @click="emit('update:uiMode', 'advanced')">
+                <strong>开发者模式</strong><em>显示高级存储、服务地址、协议与开发者选项</em>
+              </button>
             </div>
             <div class="pane-divider"><span>启动视图</span></div>
             <p class="settings-hint" style="margin: 0 0 10px;">打开应用时默认进入的页面，可随时在左侧导航切换。</p>
@@ -935,22 +1224,24 @@ function onSyncChanged(): void {
                 <input type="checkbox" :checked="layout[item.key]" @change="toggleLayout(item.key)" />
               </label>
             </div>
-            <div class="pane-divider"><span>后端服务地址</span></div>
-            <label class="s-field">
-              <span>后端地址（留空自动检测本机服务，当前 {{ getApiBaseUrl() }}{{ hasExplicitApiBase() ? ' · 手动指定' : ' · 自动检测' }}）</span>
-              <input v-model="apiBaseDraft" :placeholder="`自动检测（默认尝试 ${DEFAULT_BASE_URL}）`" />
-            </label>
-            <div class="s-actions">
-              <button class="s-primary" @click="saveApiBase">保存地址</button>
-              <button class="s-secondary" @click="detectBackend">重新检测</button>
-              <button class="s-secondary" @click="resetApiBase">恢复自动检测</button>
-            </div>
-            <p v-if="apiBaseSaved" class="s-status ok">{{ apiBaseSaved }}</p>
+            <details class="simple-details">
+              <summary>服务地址（高级）</summary>
+              <label class="s-field">
+                <span>服务地址（留空自动检测本机服务，当前 {{ getApiBaseUrl() }}{{ hasExplicitApiBase() ? ' · 手动指定' : ' · 自动检测' }}）</span>
+                <input v-model="apiBaseDraft" :placeholder="`自动检测（默认尝试 ${DEFAULT_BASE_URL}）`" />
+              </label>
+              <div class="s-actions">
+                <button class="s-primary" @click="saveApiBase">保存地址</button>
+                <button class="s-secondary" @click="detectBackend">重新检测</button>
+                <button class="s-secondary" @click="resetApiBase">恢复自动检测</button>
+              </div>
+              <p v-if="apiBaseSaved" class="s-status ok">{{ apiBaseSaved }}</p>
+            </details>
             <div class="pane-divider"><span>关于</span></div>
             <div class="about-row">
               <span>VaultFlow · 墨流</span>
               <span>当前版本 v{{ version }}</span>
-              <span>本地优先 · 数据归你所有</span>
+              <span>离线可用 · 存在本机</span>
             </div>
             <div class="s-actions" style="margin-top: 12px">
               <button class="s-secondary" @click="emit('open-help', 'remote')">新手使用说明</button>
@@ -971,6 +1262,10 @@ function onSyncChanged(): void {
   backdrop-filter: blur(5px);
   animation: vf-fade .16s ease;
 }
+.settings-page { width: 100%; height: 100%; display: flex; }
+.settings-page-inner { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.settings-content.page-content { padding: 30px 38px 42px; }
+.settings-content.page-content .settings-pane { max-width: 960px; }
 .settings-dialog {
   width: min(980px, 100%); height: min(760px, 90vh);
   display: flex; flex-direction: column; overflow: hidden;
@@ -1048,12 +1343,6 @@ function onSyncChanged(): void {
 .settings-nav-foot { margin-top: auto; padding: 8px 10px 2px; font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); }
 .settings-content { flex: 1; overflow-y: auto; padding: 22px 26px 28px; }
 .settings-pane { max-width: 720px; }
-.pane-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
-.pane-head h3 { margin: 0; font-family: var(--font-display); font-size: 17px; color: var(--ink); }
-.pane-head p { margin: 5px 0 0; font-size: 11px; color: var(--ink-3); }
-.pane-badge { padding: 3px 9px; border: 1px solid #cbe6eb; border-radius: 20px; background: var(--sea-soft); color: var(--sea-deep); font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: .12em; }
-.pane-divider { display: flex; align-items: center; gap: 10px; margin: 20px 0 14px; font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
-.pane-divider::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
 .identity-card {
   display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 18px;
   border: 1px solid #d3e9ee; border-radius: 12px;
@@ -1071,58 +1360,6 @@ function onSyncChanged(): void {
 .identity-plan { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .plan-tag { padding: 2px 9px; border-radius: 20px; background: var(--leaf-soft); color: var(--leaf-deep); font-family: var(--font-mono); font-size: 9px; font-weight: 700; }
 .identity-plan em { font-style: normal; font-size: 10px; color: var(--ink-3); }
-.form-grid { display: grid; gap: 14px; margin-bottom: 14px; }
-.form-grid.two { grid-template-columns: 1fr 1fr; }
-.form-grid.three { grid-template-columns: repeat(3, 1fr); }
-.s-field { display: flex; flex-direction: column; gap: 5px; }
-.s-field > span { font-size: 11px; font-weight: 600; color: var(--ink-2); }
-.s-field input, .s-field select, .s-field textarea {
-  width: 100%; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px;
-  background: var(--sheet-soft); font-size: 12px; color: var(--ink);
-}
-.s-field input:focus, .s-field select:focus, .s-field textarea:focus { background: var(--sheet); border-color: var(--sea); }
-.s-field input:disabled { background: var(--mist); color: var(--ink-3); }
-.s-field.compact { flex-direction: row; align-items: center; gap: 8px; }
-.s-field.compact input { width: 150px; height: 32px; padding: 4px 9px; }
-.s-check { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-2); }
-.s-check.align-end { align-self: end; height: 36px; }
-.check-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-bottom: 6px; }
-.s-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
-.s-primary, .s-secondary, .s-danger {
-  height: 34px; padding: 0 15px; border-radius: 9px; font-size: 12px; cursor: pointer;
-}
-.s-primary { border: 0; background: linear-gradient(135deg, #3aa6b8, #2b90a3); color: #fff; font-weight: 600; box-shadow: 0 3px 10px rgba(43, 144, 163, .2); }
-.s-primary:hover:not(:disabled) { box-shadow: 0 5px 14px rgba(43, 144, 163, .28); }
-.s-secondary { border: 1px solid var(--line-strong); background: var(--sheet); color: var(--ink-2); }
-.s-secondary:hover { border-color: var(--sea); color: var(--sea-deep); }
-.s-danger { border: 1px solid #f0d5d2; background: var(--sheet); color: #c96a5b; margin-left: auto; }
-.s-danger:hover { background: #fff5f3; }
-.s-primary:disabled, .s-secondary:disabled, .s-danger:disabled { opacity: .45; }
-.s-status { margin: 10px 0 0; font-size: 11.5px; }
-.s-status.ok { color: var(--leaf-deep); }
-.s-status.error { color: #c96a5b; }
-.settings-empty { padding: 26px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--sky-2); color: var(--ink-3); font-size: 12px; }
-.preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 11px; color: var(--ink-3); }
-.s-chip { padding: 5px 11px; border: 1px solid var(--line); border-radius: 20px; background: var(--sheet); color: var(--ink-2); font-size: 11px; }
-.s-chip:hover, .s-chip.on { border-color: var(--sea); background: var(--sea-soft); color: var(--sea-deep); }
-.info-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--sheet-soft); font-size: 11px; color: var(--ink-2); }
-.info-strip.vertical { flex-direction: column; align-items: flex-start; gap: 4px; }
-.info-strip strong { color: var(--sea-deep); font-size: 12px; }
-.inline-field { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-2); }
-.inline-field select { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
-.s-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.s-table th { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-weight: 600; font-size: 10px; letter-spacing: .04em; }
-.s-table td { padding: 8px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); vertical-align: middle; }
-.s-table code { font-family: var(--font-mono); font-size: 10px; color: var(--sea-deep); }
-.s-table .s-url { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; }
-.s-empty { color: var(--ink-4); text-align: center; padding: 14px 8px !important; }
-.s-link { border: 0; background: transparent; color: var(--sea); font-size: 11px; padding: 2px 6px; cursor: pointer; }
-.s-link:hover { text-decoration: underline; }
-.s-link.danger { color: #c96a5b; }
-.s-link:disabled { opacity: .4; }
-.s-inline-hint { font-size: 11px; color: var(--ink-3); }
-.s-ok { color: var(--leaf-deep); }
-.s-fail { color: #c96a5b; }
 .agent-rows { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
 .agent-row { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--sheet-soft); font-size: 11.5px; cursor: pointer; }
 .agent-row:hover { border-color: var(--sea); }
@@ -1134,12 +1371,6 @@ function onSyncChanged(): void {
 .snippet-row { margin-bottom: 12px; }
 .snippet-row > div { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--ink-2); }
 .snippet-row pre { margin: 6px 0 0; padding: 9px 11px; border-radius: 9px; background: var(--mist); color: var(--ink-2); font-family: var(--font-mono); font-size: 10px; white-space: pre-wrap; word-break: break-all; max-height: 130px; overflow-y: auto; }
-.toggle-list { display: flex; flex-direction: column; gap: 6px; }
-.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--sheet-soft); cursor: pointer; }
-.toggle-row > span { display: flex; flex-direction: column; }
-.toggle-row strong { font-size: 12px; color: var(--ink); }
-.toggle-row em { font-style: normal; font-size: 10px; color: var(--ink-3); }
-.about-row { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11px; color: var(--ink-3); }
 .start-view-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .sv-btn {
   padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px;
@@ -1152,6 +1383,37 @@ function onSyncChanged(): void {
   background: linear-gradient(135deg, #3aa6b8, #2b90a3);
   box-shadow: 0 3px 10px rgba(43, 144, 163, .2);
 }
+.simple-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.simple-tabs button {
+  padding: 8px 16px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--sky-1); color: var(--ink-2); font-size: 12px; cursor: pointer;
+  transition: all .16s ease;
+}
+.simple-tabs button:hover { border-color: var(--sea); color: var(--sea-deep); }
+.simple-tabs button.active {
+  border-color: transparent; color: #fff; font-weight: 600;
+  background: linear-gradient(135deg, #3aa6b8, #2b90a3);
+  box-shadow: 0 3px 10px rgba(43, 144, 163, .2);
+}
+.simple-block { display: grid; gap: 14px; }
+.backup-hero {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 18px 20px; border: 1px solid #bfe3e8; border-radius: 12px;
+  background: linear-gradient(120deg, #e9f7fa, #f3fbf6);
+}
+.backup-hero h4 { margin: 0 0 5px; font-size: 15px; color: var(--ink); }
+.backup-hero p { margin: 0; font-size: 12px; color: var(--ink-2); }
+.mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.mode-card {
+  display: grid; gap: 5px; text-align: left; padding: 14px 16px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--sky-1);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.mode-card strong { font-size: 13px; color: var(--ink); }
+.mode-card em { font-style: normal; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+.mode-card.active { border-color: var(--sea); box-shadow: 0 4px 14px rgba(43, 144, 163, .14); }
+.ext-config { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink); }
+.ext-pre { margin: 8px 0 0; padding: 12px; border-radius: 9px; background: var(--sky-1); border: 1px solid var(--line); font-size: 11px; color: var(--sea-deep); overflow: auto; }
 @media (max-width: 760px) {
   .settings-mask { padding: 0; }
   .settings-dialog { height: 100%; border-radius: 0; }
@@ -1161,6 +1423,5 @@ function onSyncChanged(): void {
   .settings-group-items { margin-left: 0; padding-left: 0; border-left: 0; }
   .settings-nav-text { display: none; }
   .settings-nav-item { justify-content: center; padding: 10px 0; }
-  .form-grid.two, .form-grid.three { grid-template-columns: 1fr; }
 }
 </style>

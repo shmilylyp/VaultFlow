@@ -20,6 +20,7 @@ const quotaApi = new ApiClient({
 const props = defineProps<{
   noteContent: string;
   noteId: string;
+  uiMode?: 'simple' | 'advanced';
 }>();
 
 const {
@@ -103,7 +104,7 @@ async function switchByok(): Promise<void> {
   try {
     await quotaApi.setBillingMode('BYOK');
     await loadBilling();
-    error.value = '已切换为 BYOK；请在「AI 模型与密钥」配置自己的 Key。';
+    error.value = '已切换为自定义 AI 账号；请在「设置 → 自定义 AI 账号」接入密钥。';
     emit('open-settings', 'ai');
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : String(e);
@@ -124,8 +125,10 @@ async function switchByok(): Promise<void> {
     <div class="mode-row">
       <button class="mode-btn" :class="{ active: mode === 'chat' }" @click="mode = 'chat'">对话</button>
       <button class="mode-btn" :class="{ active: mode === 'ask' }" @click="mode = 'ask'">知识库</button>
-      <button class="mode-btn" :class="{ active: mode === 'agent' }" @click="openAgent">Agent</button>
-      <button class="mode-btn" :class="{ active: mode === 'external' }" @click="openExternal">外部接入</button>
+      <template v-if="props.uiMode !== 'simple'">
+        <button class="mode-btn" :class="{ active: mode === 'agent' }" @click="openAgent">Agent</button>
+        <button class="mode-btn" :class="{ active: mode === 'external' }" @click="openExternal">外部接入</button>
+      </template>
     </div>
 
     <template v-if="mode === 'chat'">
@@ -261,7 +264,7 @@ async function switchByok(): Promise<void> {
     <div v-if="error" class="ai-error">{{ error }}</div>
     <div v-if="quotaExceeded" class="quota-guide">
       <button class="scene-btn" @click="emit('open-settings', 'billing')">购买 AI 加油包</button>
-      <button class="scene-btn" @click="switchByok">一键切回 BYOK</button>
+      <button class="scene-btn" @click="switchByok">接入自己的 AI 账号</button>
     </div>
 
     <div v-if="mode === 'chat' || mode === 'ask'" class="ai-input-row">

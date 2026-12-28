@@ -15,6 +15,10 @@
     {
       "path": "pages/ai/index",
       "style": { "navigationBarTitleText": "AI 助手" }
+    },
+    {
+      "path": "pages/pair/index",
+      "style": { "navigationBarTitleText": "连接电脑" }
     }
   ],
   "subPackages": [

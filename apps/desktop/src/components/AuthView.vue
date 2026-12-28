@@ -127,17 +127,17 @@ function handleLocalMode(): void {
         <span class="logo">◈</span>
         <div>
           <div class="name">VaultFlow</div>
-          <div class="subtitle">墨流 · 本地优先的 AI 知识与发布工作台</div>
+          <div class="subtitle">墨流 · 离线可用 · 存在本机的 AI 笔记工作台</div>
         </div>
       </div>
       <h1>把零散灵感，<br />沉淀成可发布的资产。</h1>
       <p class="intro-desc">笔记默认保存在本机，登录后即可跨端同步、AI 检索问答与多平台排版发布。</p>
       <ul class="features">
-        <li><span>01</span> 本地优先 Markdown 工作台，离线照常写作</li>
+        <li><span>01</span> 离线可用 · 存在本机，断网照常写作</li>
         <li><span>02</span> 邮箱一键注册，多端同步与知识库问答</li>
         <li><span>03</span> 本地文件一键保存，直达所在目录</li>
       </ul>
-      <div class="intro-foot">v{{ appVersion }} · 本地优先 · 数据归你所有</div>
+      <div class="intro-foot">v{{ appVersion }} · 离线可用 · 存在本机</div>
       <svg class="sea-scene" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 92 C 150 42, 300 138, 480 96 S 690 48, 800 88 L800 220 L0 220Z" fill="rgba(255,255,255,.14)" />
         <path d="M0 126 C 180 78, 350 172, 530 126 S 720 96, 800 126 L800 220 L0 220Z" fill="rgba(255,255,255,.22)" />

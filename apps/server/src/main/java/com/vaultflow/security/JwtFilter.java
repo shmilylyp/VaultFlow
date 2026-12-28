@@ -57,8 +57,13 @@ public class JwtFilter extends OncePerRequestFilter {
             } else {
                 try {
                     userId = jwtUtil.userId(raw);
-                    User user = userMapper.selectById(userId);
-                    if (user == null || Boolean.TRUE.equals(user.getBanned())) {
+                    User user = userId == null ? null : userMapper.selectById(userId);
+                    if (user == null) {
+                        // 服务端重启/数据重置后旧令牌对应用户已不存在：按匿名处理，
+                        // 需登录的接口由 SecurityConfig 返回 401，公开接口（如 /api/sync/status）不受影响
+                        userId = null;
+                        SecurityContextHolder.clearContext();
+                    } else if (Boolean.TRUE.equals(user.getBanned())) {
                         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                         response.setContentType("application/json;charset=UTF-8");
                         response.getOutputStream().write(

@@ -109,7 +109,7 @@ function skipLicense(): void {
 <template>
   <div class="onb-page">
     <section class="onb-hero">
-      <div class="onb-brand"><span class="onb-logo">◈</span><div><b>VaultFlow</b><small>墨流 · 本地优先的 AI 知识与发布工作台</small></div></div>
+      <div class="onb-brand"><span class="onb-logo">◈</span><div><b>VaultFlow</b><small>墨流 · 离线可用 · 存在本机的 AI 笔记工作台</small></div></div>
       <h1>三步之内，<br />把知识库安顿好。</h1>
       <p>首次启动只需选一种用法。所有笔记默认保存在你的设备上，随时可以一键全量导出。</p>
       <svg class="onb-sea" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
@@ -123,7 +123,7 @@ function skipLicense(): void {
       <template v-if="step === 'choose'">
         <div class="onb-eyebrow">FIRST RUN · 选择使用方式</div>
         <h2>你想怎么开始？</h2>
-        <p class="onb-sub">之后随时可在「系统设置 → 权益与许可 / 界面与服务」切换。</p>
+        <p class="onb-sub">之后随时可在「左下角头像 → 权益与许可」或「左侧菜单 → 系统与管理 → 界面与服务」切换。</p>
         <div class="onb-options">
           <button v-for="item in options" :key="item.key" class="onb-card" @click="choose(item.key)">
             <span class="onb-tag">{{ item.tag }}</span>

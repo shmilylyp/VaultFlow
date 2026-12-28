@@ -46,9 +46,9 @@ public class FreeLicenseClaimService {
         if (!BATCHES.contains(batch)) {
             throw new LicenseException(400, "INVALID_BATCH_CODE", "批次码仅支持 FREE-BASE / CLAUDE-TRIAL / FREE-PRO");
         }
-        String nickname = cleanLabel(req.getNickname(), true);
-        String scene = cleanLabel(req.getScene(), true);
-        String primaryClient = cleanLabel(req.getPrimaryClient(), true);
+        String nickname = cleanLabel(req.getNickname(), true, "昵称");
+        String scene = cleanLabel(req.getScene(), true, "使用场景");
+        String primaryClient = cleanLabel(req.getPrimaryClient(), true, "主客户端");
         String emailHash = sha256(email);
 
         LicenseClaim existing = findClaim(emailHash, batch);
@@ -126,14 +126,15 @@ public class FreeLicenseClaimService {
         return resp;
     }
 
-    private static String cleanLabel(String raw, boolean optional) {
+    private static String cleanLabel(String raw, boolean optional, String field) {
         if (raw == null || raw.isBlank()) {
             if (optional) return null;
-            throw new LicenseException(400, "INVALID_SURVEY_FIELD", "问卷标签不能为空");
+            throw new LicenseException(400, "INVALID_SURVEY_FIELD", field + "不能为空");
         }
         String value = raw.trim();
         if (!LABEL.matcher(value).matches()) {
-            throw new LicenseException(400, "INVALID_SURVEY_FIELD", "问卷标签仅允许中英文、数字、下划线与连字符（≤32 字符）");
+            throw new LicenseException(400, "INVALID_SURVEY_FIELD",
+                    field + "只能填中英文、数字、下划线或连字符（最多 32 字，不要空格或标点）");
         }
         return value;
     }

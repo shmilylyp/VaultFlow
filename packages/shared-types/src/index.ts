@@ -709,6 +709,9 @@ export interface OpsUserView {
   email: string | null;
   planType: string | null;
   expireAt: string | null;
+  quota: number | null;
+  quotaUsed: number | null;
+  quotaTotal: number | null;
   devices: number;
   tokens30d: number;
   banned: boolean;

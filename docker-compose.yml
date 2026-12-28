@@ -92,7 +92,8 @@ services:
       VF_DOMAIN: "${VF_DOMAIN:-vaultflow.shmilylyp.cn}"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./apps/miniprogram/dist/build/h5:/srv:ro
+      - ./site:/srv/site:ro
+      - ./apps/miniprogram/dist/build/h5:/srv/h5:ro
       - caddy-data:/data
       - caddy-config:/config
 

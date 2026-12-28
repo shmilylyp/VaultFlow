@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开发者文档 · VaultFlow</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="../assets/site.css"></head><body>
+<header class="topbar"><div class="topbar-in">
+<a class="brand" href="../index.html"><img src="../assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 离线可用 · 存在本机的笔记工作台</small></span></a>
+<nav class="nav"><a href="../index.html">首页</a><a href="../docs/USER_GUIDE.html">使用说明</a><a href="../docs/index.html">全部文档</a><a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">开源仓库 ↗</a></nav>
+<a class="btn primary" href="../index.html#downloads">下载 v1.4.0</a>
+</div></header>
+<div class="doc-layout"><aside class="sidebar"><input id="docSearch" placeholder="筛选文档…" oninput="filterDocs(this.value)"><h4>快速上手</h4><a href="./USER_GUIDE.html" data-name="使用指南 user_guide" class="">使用指南</a><a href="./SYSTEM_OVERVIEW.html" data-name="系统总览 system_overview" class="">系统总览</a><a href="./REMOTE_AND_FEATURES.html" data-name="远程同步与功能 remote_and_features" class="">远程同步与功能</a><a href="./RELEASE_NOTES.html" data-name="版本说明 release_notes" class="">版本说明</a><h4>AI 与 MCP</h4><a href="./BYOK.html" data-name="自定义 ai 账号 byok" class="">自定义 AI 账号</a><a href="./MCP.html" data-name="mcp 接入 mcp" class="">MCP 接入</a><a href="./EXTERNAL_AI.html" data-name="外部 ai 接入 external_ai" class="">外部 AI 接入</a><a href="./BILLING_AND_WORKFLOW.html" data-name="计费与工作流 billing_and_workflow" class="">计费与工作流</a><h4>部署与运维</h4><a href="./DEPLOYMENT.html" data-name="部署指南 deployment" class="">部署指南</a><a href="./ENTITLEMENT_AND_OPERATIONS.html" data-name="权益与运维 entitlement_and_operations" class="">权益与运维</a><a href="./CODE_SIGNING.html" data-name="代码签名 code_signing" class="">代码签名</a><a href="./POST_RELEASE.html" data-name="发布后清单 post_release" class="">发布后清单</a><h4>开发与合规</h4><a href="./DEVELOPER.html" data-name="开发者文档 developer" class="active">开发者文档</a><a href="./API.html" data-name="api 参考 api" class="">API 参考</a><a href="./PRIVACY.html" data-name="隐私政策 privacy" class="">隐私政策</a><a href="./TERMS.html" data-name="用户服务协议 terms" class="">用户服务协议</a><a href="./COMPLIANCE_AND_ECOSYSTEM.html" data-name="合规、剪藏与官网说明 compliance_and_ecosystem" class="">合规、剪藏与官网说明</a><a href="./LAUNCH_KIT.html" data-name="免费放量首发素材 launch_kit" class="">免费放量首发素材</a></aside><main class="doc-body"><h1 id="s-vaultflow-开发者文档">VaultFlow 开发者文档</h1>
+<blockquote><p>面向开发者与自部署者。普通使用者请先看 <a href="./USER_GUIDE.html">使用指南</a> 与 <a href="./BYOK.html">自定义 AI 账号</a>。</p></blockquote>
+<h2 id="s-技术栈与仓库结构">技术栈与仓库结构</h2>
+<div class="table-wrap"><table><thead><tr><th>层</th><th>技术</th></tr></thead><tbody><tr><td>桌面端</td><td>Tauri 2.0 + Vue 3 + TS + Vite</td></tr><tr><td>移动 / 小程序 / 网页版</td><td>uni-app (Vue 3 + TS)</td></tr><tr><td>共享层</td><td>pnpm Monorepo (<code>packages/*</code>)</td></tr><tr><td>后端 / 同步服务</td><td>Java 21 + Spring Boot 3 + MyBatis-Plus</td></tr><tr><td>AI</td><td>OpenAI 兼容适配器（自带密钥）+ 内置 MCP Server</td></tr><tr><td>存储</td><td>桌面 localStorage / H2（自部署）/ 对象存储与代码仓库备份</td></tr></tbody></table></div>
+<div class="code-wrap"><div class="code-bar"><span>text</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>apps/
+  desktop/      # Tauri 2 + Vue 3
+  miniprogram/  # uni-app 小程序 / App / H5
+  server/       # vaultflow-server（Spring Boot 3）
+  web-clipper/  # Chrome / Edge MV3 浏览器剪藏插件
+packages/
+  shared-types/ # @vaultflow/shared-types
+  api-sdk/      # @vaultflow/api-sdk
+  markdown-core/# @vaultflow/markdown-core
+scripts/        # 官网生成、回归、发码、DDL 派生等工具
+site/           # 独立官网 + 文档站（node scripts/build-site.mjs 生成）</code></pre></div>
+<p>后端 Java 根包 <code>com.vaultflow</code>；同步适配器位于 <code>com.vaultflow.sync.adapter</code>，AI/MCP 规划于 <code>com.vaultflow.ai</code>。</p>
+<h2 id="s-工程规范">工程规范</h2>
+<ul><li>Author: <code>shmilylyp</code></li><li>字符集：全仓库 UTF-8</li><li>分支策略：<code>main</code>（稳定发布）、<code>develop</code>（日常集成）、<code>feat/*</code> / <code>fix/*</code></li><li>JWT secret、AI 密钥等凭据仅通过环境变量注入，仓库内仅保留占位默认值</li><li>界面模式：<code>uiMode: 'simple' | 'advanced'</code>（默认 <code>simple</code>，持久化键 <code>vaultflow.uiMode.v1</code>）。<code>advanced</code> 下显示高级存储、服务地址、协议与开发者选项；底层字段名与协议保持兼容</li></ul>
+<h2 id="s-本地启动">本地启动</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>pnpm install
+pnpm dev</code></pre></div>
+<p>后端见 <code>apps/server/README.md</code>。本机 JDK 21 位于 <code>C:/Users/GaoShuai02/.jdks/openjdk-21.0.2</code>，Maven 位于 <code>D:/maven/apache-maven-3.9.16</code>；编译后端须显式指定 JDK 21。</p>
+<p>直接运行 jar 时会自动读取仓库根目录的 <code>.env.local</code>（或 <code>.env</code>）中的配置项，例如 <code>APP_MAIL_*</code> SMTP 凭据；显式环境变量优先，凭据不会打印到日志。</p>
+<h2 id="s-docker-自托管">Docker 自托管</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>cp .env.example .env
+# 必填：VF_CRYPTO_KEY / VF_JWT_SECRET 用随机串替换（openssl rand -hex 32）
+docker compose up -d --build</code></pre></div>
+<p>服务默认 <code>http://localhost:8090</code>，数据落在 <code>vaultflow-data</code> 卷（文件型 H2 + 上传分片目录）。 安全配置：接口限流（<code>APP_RATE_*</code>）、JWT 鉴权、自带密钥 AES-GCM 落库加密、凭据仅环境变量注入。</p>
+<h2 id="s-独立官网与文档站">独立官网与文档站</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>node scripts/build-site.mjs</code></pre></div>
+<p>产出 <code>site/index.html</code>（自动识别设备下载、30 秒工作流演示、三档免费体验、FAQ、限时领码与交流群入口）与 <code>site/docs/*.html</code>（由 <code>docs/*.md</code> 生成，含侧栏搜索与代码复制）。</p>
+<h2 id="s-回归">回归</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button type="button" onclick="copyCode(this)">复制</button></div><pre><code>pnpm regression</code></pre></div>
+<p>覆盖：全仓 typecheck、桌面 / 小程序三端构建、构建产物、markdown-core 与 api-sdk 行为冒烟、前后端 API 路径契约、Mapper / 建表一致性、版本一致性、密钥扫描、YAML 检查。</p>
+<h2 id="s-技术文档索引">技术文档索引</h2>
+<ul><li><a href="./SYSTEM_OVERVIEW.html">系统说明</a>：架构、目录、存储与安全</li><li><a href="./BYOK.html">自定义 AI 账号（技术字段）</a>：模型凭据、加密与调用方式</li><li><a href="./MCP.html">MCP 接入</a>：工具列表与 JSON-RPC 2.0 示例</li><li><a href="./EXTERNAL_AI.html">外部 AI 工具接入</a>：访问令牌与客户端配置</li><li><a href="./REMOTE_AND_FEATURES.html">远程配置与其他功能</a>：同步源与排障</li><li><a href="./API.html">API 参考</a>：全量端点与响应约定</li><li><a href="./DEPLOYMENT.html">部署手册</a>：Docker Compose、环境变量、备份升级</li><li><a href="./CODE_SIGNING.html">代码签名</a>：Apple Developer / Windows EV 证书与 CI Secrets</li></ul>
+<h2 id="s-进度">进度</h2>
+<p>见 <code>PROGRESS.md</code>，路线图原文见 <code>DEVELOPMENT_PLAN.md</code>。</p></main></div>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.4.0 · 离线可用 · 存在本机</span><span><a href="../docs/PRIVACY.html">隐私政策</a> · <a href="../docs/TERMS.html">用户协议</a> · <a href="../docs/DEVELOPER.html">开发者文档</a> · <a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}function filterDocs(q){q=q.trim().toLowerCase();document.querySelectorAll('.sidebar a[data-name]').forEach(a=>{a.style.display=!q||a.dataset.name.includes(q)?'':'none'});document.querySelectorAll('.sidebar h4').forEach(h=>{let n=h.nextElementSibling,c=0;while(n&&n.tagName==='A'){if(n.style.display!=='none')c++;n=n.nextElementSibling}h.style.display=c?'':'none'})}</script>
+</body></html>

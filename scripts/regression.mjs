@@ -279,8 +279,12 @@ await check('v1.2.0 计量、冲突与运维契约', () => {
   const ops = read('apps/server/src/main/java/com/vaultflow/ops/OpsService.java');
   assert(ops.includes('isAdmin') && ops.includes('setBan'), '运维后台缺少管理员校验或封禁');
   const desktop = read('apps/desktop/src/components/SettingsModal.vue');
-  for (const panel of ['TopupPanel', 'ImportPanel', 'OpsPanel']) {
+  for (const panel of ['TopupPanel', 'ImportPanel']) {
     assert(desktop.includes(panel), `设置页未挂载 ${panel}`);
+  }
+  const admin = read('apps/desktop/src/components/AdminPanel.vue');
+  for (const fn of ['opsOverview', 'opsUsers', 'opsBan', 'generateLicenseKeys', 'importLicenseKeys', 'revokeLicenseKey']) {
+    assert(admin.includes(fn), `管理员中心缺少 ${fn}`);
   }
   return '计量 / 加油包 / 冲突三选一 / 导入 / Ops / 三套 DDL';
 });

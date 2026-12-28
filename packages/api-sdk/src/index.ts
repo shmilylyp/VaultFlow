@@ -139,7 +139,7 @@ export class ApiClient {
         const raw = await fetcher(url, { ...init, headers });
         res = { ...raw, ok: raw.status >= 200 && raw.status < 300 };
       } catch (e) {
-        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「左侧菜单 → 系统与管理 → 界面与服务」修改后端地址；${String(e)}`);
       }
     } else {
       const controller = new AbortController();
@@ -148,14 +148,14 @@ export class ApiClient {
         res = await fetch(url, { ...init, headers, signal: controller.signal });
       } catch (e) {
         clearTimeout(timer);
-        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「左侧菜单 → 系统与管理 → 界面与服务」修改后端地址；${String(e)}`);
       }
       clearTimeout(timer);
     }
 
     if (res.status === 401) {
       this.options.onUnauthorized?.();
-      throw new ApiError(401, '登录已过期');
+      throw new ApiError(401, '登录已失效，请重新登录（本地笔记不受影响）');
     }
     if (!res.ok) {
       let reason = `HTTP ${res.status}`;
@@ -168,7 +168,7 @@ export class ApiClient {
         }
       } catch { /* 非 JSON 错误响应保留 HTTP 状态 */ }
       if (res.status === 403 && !hasReason) {
-        reason = 'HTTP 403：登录已失效，或当前后端地址连到了其他服务。请重新登录，或到「系统设置 → 界面与服务」点「重新检测」核对后端地址。';
+        reason = 'HTTP 403：登录已失效，或当前后端地址连到了其他服务。请重新登录，或到「左侧菜单 → 系统与管理 → 界面与服务」点「重新检测」核对后端地址。';
       }
       throw new ApiError(res.status, reason);
     }
@@ -577,14 +577,14 @@ export class ApiClient {
         const body = (await raw.json()) as ApiResponse<{ markdown?: string; text?: string }>;
         if (raw.status === 401) {
           this.options.onUnauthorized?.();
-          throw new ApiError(401, '登录已过期');
+          throw new ApiError(401, '登录已失效，请重新登录（本地笔记不受影响）');
         }
         if (raw.status < 200 || raw.status >= 300) throw new ApiError(raw.status, `HTTP ${raw.status}`);
         if (body.code !== 0) throw new ApiError(body.code, body.message);
         return body.data;
       } catch (e) {
         if (e instanceof ApiError) throw e;
-        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「左侧菜单 → 系统与管理 → 界面与服务」修改后端地址；${String(e)}`);
       }
     }
     const form = new FormData();
@@ -611,7 +611,7 @@ export class ApiClient {
       const raw = await this.options.streamFetcher(path, req);
       if (raw.status === 401) {
         this.options.onUnauthorized?.();
-        throw new ApiError(401, '登录已过期');
+        throw new ApiError(401, '登录已失效，请重新登录（本地笔记不受影响）');
       }
       if (raw.status < 200 || raw.status >= 300) throw new ApiError(raw.status, `HTTP ${raw.status}`);
       rawText = raw.body;
@@ -622,11 +622,11 @@ export class ApiClient {
           method: 'POST', headers, body: payload,
         });
       } catch (e) {
-        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「系统设置 → 界面与服务」修改后端地址；${String(e)}`);
+        throw new ApiError(-1, `无法连接后端服务（${this.base}）。请确认服务已启动，或在「左侧菜单 → 系统与管理 → 界面与服务」修改后端地址；${String(e)}`);
       }
       if (response.status === 401) {
         this.options.onUnauthorized?.();
-        throw new ApiError(401, '登录已过期');
+        throw new ApiError(401, '登录已失效，请重新登录（本地笔记不受影响）');
       }
       if (!response.ok) throw new ApiError(response.status, `HTTP ${response.status}`);
       if (!response.body) throw new ApiError(-1, '当前环境不支持流式响应');

@@ -93,6 +93,9 @@ public class OpsService {
         private String email;
         private String planType;
         private LocalDateTime expireAt;
+        private Integer quota;
+        private Long quotaUsed;
+        private Long quotaTotal;
         private long devices;
         private long tokens30d;
         private boolean banned;
@@ -210,6 +213,9 @@ public class OpsService {
             view.setEmail(u.getEmail());
             view.setPlanType(u.getPlanType());
             view.setExpireAt(u.getExpireAt());
+            view.setQuota(u.getQuota());
+            view.setQuotaUsed(u.getQuotaUsed());
+            view.setQuotaTotal(u.getQuotaTotal());
             view.setBanned(Boolean.TRUE.equals(u.getBanned()));
             view.setCreatedAt(u.getCreatedAt());
             view.setDevices(deviceMapper.selectCount(new LambdaQueryWrapper<LicenseDevice>()

@@ -3,72 +3,101 @@
 <link rel="icon" href="assets/icon.png">
 <link rel="stylesheet" href="assets/site.css"></head><body>
 <header class="topbar"><div class="topbar-in">
-<a class="brand" href="index.html"><img src="assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 本地优先的知识工作台</small></span></a>
-<nav class="nav"><a href="index.html">首页</a><a href="docs/index.html">文档</a><a href="docs/BYOK.html">BYOK</a><a href="docs/MCP.html">MCP</a><a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="VaultFlow"><span>VaultFlow<small>墨流 · 离线可用 · 存在本机的笔记工作台</small></span></a>
+<nav class="nav"><a href="index.html">首页</a><a href="docs/USER_GUIDE.html">使用说明</a><a href="docs/index.html">全部文档</a><a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a><a href="https://github.com/shmilylyp/VaultFlow" target="_blank" rel="noopener">开源仓库 ↗</a></nav>
 <a class="btn primary" href="index.html#downloads">下载 v1.4.0</a>
 </div></header>
 <section class="hero"><div class="wrap hero-grid">
 <div>
-<span class="eyebrow">VAULTFLOW · v1.4.0 · LOCAL-FIRST</span>
+<span class="eyebrow">VAULTFLOW · v1.4.0 · 打开就能写</span>
 <h1>让散落的灵感，<br><em>汇成可复用的知识流</em></h1>
-<p>本地优先的 AI 知识与发布工作台。离线写笔记、自带模型做总结与问答、浏览器一键剪藏、MCP 接入外部 Agent，最后把文章一键排版推送到四大内容平台。</p>
-<div class="cta"><a class="btn primary" href="#downloads">下载与安装</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/">浏览文档</a><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">进入讨论区</a></div>
-<div class="badges"><span class="badge">三档全免费</span><span class="badge">离线可用</span><span class="badge">BYOK 密钥加密</span><span class="badge">MCP / PAT</span><span class="badge">内容安全审核</span><span class="badge">一键账号注销</span></div>
+<p>打开就能写，断网也不丢。笔记先存在自己的电脑上，需要时再备份或同步到手机；想让 AI 帮忙整理、把文章排好版发出去，也都在同一个地方。</p>
+<div class="cta"><a class="btn primary" href="#downloads">下载电脑版</a><a class="btn ghost" href="#community">限时领码</a><a class="btn ghost" href="docs/USER_GUIDE.html">3 步上手</a></div>
+<div class="badges"><span class="badge">免登录直接写</span><span class="badge">离线可用 · 存在本机</span><span class="badge">一键备份</span><span class="badge">三档全免费</span></div>
 </div>
 <div class="demo-card">
 <img src="assets/workflow-demo.svg" alt="30 秒核心工作流演示动图">
-<div class="demo-cap"><span>30 秒核心工作流演示 · 自动循环</span><span>本地笔记 → AI → 剪藏 → 发布</span></div>
+<div class="demo-cap"><span>30 秒核心工作流演示 · 自动循环</span><span>记下来 → AI 整理 → 排版发布</span></div>
 </div>
 </div></section>
 
 <section class="block alt" id="downloads"><div class="wrap">
-<div class="sec-head"><h2>软件下载</h2><p>桌面正式版 v1.4.0 · 根据设备架构选择安装包</p></div>
-<div class="cards download-cards">
-<div class="card"><h3>Windows x64</h3><p>Intel / AMD 64 位电脑</p><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_x64-setup.exe">下载安装包 (.exe)</a></div>
-<div class="card"><h3>macOS Apple Silicon</h3><p>M 系列芯片 Mac</p><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_aarch64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>macOS Intel</h3><p>Intel 芯片 Mac</p><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_x64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>Android / iPhone / iPad</h3><p>移动网页应用，可添加到主屏幕；同步和 AI 功能需连接自己的墨流 HTTPS 服务端。</p><a class="btn primary" href="mobile/">打开移动端（PWA）</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
-<div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载并解压，打开浏览器扩展管理，启用开发者模式，加载已解压的扩展目录。</p><a class="btn primary" href="downloads/VaultFlow_1.4.0_web-clipper.zip">下载扩展 ZIP</a></div>
-<div class="card"><h3>Linux / Windows ARM64</h3><p>正在进行原生安装包验收。正式发布后将在此提供对应架构下载。</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases">查看正式版本</a></div>
+<div class="sec-head"><h2>下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v1.4.0）</p></div>
+<div class="download-primary">
+<div class="card auto-card">
+<h3 id="autoTitle">正在识别你的设备…</h3>
+<p id="autoDesc">若未自动识别，可在下方「更多版本与校验」手动选择。</p>
+<a class="btn primary" id="autoDownloadBtn" href="#moreDownloads">查看全部版本</a>
+</div>
+<details class="install-help" id="installHelp" hidden>
+<summary>系统提示「无法打开 / 已保护你的电脑」？点开看放行步骤</summary>
+<div id="installHelpWin" hidden>
+<p>Windows：双击安装包后若出现蓝色提示，点「更多信息」→「仍要运行」，按向导完成安装即可。</p>
+</div>
+<div id="installHelpMac" hidden>
+<p>macOS：打开 .dmg 后若提示「来自身份不明的开发者」，到「系统设置 → 隐私与安全性」点「仍要打开」；也可按住 Control 键点按安装包选择「打开」。</p>
+</div>
+<p class="small">接入正式代码签名后，上述提示会自动消失，此说明即可下线。</p>
+</details>
+<details class="more-versions" id="moreDownloads">
+<summary>更多版本与校验（其他架构、手机版、浏览器扩展、校验信息）</summary>
+<div class="cards download-cards" style="margin-top:16px">
+<div class="card"><h3>Windows 电脑版</h3><p>Intel / AMD 64 位电脑</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_x64-setup.exe">下载安装包 (.exe)</a></div>
+<div class="card"><h3>macOS · M 系列芯片</h3><p>Apple Silicon Mac</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_aarch64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>macOS · Intel 芯片</h3><p>Intel Mac</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_x64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>手机 / 网页版</h3><p>可添加到手机主屏幕；随手速记、拍照识图、录音转文字。同步与 AI 需连接自己的墨流服务。</p><a class="btn ghost" href="mobile/">打开网页版</a><p>Android Chrome：安装应用。iOS Safari：分享 → 添加到主屏幕。</p></div>
+<div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载解压后在浏览器扩展管理页启用「开发者模式」，加载已解压目录。</p><a class="btn ghost" href="downloads/VaultFlow_1.4.0_web-clipper.zip">下载扩展 ZIP</a></div>
+<div class="card"><h3>其他系统与校验</h3><p>Linux 与其他电脑架构的安装包正在验收；文件校验信息随签名正式版在发布页提供。</p><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases">查看正式发布页</a></div>
+</div>
+</details>
 </div></div></section>
 
-<section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">WORKFLOW</span><h2>一条完整的内容流水线</h2><p>从记录到分发，不用来回切换工具</p></div><div class="cards">
-<div class="card"><div class="icon">01</div><h3>本地优先的记录</h3><p>Markdown + Vditor 三栏工作台，草稿先落在你的设备上；桌面端可完全离线运行，支持 Obsidian / flomo 一键导入。</p></div>
-<div class="card"><div class="icon">02</div><h3>AI 总结与知识问答</h3><p>BYOK 自带任意 OpenAI 兼容模型，或按量使用官方托管；带 [编号] 来源引用的知识库问答，不让 AI 凭空编造。</p></div>
-<div class="card"><div class="icon">03</div><h3>浏览器剪藏 + MCP</h3><p>Web Clipper 抓取公众号、X、即刻与网页文章并 AI 总结；内置 MCP Server 与细粒度 PAT，让 WorkBuddy / Cursor 直接读写笔记。</p></div>
-<div class="card"><div class="icon">04</div><h3>多平台一键排版</h3><p>针对公众号、知乎、掘金、CSDN 的内联样式渲染，发布前自动做长度、图片、外链与内容安全检查，四平台草稿一键推送。</p></div>
-<div class="card"><div class="icon">05</div><h3>同步与数据主权</h3><p>五种同步源（S3 / GitHub / Gitee / GitLab / WebDAV），冲突双栏三选一绝不静默覆盖；全量导出 Markdown + 附件 ZIP。</p></div>
-<div class="card"><div class="icon">06</div><h3>合规与权益</h3><p>敏感词 / 微信内容安全双模式、协议勾选、自助彻底注销账号与解绑同步源、兑换码与三设备授权。</p></div>
+<section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">WHY VAULTFLOW</span><h2>四件最常做的事，都变简单了</h2><p>不用配置，打开就能开始</p></div><div class="cards">
+<div class="card"><div class="icon">01</div><h3>离线可写</h3><p>打开就能记，断网照常写。内容先存在这台电脑上，随时导出带走，不把笔记交给别人。</p></div>
+<div class="card"><div class="icon">02</div><h3>手机电脑同步</h3><p>电脑写完手机接着看，出门用手机速记、拍照识图、录音转文字，多端自动保持一致。</p></div>
+<div class="card"><div class="icon">03</div><h3>AI 帮整理</h3><p>总结、扩写、润色、翻译，还能直接问「我的笔记里关于 XX 写了什么」，回答标出出处可跳回原文。</p></div>
+<div class="card"><div class="icon">04</div><h3>一键导出</h3><p>整本打包成 ZIP 或 Markdown 备份；也能排好公众号 / 知乎 / 掘金 / CSDN 的版式，复制即发。</p></div>
 </div></div></section>
 
 <section class="block alt"><div class="wrap"><div class="sec-head"><span class="eyebrow">FREE TIERS</span><h2>三档免费体验</h2><p>暂不收费，填一份 5 题以内问卷即可限时领码；零额外采购，自带模型 Key 即可跑通</p></div><div class="pricing">
 <div class="plan"><h3>FREE_BASE · 本地基础</h3><p class="desc">零配置离线起步</p><div class="price">¥0<small> / 永久免费</small></div><ul>
-<li>Markdown 三栏编辑与本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>基础只读 MCP 检索与 BYOK</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/latest">免费下载使用</a></div>
-<div class="plan featured"><h3>CLAUDE_TRIAL · MCP 全量体验</h3><p class="desc">Claude / WorkBuddy / Cursor 等外部 Agent 接入</p><div class="price">¥0<small> / 限时领码</small></div><ul>
-<li>包含 FREE_BASE 全部能力</li><li>全量 MCP 工具（含写工具与知识库问答）</li><li>外部 AI 接入指引与 PAT 细粒度授权</li><li>自带模型 Key（BYOK，服务端不代付）</li><li>Web Clipper 剪藏与 AI 总结</li></ul><a class="btn primary" href="#community">免费体验 / 限时领码</a></div>
-<div class="plan"><h3>FREE_PRO · 五源同步试用</h3><p class="desc">多端同步与冲突三选一</p><div class="price">¥0<small> / 限时试用</small></div><ul>
-<li>包含 CLAUDE_TRIAL 全部能力</li><li>S3 / GitHub / Gitee / GitLab / WebDAV 五源同步适配器限时试用</li><li>冲突双栏对比三选一，绝不静默覆盖</li><li>云端 MCP SSE 免穿透代理</li><li>设备绑定上限 3 台，可自助解绑</li></ul><a class="btn ghost" href="#community">免费体验 / 限时领码</a></div>
+<li>离线写作、目录与标签、本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>自定义 AI 账号与基础笔记检索</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/latest">免费下载使用</a></div>
+<div class="plan featured"><h3>CLAUDE_TRIAL · 连接外部 AI</h3><p class="desc">让常用 AI 工具直接读写你的笔记</p><div class="price">¥0<small> / 限时领码</small></div><ul>
+<li>包含 FREE_BASE 全部能力</li><li>完整笔记读写与知识库问答能力</li><li>外部 AI 工具授权与接入指引</li><li>接入自己的 AI 账号（费用自理）</li><li>浏览器剪藏与 AI 总结</li></ul><a class="btn primary" href="#community">免费体验 / 限时领码</a></div>
+<div class="plan"><h3>FREE_PRO · 多端同步试用</h3><p class="desc">手机电脑保持同一批笔记</p><div class="price">¥0<small> / 限时试用</small></div><ul>
+<li>包含 CLAUDE_TRIAL 全部能力</li><li>多种云同步方式限时试用（代码仓库 / 网盘 / 对象存储）</li><li>冲突双栏对比三选一，绝不静默覆盖</li><li>多设备远程连接与自动同步</li><li>设备绑定上限 3 台，可自助解绑</li></ul><a class="btn ghost" href="#community">免费体验 / 限时领码</a></div>
 </div>
-<p style="max-width:860px;margin:20px auto 0;text-align:center;font-size:12px;color:var(--ink-3)">领码问卷仅收集邮箱/昵称与使用场景标签；遥测仅上报枚举事件、耗时与错误码，<strong>绝不采集笔记正文、附件内容或 BYOK 明文密钥</strong>。详见 <a href="docs/PRIVACY.html#s-3-脱敏遥测与领码问卷">隐私政策 · 脱敏遥测</a> 与 <a href="docs/PRIVACY.html#s-5-账号注销与彻底删除">注销与撤回入口</a>。</p>
+<p style="max-width:860px;margin:20px auto 0;text-align:center;font-size:12px;color:var(--ink-3)">领码问卷仅收集邮箱/昵称与使用场景标签；遥测仅上报枚举事件、耗时与错误码，<strong>绝不采集笔记正文、附件内容或 AI 密钥</strong>。详见 <a href="docs/PRIVACY.html#s-3-脱敏遥测与领码问卷">隐私政策 · 脱敏遥测</a> 与 <a href="docs/PRIVACY.html#s-5-账号注销与彻底删除">注销与撤回入口</a>。</p>
 </div></section>
 
 <section class="block"><div class="wrap"><div class="sec-head"><span class="eyebrow">FAQ</span><h2>常见问题</h2></div><div class="faq">
-<details open><summary>不联网能用吗？数据存在哪里？</summary><p>能。桌面端默认本地优先，笔记先写在本机；只有主动配置同步源或登录 Cloud 版后才会上传。随时可以「全量导出」带走 Markdown 与附件。</p></details>
-<details><summary>BYOK 和官方托管 AI 有什么区别？</summary><p>BYOK 使用你自己的模型 API Key（AES-GCM 加密落库，仅统计用量不额外拦截额度）；官方托管轨道提供有限免费额度，服务端不代付第三方模型费用，超额可切回 BYOK 或自部署。</p></details>
+<details open><summary>不联网能用吗？数据存在哪里？</summary><p>能。笔记先写在自己的电脑上，离线照常用；只有主动开启云同步后才会另有远端副本。随时可以「一键备份」带走 Markdown 与附件。</p></details>
+<details><summary>用自己的 AI 账号和官方额度有什么区别？</summary><p>接入自己的 AI 账号：在设置里选服务商、粘贴密钥、测试连接即可，密钥加密保存；官方额度：提供有限免费体验，用完可继续用自己的账号。第三方模型费用都由服务商直接结算。</p></details>
 <details><summary>如何免费领取 CLAUDE_TRIAL / FREE_PRO 体验码？</summary><p>在桌面端「设置 → 权益与许可」或下方交流群填写 5 题以内问卷（使用场景、主客户端、批次码等标签），系统按批次幂等下发 <code>FREE-BASE</code> / <code>CLAUDE-TRIAL</code> / <code>FREE-PRO</code> 兑换码；激活后绑定设备指纹（默认上限 3 台），过期自动降级为 <code>FREE_BASE</code>，不收取任何费用。</p></details>
 <details><summary>会收集哪些数据？可以关闭或删除吗？</summary><p>默认仅上报 6 类枚举事件（<code>app_start</code>、<code>license_activated</code>、<code>sync_result</code>、<code>clip_result</code>、<code>publish_result</code>、<code>mcp_call</code>）、耗时与错误码，保留 90 天后自动清理，不含笔记正文、附件与密钥。可在「设置 → 账号与隐私」关闭遥测并一键复制脱敏诊断日志；账号注销入口见 <a href="docs/PRIVACY.html#s-5-账号注销与彻底删除">隐私政策 · 账号注销与彻底删除</a>。</p></details>
 <details><summary>公众号排版能直接发布吗？</summary><p>VaultFlow 生成各平台内联样式 HTML 并保存草稿，粘贴到对应平台后台即可发布；我们不代持平台账号凭据，避免账号安全风险。发布前会跑长度/图片/外链/内容安全检查。</p></details>
 <details><summary>支持哪些内容平台与剪藏来源？</summary><p>排版与草稿覆盖微信公众号、知乎、掘金、CSDN；剪藏插件支持网页文章、微信公众号、X/即刻帖子。</p></details>
 <details><summary>如何满足小程序审核与隐私合规？</summary><p>服务端提供本地敏感词库与微信 msg_sec_check v2 双模式，登录/AI/分享/评论/发布均需同意协议并经内容安全审核；支持密码 + DELETE 二次确认彻底注销账号。</p></details>
-<details><summary>macOS 和 Windows 安装被系统拦截怎么办？</summary><p>当前 CI 已启用 updater 签名；Apple Developer 与 Windows 代码签名证书的配置步骤见 <a href="docs/CODE_SIGNING.html">代码签名指南</a>。配置 Secrets 后重新发版即可消除「未知开发者」提示。</p></details>
+<details><summary>macOS 和 Windows 安装被系统拦截怎么办？</summary><p>在上方下载区点开「系统提示无法打开？点开看放行步骤」，按 Windows 或 macOS 的两步临时放行即可正常安装；接入正式签名后提示会自动消失。</p></details>
 </div></div></section>
 
 <section class="block alt" id="community"><div class="wrap"><div class="community">
-<div><span class="eyebrow">COMMUNITY · 限时领码</span><h3>墨流用户讨论区</h3><p>在讨论区提出使用问题、功能建议、查看版本公告并分享写作经验。分享剪藏/发布工作流、交换 MCP 配置模板、领取 <code>FREE_BASE</code> / <code>CLAUDE_TRIAL</code> / <code>FREE_PRO</code> 免费体验码，并反馈首波使用数据。</p>
+<div><span class="eyebrow">COMMUNITY · 限时领码</span><h3>墨流用户讨论区</h3><p>在讨论区提出使用问题、功能建议、查看版本公告并分享写作经验。交流剪藏与发布工作流、领取 <code>FREE_BASE</code> / <code>CLAUDE_TRIAL</code> / <code>FREE_PRO</code> 免费体验码，并反馈使用感受。</p>
 <div class="cta"><a class="btn primary" href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">进入讨论区 / 领码交流</a><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/issues/new" target="_blank" rel="noopener">提交问题 / 需求 ↗</a><a class="btn ghost" href="docs/PRIVACY.html#s-3-脱敏遥测与领码问卷">遥测与隐私说明</a></div>
 <p style="margin-top:12px;font-size:11px;color:var(--ink-4)">微信群二维码由运营者在 <code>site/assets/community-qr.png</code> 放置后自动展示；未放置时显示此处占位。</p></div>
 <div class="qr-placeholder" id="communityQr"><strong>用户交流群</strong><span>将群二维码放到<br>site/assets/community-qr.png</span></div>
 </div></div></section>
-<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.4.0 · 本地优先，数据归你所有</span><span><a href="docs/PRIVACY.html">隐私政策</a> · <a href="docs/TERMS.html">用户协议</a> · <a href="docs/API.html">API</a> · <a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
-<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}</script>
+<footer><div class="wrap foot-in"><span>VaultFlow · 墨流 v1.4.0 · 离线可用 · 存在本机</span><span><a href="docs/PRIVACY.html">隐私政策</a> · <a href="docs/TERMS.html">用户协议</a> · <a href="docs/DEVELOPER.html">开发者文档</a> · <a href="https://github.com/shmilylyp/VaultFlow/discussions" target="_blank" rel="noopener">讨论区</a> · <a href="https://github.com/shmilylyp/VaultFlow">开源仓库</a></span></div></footer>
+<script>function copyCode(btn){const t=btn.closest('.code-wrap').querySelector('code').innerText;navigator.clipboard.writeText(t).then(()=>{btn.textContent='已复制';setTimeout(()=>btn.textContent='复制',1500)})}(function(){
+var ua=navigator.userAgent||'',plat=navigator.platform||'';
+var win=/Win/i.test(ua)||/Win/i.test(plat);
+var mac=/Mac/i.test(ua)||/Mac/i.test(plat);
+var mobile=/Android|iPhone|iPad|iPod/i.test(ua);
+var t=document.getElementById('autoTitle'),d=document.getElementById('autoDesc'),b=document.getElementById('autoDownloadBtn'),h=document.getElementById('installHelp');
+function set(title,desc,href,label,os){if(!t||!d||!b)return;t.textContent=title;d.textContent=desc;b.href=href;b.textContent=label;if(h){h.hidden=!os;var w=document.getElementById('installHelpWin'),m=document.getElementById('installHelpMac');if(w)w.hidden=os!=='win';if(m)m.hidden=os!=='mac';}}
+if(mobile){set('手机 / 网页版','添加到主屏幕即可随手速记、拍照识图与录音转文字','mobile/','打开网页版','');}
+else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_x64-setup.exe','下载 Windows 安装包','win');}
+else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','https://github.com/shmilylyp/VaultFlow/releases/download/v1.4.0/VaultFlow_1.4.0_aarch64.dmg','下载 macOS 安装包','mac');}
+else {set('选择适合你的版本','当前系统未匹配自动下载，可在下方选择电脑版或网页版','#moreDownloads','查看更多版本','');}
+})();</script>
 </body></html>
