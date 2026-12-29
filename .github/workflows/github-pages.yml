@@ -15,6 +15,20 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'scripts/build-pages-clients.sh'
+      - 'scripts/build-mobile-web.sh'
+      - 'scripts/verify-mobile-web.py'
+      - 'scripts/mobile-entry-e2e.py'
+      - 'scripts/build-standalone-web.sh'
+      - 'deploy/**'
+      - '.github/workflows/github-pages.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'apps/miniprogram/**'
+      - 'scripts/**'
+      - 'deploy/**'
       - '.github/workflows/github-pages.yml'
   workflow_dispatch:
 
@@ -22,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: vaultflow-github-pages
+  group: vaultflow-github-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -38,12 +52,28 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser acceptance dependencies
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+      - name: Build and verify standalone website and mobile web app
+        run: bash scripts/build-standalone-web.sh
+      - name: Upload standalone web deployment bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaultflow-standalone-web
+          path: dist/vaultflow-standalone-web.tar.gz
       - name: Generate website and documentation
-        run: node scripts/build-site.mjs
+        run: VAULTFLOW_SITE_TARGET=pages node scripts/build-site.mjs
       - name: Build installable mobile web app and browser extension
         run: bash scripts/build-pages-clients.sh
       - name: Verify website under repository subpath
-        run: python3 scripts/verify-static-site.py site
+        run: |
+          python3 scripts/verify-static-site.py site
+          python3 scripts/mobile-entry-e2e.py site site/mobile /VaultFlow/ /VaultFlow/mobile/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

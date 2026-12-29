@@ -40,7 +40,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
 
 function goHome(): void {
   const loc = (globalThis as unknown as { location?: { href: string } }).location;
-  if (loc) loc.href = '/';
+  if (loc) loc.href = import.meta.env.BASE_URL.replace(/[^/]+\/$/, '') || '/';
 }
 
 function enterWorkspace(): void {

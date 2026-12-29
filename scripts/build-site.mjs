@@ -13,9 +13,15 @@ const SITE = join(ROOT, 'site');
 const DOCS = join(ROOT, 'docs');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
-const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${VERSION}`;
-const CLOUD_URL = '/app/#/pages/auth/index';
-const APK_URL = `/downloads/VaultFlow_${VERSION}_android.apk`;
+const TARGET = process.env.VAULTFLOW_SITE_TARGET || 'standalone';
+if (!['standalone', 'pages'].includes(TARGET)) throw new Error('未知的官网部署目标：' + TARGET);
+// 桌面端与移动端独立发行，以已公开且验收的安装包版本生成链接。
+const DESKTOP_VERSION = '1.4.0';
+const APK_VERSION = '1.4.1';
+const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${DESKTOP_VERSION}`;
+const CLOUD_URL = TARGET === 'pages' ? '/VaultFlow/mobile/#/pages/auth/index' : '/app/#/pages/auth/index';
+const APK_URL = `https://github.com/shmilylyp/VaultFlow/releases/download/v${APK_VERSION}/VaultFlow_${APK_VERSION}_android.apk`;
+const SERVER_NOTICE = TARGET === 'pages' ? '<p>使用 GitHub Pages 手机版须先连接自己的 HTTPS 墨流服务端，再登录或读取笔记。</p>' : '';
 
 const GROUPS = [
   { title: '快速上手', slugs: ['USER_GUIDE', 'APK_GUIDE', 'SYSTEM_OVERVIEW', 'REMOTE_AND_FEATURES', 'RELEASE_NOTES'] },
@@ -281,7 +287,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <h3>下载到电脑上使用</h3>
 <p>打开就能写，断网也不丢。笔记先存在自己的电脑上，一键备份或按需连接手机同步。</p>
 <ul><li>无需注册，安装即用</li><li>Windows / macOS 安装包，自动识别系统</li><li>完整写作、AI 整理、排版发布能力</li></ul>
-<a class="btn primary" href="#downloads">下载电脑版（v${VERSION}）</a>
+<a class="btn primary" href="#downloads">下载电脑版（v${DESKTOP_VERSION}）</a>
 </div>
 <div class="card choose-card">
 <span class="eyebrow">云端网页版 · 需注册登录</span>
@@ -299,8 +305,8 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <span class="eyebrow">Android · APK 安装包</span>
 <h3>把墨流装到手机里</h3>
 <p>下载后直接安装，打开用邮箱验证码注册登录，笔记与电脑端自动同步；支持随手速记、拍照识图、录音转文字。</p>
-<ul><li>Android 7.0 及以上 · v${VERSION} 自签名正式包</li><li>包名 com.vaultflow.mobile · 图标与电脑版统一</li><li>无需注册任何开发者账号或签名证书</li></ul>
-<a class="btn primary" id="appApkBtn" href="${APK_URL}">下载 Android APK (v${VERSION})</a>
+<ul><li>Android 7.0 及以上 · v${APK_VERSION} 自签名正式包</li><li>包名 com.vaultflow.mobile · 图标与电脑版统一</li><li>无需注册任何开发者账号或签名证书</li></ul>
+<a class="btn primary" id="appApkBtn" href="${APK_URL}">下载 Android APK (v${APK_VERSION})</a>
 <p class="app-meta">若提示「未知来源应用」，允许安装即可 · <a href="docs/APK_GUIDE.html">查看安装与注册教程 →</a></p>
 </div>
 <div class="card app-card">
@@ -309,11 +315,12 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <p>HarmonyOS NEXT（鸿蒙 5+）不支持 APK，iPhone 也不安装 APK；打开云端版后在浏览器菜单选「添加到桌面 / 主屏幕」即可。</p>
 <ul><li>HarmonyOS 4 及以下可直接安装左侧 APK</li><li>邮箱验证码注册登录，笔记保存在云端账号</li><li>无需下载 HAP、无需额外证书</li></ul>
 <a class="btn cloud" href="${CLOUD_URL}">打开云端版 · 注册登录</a>
+${SERVER_NOTICE}
 </div>
 </div></div></section>
 
 <section class="block" id="downloads"><div class="wrap">
-<div class="sec-head"><h2>电脑版下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v${VERSION}）</p></div>
+<div class="sec-head"><h2>电脑版下载与安装</h2><p>自动识别你的设备，点一个按钮即可下载（v${DESKTOP_VERSION}）</p></div>
 <div class="download-primary">
 <div class="card auto-card">
 <h3 id="autoTitle">正在识别你的设备…</h3>
@@ -339,10 +346,10 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 <details class="more-versions" id="moreDownloads">
 <summary>更多版本与校验（其他架构、Android APK、鸿蒙 / 手机版、浏览器扩展、校验信息）</summary>
 <div class="cards download-cards" style="margin-top:16px">
-<div class="card"><h3>Windows 电脑版</h3><p>Intel / AMD 64 位电脑</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe">下载安装包 (.exe)</a></div>
-<div class="card"><h3>macOS · M 系列芯片</h3><p>Apple Silicon Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>macOS · Intel 芯片</h3><p>Intel Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64.dmg">下载安装包 (.dmg)</a></div>
-<div class="card"><h3>Android 手机版 · APK 安装包</h3><p>Android 7.0 及以上直接安装，图标与电脑版统一；首次打开用邮箱验证码注册登录，笔记保存在云端账号，支持拍照识图与录音转文字。无需注册开发者账号。</p><a class="btn primary" href="${APK_URL}">下载 APK (v${VERSION})</a><p><a href="docs/APK_GUIDE.html">查看安装与注册教程 →</a></p></div>
+<div class="card"><h3>Windows 电脑版</h3><p>Intel / AMD 64 位电脑</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${DESKTOP_VERSION}_x64-setup.exe">下载安装包 (.exe)</a></div>
+<div class="card"><h3>macOS · M 系列芯片</h3><p>Apple Silicon Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${DESKTOP_VERSION}_aarch64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>macOS · Intel 芯片</h3><p>Intel Mac</p><a class="btn ghost" href="${RELEASE_ASSETS}/VaultFlow_${DESKTOP_VERSION}_x64.dmg">下载安装包 (.dmg)</a></div>
+<div class="card"><h3>Android 手机版 · APK 安装包</h3><p>Android 7.0 及以上直接安装，图标与电脑版统一；首次打开用邮箱验证码注册登录，笔记保存在云端账号，支持拍照识图与录音转文字。无需注册开发者账号。</p><a class="btn primary" href="${APK_URL}">下载 APK (v${APK_VERSION})</a><p><a href="docs/APK_GUIDE.html">查看安装与注册教程 →</a></p></div>
 <div class="card"><h3>鸿蒙手机 · 可安装网页版</h3><p>HarmonyOS NEXT 不支持 APK，浏览器打开后「添加到桌面」即像 APP 一样全屏启动；HarmonyOS 4 及以下可直接安装上方 Android APK。</p><a class="btn cloud" href="${CLOUD_URL}">打开鸿蒙版 · 注册登录</a><p>步骤：打开页面 → 浏览器菜单「添加到桌面」→ 从桌面图标进入，邮箱验证码登录即可同步笔记。</p></div>
 <div class="card"><h3>iPhone / iPad · 云端网页版</h3><p>注册登录后在 Safari 直接使用，笔记保存在云端账号；Safari 分享 → 添加到主屏幕即可全屏启动。</p><a class="btn cloud" href="${CLOUD_URL}">注册登录 · 打开云端版</a></div>
 <div class="card"><h3>Chrome / Edge 剪藏扩展</h3><p>下载解压后在浏览器扩展管理页启用「开发者模式」，加载已解压目录。</p><a class="btn ghost" href="downloads/VaultFlow_${VERSION}_web-clipper.zip">下载扩展 ZIP</a></div>
@@ -360,7 +367,7 @@ const landing = `<section class="hero"><div class="wrap hero-grid">
 
 <section class="block alt"><div class="wrap"><div class="sec-head"><span class="eyebrow">FREE TIERS</span><h2>三档免费体验</h2><p>暂不收费，填一份 5 题以内问卷即可限时领码；零额外采购，自带模型 Key 即可跑通</p></div><div class="pricing">
 <div class="plan"><h3>FREE_BASE · 本地基础</h3><p class="desc">零配置离线起步</p><div class="price">¥0<small> / 永久免费</small></div><ul>
-<li>离线写作、目录与标签、本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>自定义 AI 账号与基础笔记检索</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/latest">免费下载使用</a></div>
+<li>离线写作、目录与标签、本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>自定义 AI 账号与基础笔记检索</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/tag/v${DESKTOP_VERSION}">免费下载使用</a></div>
 <div class="plan featured"><h3>CLAUDE_TRIAL · 连接外部 AI</h3><p class="desc">让常用 AI 工具直接读写你的笔记</p><div class="price">¥0<small> / 限时领码</small></div><ul>
 <li>包含 FREE_BASE 全部能力</li><li>完整笔记读写与知识库问答能力</li><li>外部 AI 工具授权与接入指引</li><li>接入自己的 AI 账号（费用自理）</li><li>浏览器剪藏与 AI 总结</li></ul><a class="btn primary" href="#community">免费体验 / 限时领码</a></div>
 <div class="plan"><h3>FREE_PRO · 多端同步试用</h3><p class="desc">手机电脑保持同一批笔记</p><div class="price">¥0<small> / 限时试用</small></div><ul>
@@ -491,8 +498,8 @@ function topApp(href,label){if(top){top.href=href;top.textContent=label;}}
 if(harmony){set('鸿蒙手机版 · 添加到桌面','浏览器菜单选「添加到桌面」，即可像 APP 一样全屏使用；HarmonyOS 4 及以下也可安装 APK','${CLOUD_URL}','打开鸿蒙版 · 注册登录','harmony');topApp('${CLOUD_URL}','打开鸿蒙版');}
 else if(android){set('Android 手机版 · APK 安装包','下载 APK 直接安装，首次打开用邮箱验证码注册登录，无需注册开发者账号','${APK_URL}','下载 Android APK (.apk)','android');topApp('${APK_URL}','下载 APK');}
 else if(mobile){set('iPhone / iPad · 云端网页版','邮箱注册登录后在浏览器使用，也可添加到主屏幕','${CLOUD_URL}','注册登录 · 打开云端版','');topApp('${CLOUD_URL}','打开手机版');}
-else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','${RELEASE_ASSETS}/VaultFlow_${VERSION}_x64-setup.exe','下载 Windows 安装包','win');}
-else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','${RELEASE_ASSETS}/VaultFlow_${VERSION}_aarch64.dmg','下载 macOS 安装包','mac');}
+else if(win){set('Windows 电脑版','已识别为 Windows，下载后双击安装即可','${RELEASE_ASSETS}/VaultFlow_${DESKTOP_VERSION}_x64-setup.exe','下载 Windows 安装包','win');}
+else if(mac){set('macOS 电脑版','已识别为 Mac（M 系列默认；Intel 芯片请在「更多版本与校验」选择）','${RELEASE_ASSETS}/VaultFlow_${DESKTOP_VERSION}_aarch64.dmg','下载 macOS 安装包','mac');}
 else {set('选择适合你的版本','当前系统未匹配自动下载，可在下方选择电脑版或网页版','#moreDownloads','查看更多版本','');}
 })();`;
 
