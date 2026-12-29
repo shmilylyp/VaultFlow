@@ -30,6 +30,7 @@ grep -q '/app/assets/' apps/miniprogram/dist/build/h5/index.html || {
   exit 1
 }
 
+python3 scripts/verify-mobile-web.py apps/miniprogram/dist/build/h5 /app/
 echo "[2/4] 启动 VaultFlow 后端与静态站点（仅绑 127.0.0.1）..."
 docker compose -f docker-compose.shared.yml up -d
 

@@ -44,10 +44,11 @@ if [ ! -f apps/miniprogram/dist/build/h5/index.html ] || ! grep -q '/app/assets/
     corepack enable || npm i -g pnpm
   fi
   pnpm install --frozen-lockfile
-  VAULTFLOW_H5_BASE=/app/ pnpm --filter @vaultflow/miniprogram build:h5
+  bash scripts/build-mobile-web.sh standalone
 else
   echo "复用已上传的 /app/ H5 构建产物"
 fi
+python3 scripts/verify-mobile-web.py apps/miniprogram/dist/build/h5 /app/
 if [ ! -f site/index.html ]; then
   echo "缺少 site/index.html：请先在本地执行 node scripts/build-site.mjs 并确保 site/ 一并上传"
   exit 1

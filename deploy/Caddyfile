@@ -12,7 +12,6 @@
 	handle /app/* {
 		uri strip_prefix /app
 		root * /srv/h5
-		try_files {path} /index.html
 		file_server
 	}
 
