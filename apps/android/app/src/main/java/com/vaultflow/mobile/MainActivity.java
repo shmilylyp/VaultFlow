@@ -28,7 +28,9 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String BASE_HOST = "https://vaultflow.shmilylyp.cn/";
-    private static final String START_URL = BASE_HOST + "app/#/pages/auth/index";
+    /** 离线优先：UI 资源打包在 APK assets 内，断网也能打开；登录/同步/AI 等接口仍走云端。 */
+    private static final String START_URL = "file:///android_asset/h5/index.html#/pages/auth/index";
+    private static final String REMOTE_FALLBACK_URL = BASE_HOST + "app/#/pages/auth/index";
     private static final int PERMISSION_REQUEST = 1001;
     private static final int FILE_CHOOSER_REQUEST = 1002;
 
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingPermissionRequest;
     private long lastBackAt = 0L;
+    private boolean usedRemoteFallback = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +65,9 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
+        // 本地 file:// 页面需要跨源访问云端 API（https://vaultflow.shmilylyp.cn），仅此 WebView 内生效
+        // noinspection Deprecated
+        settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setLoadsImagesAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -83,6 +89,9 @@ public class MainActivity extends Activity {
                     } catch (Exception ignored) {
                     }
                     return true;
+                }
+                if ("file".equalsIgnoreCase(scheme)) {
+                    return false;
                 }
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
                     if (BASE_HOST.equals(uri.getScheme() + "://" + uri.getHost() + "/")) {
@@ -158,6 +167,16 @@ public class MainActivity extends Activity {
     }
 
     private void showError() {
+        // 本地资源异常时自动回退线上 H5（每轮仅尝试一次，避免死循环）
+        String url = webView.getUrl();
+        if (!usedRemoteFallback && url != null && url.startsWith("file:")) {
+            usedRemoteFallback = true;
+            progress.setVisibility(View.VISIBLE);
+            webView.setVisibility(View.VISIBLE);
+            errorView.setVisibility(View.GONE);
+            webView.loadUrl(REMOTE_FALLBACK_URL);
+            return;
+        }
         progress.setVisibility(View.GONE);
         webView.setVisibility(View.GONE);
         errorView.setVisibility(View.VISIBLE);

@@ -99,7 +99,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.4.1
-          files: dist/VaultFlow_1.4.1_android.apk
+          files: |
+            dist/VaultFlow_1.4.1_android.apk
+            dist/VaultFlow_1.4.1_android.apk.sha256
+          overwrite_files: true
           fail_on_unmatched_files: true
 
       - name: Export failure log
