@@ -24,4 +24,13 @@ binary=$(dpkg -L "$package" | grep -E '^/usr/bin/[^/]+$' | head -1)
 test -x "$binary"
 dbus-run-session -- xvfb-run -a --server-args='-screen 0 1280x900x24' bash scripts/linux-desktop-smoke.sh "$binary" candidate/deb-startup.png
 chmod +x "candidate/VaultFlow_${version}_${ARCH}.AppImage"
-APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a --server-args='-screen 0 1280x900x24' bash scripts/linux-desktop-smoke.sh "$(realpath "candidate/VaultFlow_${version}_${ARCH}.AppImage")" candidate/appimage-startup.png
+# CI 无 FUSE 时 AppImage 运行时会无输出退出，先解包再以 AppRun 做 GUI 冒烟（payload 与 deb 相同）。
+extract_dir=$(mktemp -d)
+(
+  cd "$extract_dir"
+  APPIMAGE_EXTRACT_AND_RUN=1 "$(realpath "candidate/VaultFlow_${version}_${ARCH}.AppImage")" --appimage-extract >/dev/null
+)
+apprun="$extract_dir/squashfs-root/AppRun"
+test -x "$apprun"
+APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a --server-args='-screen 0 1280x900x24' bash scripts/linux-desktop-smoke.sh "$apprun" candidate/appimage-startup.png
+rm -rf "$extract_dir"
