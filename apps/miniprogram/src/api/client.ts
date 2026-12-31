@@ -33,6 +33,10 @@ function resolveBaseUrl(): string {
     }
   } catch { /* 隐私模式忽略 */ }
   if (requiresExplicitServer) return '';
+  // APK 离线包以 file:// 加载，同源不可用：默认连接官方云端，仍可用 ?api= 或应用内配置覆盖
+  if (typeof location !== 'undefined' && location.protocol === 'file:') {
+    return 'https://vaultflow.shmilylyp.cn';
+  }
   return HOST && HOST !== 'localhost' && HOST !== '127.0.0.1' ? '' : 'http://localhost:8090';
 }
 const BASE_URL = resolveBaseUrl();
