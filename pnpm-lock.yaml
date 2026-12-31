@@ -76,6 +76,9 @@ importers:
       '@dcloudio/uni-app':
         specifier: 3.0.0-5030920261208003
         version: 3.0.0-5030920261208003(@dcloudio/types@3.4.31)(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))
+      '@dcloudio/uni-app-harmony':
+        specifier: 3.0.0-5030920261208003
+        version: 3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))
       '@dcloudio/uni-app-plus':
         specifier: 3.0.0-5030920261208003
         version: 3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))
@@ -672,6 +675,9 @@ packages:
 
   '@dcloudio/types@3.4.31':
     resolution: {integrity: sha512-YAqOfJpcAwMs4Fagv2oP+iRHSCJOJoN8JUYyoRD6gwfANhsI9QaYj4/j22FzSopfHkqjX50B7YkG/VRAyz9OnA==}
+
+  '@dcloudio/uni-app-harmony@3.0.0-5030920261208003':
+    resolution: {integrity: sha512-PMvVbmxBDM422EsXNRziO+WL9igaMyCOJ/Y1+/Sh6M8bwhxOTiDQnQa9GqPtyotlrS4pIv+yAk5A6ACFU8qy3A==}
 
   '@dcloudio/uni-app-plus@3.0.0-5030920261208003':
     resolution: {integrity: sha512-cTwsYvF7vmHh9Okm6bdh4XHWsLY4zJRwj3jfzKqzuIOxyz7vP0Ry2h78x81u5bj8v+Ew8QCrRMAlM8+p8R4IJQ==}
@@ -3199,7 +3205,7 @@ snapshots:
       '@babel/traverse': 7.29.20
       '@babel/types': 7.29.20
       convert-source-map: 2.0.0
-      debug: 4.3.7
+      debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
       semver: 6.3.2
@@ -3884,7 +3890,7 @@ snapshots:
       '@babel/parser': 7.29.20
       '@babel/template': 7.29.17
       '@babel/types': 7.29.20
-      debug: 4.3.7
+      debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
@@ -3900,6 +3906,24 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.20
 
   '@dcloudio/types@3.4.31': {}
+
+  '@dcloudio/uni-app-harmony@3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))':
+    dependencies:
+      '@dcloudio/uni-app-uts': 3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vue@3.5.47(typescript@5.9.3))
+      '@dcloudio/uni-app-vite': 3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))
+      debug: 4.3.7
+      fs-extra: 10.1.0
+      licia: 1.41.1
+      postcss-selector-parser: 6.1.2
+    transitivePeerDependencies:
+      - '@nuxt/kit'
+      - '@vueuse/core'
+      - postcss
+      - rollup
+      - supports-color
+      - ts-node
+      - vite
+      - vue
 
   '@dcloudio/uni-app-plus@3.0.0-5030920261208003(postcss@8.5.35)(rollup@4.71.1)(vite@5.4.21(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript@5.9.3))':
     dependencies:
