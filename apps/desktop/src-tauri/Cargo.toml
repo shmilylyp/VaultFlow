@@ -1,6 +1,6 @@
 [package]
 name = "notes-workbench"
-version = "1.4.1"
+version = "1.4.2"
 description = "VaultFlow - Local-First Notes Workbench"
 edition = "2021"
 

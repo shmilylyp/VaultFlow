@@ -14,7 +14,8 @@ for _ in $(seq 1 30); do
   if [ -n "$window" ]; then
     import -window "$window" "$screenshot"
     ocr=$(tesseract "$screenshot" stdout -l eng 2>/dev/null || true)
-    if printf '%s' "$ocr" | grep -iEq 'VaultFlow|FIRST RUN|NEW NOTE|NOTES|VAULT'; then
+    ocr_cn=$(tesseract "$screenshot" stdout -l chi_sim 2>/dev/null || true)
+    if printf '%s %s' "$ocr" "$ocr_cn" | grep -iEq 'VaultFlow|FIRST RUN|NEW NOTE|NOTES|VAULT|墨流|笔记|未命名'; then
       echo "已验证 Linux 冷启动工作台页面：$binary"
       exit 0
     fi

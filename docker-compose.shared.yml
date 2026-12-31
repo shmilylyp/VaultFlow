@@ -69,7 +69,7 @@ services:
       WEBDAV_PASSWORD: "${VF_WEBDAV_PASSWORD:-}"
       JAVA_OPTS: "-Xms256m -Xmx512m"
     volumes:
-      - ./apps/server/target/vaultflow-server-1.4.1.jar:/app/app.jar:ro
+      - ./apps/server/target/vaultflow-server-1.4.2.jar:/app/app.jar:ro
       - vaultflow-data:/data/vaultflow
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:8090/api/sync/status || exit 1"]
