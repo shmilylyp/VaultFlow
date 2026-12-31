@@ -16,11 +16,12 @@ const DISCUSSIONS_URL = 'https://github.com/shmilylyp/VaultFlow/discussions';
 const TARGET = process.env.VAULTFLOW_SITE_TARGET || 'standalone';
 if (!['standalone', 'pages'].includes(TARGET)) throw new Error('未知的官网部署目标：' + TARGET);
 // 桌面端与移动端独立发行，以已公开且验收的安装包版本生成链接。
-const DESKTOP_VERSION = '1.4.0';
+const DESKTOP_VERSION = '1.4.2';
 const APK_VERSION = '1.4.1';
-const RELEASE_ASSETS = `https://github.com/shmilylyp/VaultFlow/releases/download/v${DESKTOP_VERSION}`;
+// 私有仓库的 GitHub Release 资产匿名不可下载，官网下载统一走自有服务器的更新源/下载区。
+const RELEASE_ASSETS = `https://vaultflow.shmilylyp.cn/updates/v${DESKTOP_VERSION}`;
 const CLOUD_URL = TARGET === 'pages' ? '/VaultFlow/mobile/#/pages/auth/index' : '/app/#/pages/auth/index';
-const APK_URL = `https://github.com/shmilylyp/VaultFlow/releases/download/v${APK_VERSION}/VaultFlow_${APK_VERSION}_android.apk`;
+const APK_URL = `https://vaultflow.shmilylyp.cn/downloads/VaultFlow_${APK_VERSION}_android.apk`;
 const SERVER_NOTICE = TARGET === 'pages' ? '<p>使用 GitHub Pages 手机版须先连接自己的 HTTPS 墨流服务端，再登录或读取笔记。</p>' : '';
 
 const GROUPS = [
@@ -367,7 +368,7 @@ ${SERVER_NOTICE}
 
 <section class="block alt"><div class="wrap"><div class="sec-head"><span class="eyebrow">FREE TIERS</span><h2>三档免费体验</h2><p>暂不收费，填一份 5 题以内问卷即可限时领码；零额外采购，自带模型 Key 即可跑通</p></div><div class="pricing">
 <div class="plan"><h3>FREE_BASE · 本地基础</h3><p class="desc">零配置离线起步</p><div class="price">¥0<small> / 永久免费</small></div><ul>
-<li>离线写作、目录与标签、本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>自定义 AI 账号与基础笔记检索</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="https://github.com/shmilylyp/VaultFlow/releases/tag/v${DESKTOP_VERSION}">免费下载使用</a></div>
+<li>离线写作、目录与标签、本地文件</li><li>Obsidian / flomo 导入与全量导出</li><li>多平台排版预览与复制</li><li>自定义 AI 账号与基础笔记检索</li><li>桌面端一键更新</li></ul><a class="btn ghost" href="#downloads">免费下载使用</a></div>
 <div class="plan featured"><h3>CLAUDE_TRIAL · 连接外部 AI</h3><p class="desc">让常用 AI 工具直接读写你的笔记</p><div class="price">¥0<small> / 限时领码</small></div><ul>
 <li>包含 FREE_BASE 全部能力</li><li>完整笔记读写与知识库问答能力</li><li>外部 AI 工具授权与接入指引</li><li>接入自己的 AI 账号（费用自理）</li><li>浏览器剪藏与 AI 总结</li></ul><a class="btn primary" href="#community">免费体验 / 限时领码</a></div>
 <div class="plan"><h3>FREE_PRO · 多端同步试用</h3><p class="desc">手机电脑保持同一批笔记</p><div class="price">¥0<small> / 限时试用</small></div><ul>
