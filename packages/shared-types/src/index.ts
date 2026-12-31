@@ -354,6 +354,25 @@ export interface LoginResponse {
   user: User;
 }
 
+/** 配对码生成响应（桌面端，需 JWT） */
+export interface PairingCodeResp {
+  code: string;
+  expiresAt: number;
+  ttlMinutes: number;
+}
+
+/** 配对码领取响应（手机端，免登录） */
+export interface PairingClaimResp {
+  pairingToken: string;
+  serverUrl: string;
+  expiresInMinutes: number;
+}
+
+/** 配对状态响应（桌面端轮询） */
+export interface PairingStatusResp {
+  claimed: boolean;
+}
+
 /** 当前登录用户个人信息视图 */
 export interface UserProfile {
   id: string;

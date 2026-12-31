@@ -126,6 +126,6 @@ async function restoreSession(): Promise<void> {
 export function useSessionStore() {
   return {
     token, account, username, password, verificationCode, busy, error, loggedIn,
-    login, register, sendVerificationCode, logout, restoreSession,
+    login, register, sendVerificationCode, logout, restoreSession, applySession,
   };
 }

@@ -43,6 +43,9 @@ import type {
   TelemetryBatchReq,
   TelemetryBatchResp,
   LoginResponse,
+  PairingClaimResp,
+  PairingCodeResp,
+  PairingStatusResp,
   LocalFileConfig,
   LocalFileExportResult,
   LocalFileRevealResult,
@@ -205,6 +208,28 @@ export class ApiClient {
   /** 修改昵称与/或密码，成功后返回新 JWT。 */
   updateProfile(data: ProfileUpdateRequest): Promise<LoginResponse> {
     return this.request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  // ---- 多端配对（第 17 周） ----
+
+  /** 桌面端生成配对码（需 JWT）；每账号同时只有一个有效码。 */
+  createPairingCode(): Promise<PairingCodeResp> {
+    return this.request('/api/pairing/code', { method: 'POST', body: '{}' });
+  }
+
+  /** 桌面端轮询手机是否已领取配对码（需 JWT）。 */
+  pairingStatus(code: string): Promise<PairingStatusResp> {
+    return this.request(`/api/pairing/status?code=${encodeURIComponent(code)}`);
+  }
+
+  /** 手机端凭配对码领取一次性配对令牌（免登录）。 */
+  claimPairing(code: string): Promise<PairingClaimResp> {
+    return this.request('/api/pairing/claim', { method: 'POST', body: JSON.stringify({ code }) });
+  }
+
+  /** 手机端用一次性配对令牌换取正式 JWT，等同登录；令牌用后即焚。 */
+  exchangePairing(pairingToken: string): Promise<LoginResponse> {
+    return this.request('/api/pairing/exchange', { method: 'POST', body: JSON.stringify({ pairingToken }) });
   }
 
   // ---- 本地文件与打开所在目录 ----

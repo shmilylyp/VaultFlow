@@ -193,4 +193,9 @@ public class AuthService {
     public User currentUser(String userId) {
         return userMapper.selectById(userId);
     }
+
+    /** 配对令牌换正式登录响应（等同登录，供 PairingController 调用）。 */
+    public AuthDto.LoginResp issueLoginResp(User user) {
+        return buildLoginResp(user);
+    }
 }

@@ -71,6 +71,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/share/view/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/share/*/comments").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/share/*/comments").permitAll()
+                        // 第 17 周：手机端凭配对码领取令牌并用令牌登录，免 JWT 访问（短码本身即凭据）
+                        .requestMatchers(HttpMethod.POST, "/api/pairing/claim", "/api/pairing/exchange").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, authException) -> {

@@ -1,30 +1,55 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
+import { api } from '../../api/client';
+import { useSessionStore } from '../../stores/session';
 
-/** 多端配对骨架：扫码或输入电脑端 6 位配对码，仅存本机、不含密钥 */
-const PAIR_KEY = 'vaultflow.pairing.code.v1';
+/**
+ * 多端配对（第 17 周，真实服务）：输入或扫码电脑端 6 位配对码，
+ * 领取一次性令牌后免验证码登录同一账号，并自动跳回笔记页。
+ */
+const session = useSessionStore();
 const code = ref('');
 const notice = ref('');
+const busy = ref(false);
+const done = ref(false);
 
-const saved = computed(() => {
-  try {
-    const raw = localStorage.getItem(PAIR_KEY);
-    return raw ? (JSON.parse(raw) as { code: string; expiresAt: number }) : null;
-  } catch { return null; }
+/** 桌面端二维码直接带 ?code= 进入，自动完成配对。 */
+onLoad((options) => {
+  const fromQr = (options && typeof options.code === 'string' ? options.code : '').toUpperCase();
+  if (/^[A-Z0-9]{6}$/.test(fromQr)) {
+    code.value = fromQr;
+    void pair();
+  }
 });
 
-function submitCode(value: string): void {
+function validate(value: string): string | null {
   const v = value.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(v)) {
-    notice.value = '请输入 6 位配对码（字母或数字），可在电脑端「设置 → 连接手机」生成';
-    return;
+    return '请输入 6 位配对码（字母或数字），可在电脑端「设置 → 连接手机」生成';
   }
+  return null;
+}
+
+async function pair(): Promise<void> {
+  const error = validate(code.value);
+  if (error) { notice.value = error; return; }
+  const normalized = code.value.trim().toUpperCase();
+  busy.value = true;
+  notice.value = '';
   try {
-    localStorage.setItem(PAIR_KEY, JSON.stringify({ code: v, expiresAt: Date.now() + 10 * 60 * 1000 }));
-    code.value = v;
-    notice.value = '配对码已填入；正式配对服务上线后将自动关联这台设备';
-  } catch {
-    notice.value = '本机存储不可用，请重试';
+    const claim = await api.claimPairing(normalized);
+    const login = await api.exchangePairing(claim.pairingToken);
+    session.applySession(login, login.user?.email || login.user?.username || '');
+    done.value = true;
+    notice.value = `配对成功！已登录 ${login.user?.email || '当前账号'}，正在进入笔记…`;
+    setTimeout(() => {
+      uni.reLaunch({ url: '/pages/notes/index' });
+    }, 1200);
+  } catch (e) {
+    notice.value = `配对失败：${e instanceof Error ? e.message : String(e)}`;
+  } finally {
+    busy.value = false;
   }
 }
 
@@ -35,7 +60,14 @@ function scanCode(): void {
   }).scanCode;
   if (!scanApi) { notice.value = '请手动输入电脑端 6 位配对码'; return; }
   scanApi({
-    success: (res: { result?: string }) => submitCode((res.result || '').slice(0, 6)),
+    success: (res: { result?: string }) => {
+      const raw = res.result || '';
+      // 二维码内容是配对页链接，从中截取 6 位码；纯码也可直接使用
+      const matched = raw.match(/code=([A-Za-z0-9]{6})/);
+      const value = (matched ? matched[1] : raw).slice(0, 6).toUpperCase();
+      if (/^[A-Z0-9]{6}$/.test(value)) { code.value = value; void pair(); }
+      else notice.value = '二维码不是 VaultFlow 配对码，请手动输入';
+    },
     fail: () => { notice.value = '未识别到二维码，也可手动输入 6 位配对码'; },
   });
   return;
@@ -55,7 +87,11 @@ function scanCode(): void {
     try {
       const detector = new Detector({ formats: ['qr_code'] });
       const results = await detector.detect(file);
-      submitCode((results[0]?.rawValue || '').slice(0, 6));
+      const raw = results[0]?.rawValue || '';
+      const matched = raw.match(/code=([A-Za-z0-9]{6})/);
+      const value = (matched ? matched[1] : raw).slice(0, 6).toUpperCase();
+      if (/^[A-Z0-9]{6}$/.test(value)) { code.value = value; void pair(); }
+      else notice.value = '二维码不是 VaultFlow 配对码，请手动输入';
     } catch {
       notice.value = '未识别到二维码，请手动输入 6 位配对码';
     }
@@ -72,21 +108,17 @@ function scanCode(): void {
   <view class="page">
     <view class="card">
       <text class="title">连接电脑</text>
-      <text class="desc">在电脑端「设置 → 连接手机」生成一次性配对码，扫码或输入即可关联，无需填写服务地址与令牌。</text>
+      <text class="desc">在电脑端「设置 → 连接手机」生成一次性配对码，扫码或输入即可登录同一账号，无需邮箱验证码。</text>
 
-      <button class="primary" @click="scanCode">扫码填入</button>
+      <button class="primary" :disabled="busy" @click="scanCode">扫码填入</button>
 
       <view class="field">
         <text class="label">手动输入 6 位配对码</text>
-        <input v-model="code" class="input" maxlength="6" placeholder="如 A7K2M9" />
-        <button class="ghost" @click="submitCode(code)">填入并校验</button>
+        <input v-model="code" class="input" maxlength="6" placeholder="如 A7K2M9" :disabled="busy || done" @confirm="pair" />
+        <button class="ghost" :disabled="busy || done" @click="pair">{{ done ? '配对完成' : busy ? '配对中…' : '配对并登录' }}</button>
       </view>
 
-      <text v-if="notice" class="notice">{{ notice }}</text>
-      <view v-if="saved && !notice" class="saved">
-        <text>已保存配对码：{{ saved.code }}</text>
-        <text class="hint">配对码仅用于设备关联，不包含笔记正文或 AI 密钥。</text>
-      </view>
+      <text v-if="notice" class="notice" :class="{ ok: done }">{{ notice }}</text>
     </view>
   </view>
 </template>
@@ -107,6 +139,5 @@ function scanCode(): void {
   border: 1px solid var(--vf-line); border-radius: 10px; font-size: 15px; letter-spacing: 4px;
 }
 .notice { font-size: 12px; line-height: 1.6; color: var(--vf-primary-deep); }
-.saved { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--vf-primary-deep); }
-.hint { font-size: 11px; color: var(--vf-muted); }
+.notice.ok { color: var(--vf-leaf, #4b9d72); font-weight: 600; }
 </style>

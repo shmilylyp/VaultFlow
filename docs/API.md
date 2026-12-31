@@ -16,6 +16,10 @@
 | GET | `/api/version` | 公开；返回 `{version, releaseUrl, notes}` |
 | POST | `/api/auth/register` | 公开；注册 |
 | POST | `/api/auth/login` | 公开；返回 JWT 与用户信息 |
+| POST | `/api/pairing/code` | 需 JWT；桌面端生成 6 位配对码（10 分钟有效，单账号单码） |
+| GET | `/api/pairing/status?code=` | 需 JWT；桌面端轮询配对码是否已被手机领取 |
+| POST | `/api/pairing/claim` | 公开；手机端凭码领取一次性配对令牌（15 分钟，单码限 5 次尝试） |
+| POST | `/api/pairing/exchange` | 公开；用一次性令牌换取正式 JWT，等同登录，令牌用后即焚 |
 
 ## 3. 笔记与同步
 

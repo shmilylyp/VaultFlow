@@ -1,15 +1,29 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
+import QRCode from 'qrcode';
+import { ApiClient } from '@vaultflow/api-sdk';
 import { getApiBaseUrl } from '../apiBase';
 
-/** 多端配对向导骨架：桌面生成短码，移动端扫码/手输填入；不改动同步协议与凭据存储 */
+/**
+ * 多端配对（第 17 周，真实服务）：桌面端登录后向服务端登记 6 位短码，
+ * 二维码内容为手机配对页链接（扫码直达）；每 3 秒轮询领取状态，手机完成即提示。
+ */
 const emit = defineEmits<{ notify: [message: string] }>();
 
-const PAIR_KEY = 'vaultflow.pairing.code.v1';
+const TOKEN_KEY = 'workbench.token.v1';
+const POLL_INTERVAL = 3000;
+
+const pairingApi = new ApiClient({
+  baseUrl: () => getApiBaseUrl(),
+  getToken: () => localStorage.getItem(TOKEN_KEY),
+});
+
 const code = ref('');
 const expiresAt = ref<number>(0);
+const claimed = ref(false);
 const copied = ref(false);
-const manualInput = ref('');
+const busy = ref(false);
+const qrDataUrl = ref('');
 
 const safeHost = computed(() => {
   try {
@@ -18,49 +32,70 @@ const safeHost = computed(() => {
   } catch { return '本机服务'; }
 });
 const remaining = computed(() => Math.max(0, Math.ceil((expiresAt.value - Date.now()) / 60000)));
-const valid = computed(() => Boolean(code.value) && remaining.value > 0);
+const valid = computed(() => Boolean(code.value) && remaining.value > 0 && !claimed.value);
 
-// 由配对码派生的确定性点阵，仅作扫码区占位；正式二维码在配对服务上线后替换
-const codeMatrix = computed(() => {
-  let seed = 2166136261;
-  for (const ch of code.value || 'VAULTFLOW') seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
-  const cells: { x: number; y: number }[] = [];
-  for (let y = 0; y < 13; y += 1) {
-    for (let x = 0; x < 13; x += 1) {
-      const corner = (x < 3 && y < 3) || (x > 9 && y < 3) || (x < 3 && y > 9);
-      const bit = ((seed >>> ((x * 7 + y * 13) % 30)) & 1) === 1;
-      if (corner || bit) cells.push({ x, y });
-    }
-  }
-  return cells;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+/** 手机配对页地址：官方 / 自托管部署均由静态服务在 /app/ 提供 H5。 */
+const pairUrl = computed(() => {
+  try {
+    const url = new URL(getApiBaseUrl());
+    return `${url.protocol}//${url.host}/app/#/pages/pair/index?code=${code.value}`;
+  } catch { return ''; }
 });
 
-function generate(): void {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = new Uint8Array(6);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-  code.value = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
-  expiresAt.value = Date.now() + 10 * 60 * 1000;
-  copied.value = false;
-  try { localStorage.setItem(PAIR_KEY, JSON.stringify({ code: code.value, expiresAt: expiresAt.value })); } catch { /* 忽略 */ }
-  emit('notify', '配对码已生成，10 分钟内有效');
+async function generate(): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    const data = await pairingApi.createPairingCode();
+    code.value = data.code;
+    expiresAt.value = data.expiresAt;
+    claimed.value = false;
+    copied.value = false;
+    qrDataUrl.value = await QRCode.toDataURL(pairUrl.value, {
+      width: 148, margin: 1, color: { dark: '#1e3a46', light: '#f1f9fd' },
+    });
+    localStorage.setItem('vaultflow.pairing.code.v1', JSON.stringify({ code: code.value, expiresAt: expiresAt.value }));
+    emit('notify', '配对码已生成，10 分钟内有效；手机扫码或输入即可登录同一账号');
+    startPolling();
+  } catch (e) {
+    const message = e instanceof Error ? e.message : '生成配对码失败';
+    emit('notify', message.includes('401') || message.includes('登录') ? '请先登录，再使用「连接手机」' : message);
+  } finally {
+    busy.value = false;
+  }
 }
 
+function startPolling(): void {
+  stopPolling();
+  pollTimer = setInterval(async () => {
+    if (!code.value) { stopPolling(); return; }
+    if (Date.now() > expiresAt.value) { stopPolling(); return; }
+    try {
+      const data = await pairingApi.pairingStatus(code.value);
+      if (data.claimed) {
+        claimed.value = true;
+        stopPolling();
+        emit('notify', '手机已连接！同一账号已在手机端登录');
+      }
+    } catch { /* 轮询失败静默，下轮重试 */ }
+  }, POLL_INTERVAL);
+}
+
+function stopPolling(): void {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+onBeforeUnmount(stopPolling);
+
 async function copyCode(): Promise<void> {
-  if (!valid.value) return;
+  if (!code.value) return;
   try {
     await navigator.clipboard.writeText(code.value);
     copied.value = true;
     emit('notify', '配对码已复制，在手机端「连接电脑」粘贴即可');
   } catch { emit('notify', '复制失败，请手动记下配对码'); }
-}
-
-function confirmManual(): void {
-  const value = manualInput.value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(value)) { emit('notify', '请输入 6 位配对码'); return; }
-  emit('notify', '已填入配对码；配对服务上线后即可自动完成设备连接');
-  manualInput.value = '';
 }
 </script>
 
@@ -69,7 +104,7 @@ function confirmManual(): void {
     <div class="pane-head">
       <div>
         <h3>连接手机与电脑</h3>
-        <p>在电脑上生成一次性配对码，手机扫码或输入配对码即可关联，无需手动填写服务地址与令牌。</p>
+        <p>在电脑上生成一次性配对码，手机扫码或输入配对码即可登录同一账号，无需邮箱验证码。</p>
       </div>
       <span class="pane-badge">配对向导</span>
     </div>
@@ -79,11 +114,14 @@ function confirmManual(): void {
         <span class="pair-step">STEP 01</span>
         <h4>电脑端生成配对码</h4>
         <p class="pair-hint">当前服务：{{ safeHost }}（凭据已隐藏）</p>
-        <div v-if="valid" class="pair-qr" aria-label="配对二维码占位">
-          <svg viewBox="0 0 130 130" width="130" height="130" aria-hidden="true">
-            <rect width="130" height="130" rx="10" style="fill: var(--sky-1)" />
-            <rect v-for="c in codeMatrix" :key="`${c.x}-${c.y}`" :x="6 + c.x * 9" :y="6 + c.y * 9" width="7" height="7" rx="1.4" style="fill: var(--sea)" />
+        <div v-if="valid && qrDataUrl" class="pair-qr">
+          <img :src="qrDataUrl" alt="手机配对二维码" width="132" height="132" />
+        </div>
+        <div v-else-if="claimed" class="pair-qr done">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5" />
           </svg>
+          <span>手机已连接</span>
         </div>
         <div v-else class="pair-qr empty">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -91,24 +129,26 @@ function confirmManual(): void {
           </svg>
           <span>尚未生成配对码</span>
         </div>
-        <div class="pair-code" :class="{ placeholder: !valid }">{{ valid ? code : '—— —— ——' }}</div>
-        <p v-if="valid" class="pair-hint pair-expire">{{ remaining }} 分钟后失效 · 手机端「连接电脑」扫码或输入</p>
+        <div class="pair-code" :class="{ placeholder: !valid, done: claimed }">
+          {{ claimed ? '已连接' : valid ? code : '—— —— ——' }}
+        </div>
+        <p v-if="valid" class="pair-hint pair-expire">{{ remaining }} 分钟后失效 · 手机扫码或输入即登录同一账号</p>
         <div class="s-actions">
-          <button class="s-primary" @click="generate">{{ valid ? '重新生成' : '生成配对码' }}</button>
-          <button class="s-secondary" :disabled="!valid" @click="copyCode">{{ copied ? '已复制' : '复制配对码' }}</button>
+          <button class="s-primary" :disabled="busy" @click="generate">{{ valid ? '重新生成' : '生成配对码' }}</button>
+          <button class="s-secondary" :disabled="!valid || claimed" @click="copyCode">{{ copied ? '已复制' : '复制配对码' }}</button>
         </div>
       </section>
 
       <section class="pair-card">
         <span class="pair-step">STEP 02</span>
-        <h4>手机端填入配对码</h4>
-        <p class="pair-hint">打开手机端「连接电脑」，扫上方二维码或直接输入 6 位配对码。</p>
-        <label class="s-field">
-          <span>手动输入配对码</span>
-          <input v-model="manualInput" maxlength="6" placeholder="如 A7K2M9" @keyup.enter="confirmManual" />
-        </label>
-        <div class="s-actions"><button class="s-primary" @click="confirmManual">填入并校验</button></div>
-        <p class="pair-hint small">配对码仅用于建立设备关联，不包含笔记正文或 AI 密钥；当前为交互骨架，正式配对服务上线后自动完成绑定。</p>
+        <h4>手机端完成配对</h4>
+        <p class="pair-hint">打开手机端「连接电脑」，扫描左侧二维码或直接输入 6 位配对码：</p>
+        <ol class="pair-list">
+          <li>用手机相机或扫码 App 扫码，会直接打开手机配对页并自动填入配对码；</li>
+          <li>也可以在手机端手动输入左侧 6 位配对码；</li>
+          <li>手机确认后自动以当前账号登录，本面板会实时显示「手机已连接」。</li>
+        </ol>
+        <p class="pair-hint small">配对码一次性且 10 分钟失效，只用于建立账号关联，不包含笔记正文或 AI 密钥；服务端最多允许 5 次领取尝试。</p>
       </section>
     </div>
   </div>
@@ -132,14 +172,19 @@ function confirmManual(): void {
 .pair-hint.pair-expire { text-align: center; margin: 10px 0 0; color: var(--leaf-deep); }
 .pair-qr {
   display: grid; place-items: center; width: 152px; height: 152px; margin: 4px auto 12px;
-  border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--sheet-soft);
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--sheet-soft);
 }
-.pair-qr.empty { gap: 8px; align-content: center; color: var(--ink-4); font-size: 11.5px; }
+.pair-qr img { display: block; border-radius: 8px; }
+.pair-qr.empty { gap: 8px; align-content: center; color: var(--ink-4); font-size: 11.5px; border-style: dashed; }
+.pair-qr.done { gap: 8px; align-content: center; color: var(--leaf-deep); font-size: 12px; font-weight: 600; }
 .pair-code {
   align-self: center; padding: 7px 16px; border: 1px solid #cbe6eb; border-radius: 9px;
   background: var(--sea-soft); font-family: var(--font-mono); font-size: 20px; font-weight: 600;
   letter-spacing: 5px; color: var(--sea-deep);
 }
 .pair-code.placeholder { border-color: var(--line); background: var(--sky-2); color: var(--ink-4); }
+.pair-code.done { border-color: #bfdccd; background: #eaf6ef; color: var(--leaf-deep); letter-spacing: 2px; }
+.pair-list { margin: 0 0 6px; padding-left: 18px; font-size: 11.5px; color: var(--ink-2); line-height: 1.9; }
 .pair-card > .s-actions { margin-top: auto; }
+.s-actions button:disabled { opacity: .55; cursor: not-allowed; }
 </style>
