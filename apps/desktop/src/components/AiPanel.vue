@@ -17,6 +17,13 @@ const quotaApi = new ApiClient({
   getToken: () => localStorage.getItem('workbench.token.v1'),
 });
 
+/** 引导横幅：未登录或未配置任何 AI 账号时，明确告诉用户下一步怎么做 */
+const authed = ref(true);
+const needsSetup = computed(() => !authed.value || providers.value.length === 0);
+const setupText = computed(() => !authed.value
+  ? '未登录：登录后可使用云端 AI 与计费额度，也可配置自己的 AI Key 本地直连。'
+  : '尚未配置 AI 账号：在「自定义 AI 账号」里按引导接入自己的 Key 即可开始对话。');
+
 const props = defineProps<{
   noteContent: string;
   noteId: string;
@@ -60,7 +67,10 @@ const agentDraft = ref<AgentConfig>({
 });
 const billingModes: Array<'AUTO' | 'BYOK' | 'HOSTED'> = ['AUTO', 'BYOK', 'HOSTED'];
 
-onMounted(() => { void loadProviders(); });
+onMounted(() => {
+  authed.value = Boolean(localStorage.getItem('workbench.token.v1'));
+  void loadProviders();
+});
 
 function openAgent(): void {
   mode.value = 'agent';
@@ -120,6 +130,10 @@ async function switchByok(): Promise<void> {
         <option value="">默认模型</option>
         <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.modelName }}</option>
       </select>
+    </div>
+    <div v-if="needsSetup" class="ai-setup">
+      <span class="ai-setup-text">{{ setupText }}</span>
+      <button class="ai-setup-btn" @click="emit('open-settings', 'ai')">去配置</button>
     </div>
 
     <div class="mode-row">
@@ -285,6 +299,10 @@ async function switchByok(): Promise<void> {
 <style scoped>
 .ai-panel { width: 300px; min-width: 300px; display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--line); background: linear-gradient(180deg, var(--sky-2), var(--sheet-soft)); padding: 16px; box-sizing: border-box; }
 .ai-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ai-setup { margin: -4px 0 12px; padding: 10px 12px; background: var(--sea-soft, #e8f5f8); border: 1px solid var(--sea, #2b90a3); border-radius: 11px; display: flex; flex-direction: column; gap: 8px; }
+.ai-setup-text { font-size: 11px; line-height: 1.65; color: var(--ink-2, #33566a); }
+.ai-setup-btn { align-self: flex-start; padding: 5px 14px; border: 0; border-radius: 8px; background: var(--sea, #2b90a3); color: #fff; font-size: 11px; cursor: pointer; }
+.ai-setup-btn:hover { filter: brightness(1.06); }
 .ai-model { max-width: 152px; height: 28px; padding: 0 7px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; background: var(--sheet); color: var(--ink-2); }
 .mode-row { display: flex; gap: 3px; padding: 3px; margin-bottom: 12px; background: var(--mist); border: 1px solid var(--line); border-radius: 10px; }
 .mode-btn {

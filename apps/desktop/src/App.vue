@@ -22,7 +22,7 @@ import SettingsModal, {
   type SettingsGroupKey, type SettingsLayout, type SettingsSection,
 } from './components/SettingsModal.vue';
 import { ApiClient } from '@vaultflow/api-sdk';
-import type { ShareLink, SyncConflictView, VersionInfo } from '@vaultflow/shared-types';
+import type { Note, ShareLink, SyncConflictView, VersionInfo } from '@vaultflow/shared-types';
 import { useNoteStore } from './stores/notes';
 import { useSyncStore } from './stores/sync';
 import { useLocalFiles } from './stores/localFiles';
@@ -425,6 +425,12 @@ function ensureVisibleSelection(): void {
 watch(filteredNotes, ensureVisibleSelection);
 
 function handleCreate(): void {
+  // 已处于一篇空白未命名笔记时不再重复新建，避免连点堆积空笔记
+  const current = selectedNote.value;
+  const t = current?.title.trim() ?? '';
+  if (current && (t === '' || t === '未命名笔记') && !current.contentMd.trim() && current.tags.length === 0) {
+    return;
+  }
   const note = createNote();
   schedulePush(note.id);
   ensureVisibleSelection();
@@ -441,13 +447,21 @@ function handleTagSelect(name: string | null): void {
   ensureVisibleSelection();
 }
 
+/** 删除确认改用应用内弹层：window.confirm 在 Tauri WebView 下不可靠，且与界面风格不符 */
+const deleteTarget = ref<Note | null>(null);
+
 function handleDelete(): void {
   const note = selectedNote.value;
   if (!note) return;
-  if (window.confirm(`删除「${note.title}」？该笔记将从列表移除。`)) {
-    deleteNote(note.id);
-    schedulePush(note.id, 'DELETE');
-  }
+  deleteTarget.value = note;
+}
+
+function confirmDelete(): void {
+  const note = deleteTarget.value;
+  deleteTarget.value = null;
+  if (!note) return;
+  deleteNote(note.id);
+  schedulePush(note.id, 'DELETE');
 }
 
 function handleFolderChange(event: Event): void {
@@ -1288,6 +1302,17 @@ onBeforeUnmount(() => {
       @resolved="onConflictResolved"
       @notify="showNotice"
     />
+
+    <div v-if="deleteTarget" class="vf-mask" @click.self="deleteTarget = null">
+      <section class="vf-dialog" role="dialog" aria-modal="true" aria-label="删除笔记确认">
+        <h3>删除笔记</h3>
+        <p class="vf-dialog-text">删除「{{ deleteTarget.title.trim() || '未命名笔记' }}」？该笔记将从列表移除，云同步开启时远端副本也会一并删除。</p>
+        <div class="vf-dialog-actions">
+          <button class="vf-btn-ghost" @click="deleteTarget = null">取消</button>
+          <button class="danger-btn" @click="confirmDelete">确认删除</button>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -1555,6 +1580,15 @@ onBeforeUnmount(() => {
   transition: background .16s ease, border-color .16s ease;
 }
 .danger-btn:hover { background: #fff5f3; border-color: #e4a9a1; }
+
+/* 删除确认弹层（应用内，替代 window.confirm） */
+.vf-mask { position: fixed; inset: 0; background: rgba(30, 58, 70, .34); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; z-index: 1200; }
+.vf-dialog { width: 380px; max-width: calc(100vw - 48px); background: var(--sheet, #fff); border-radius: 14px; padding: 22px 24px 20px; box-shadow: 0 18px 48px rgba(30, 58, 70, .28); }
+.vf-dialog h3 { margin: 0 0 10px; font-size: 16px; color: var(--ink, #1e3a46); }
+.vf-dialog-text { margin: 0 0 18px; font-size: 12.5px; line-height: 1.7; color: var(--ink-3, #5f7d8a); }
+.vf-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.vf-btn-ghost { padding: 8px 16px; border: 1px solid var(--line, #d7e7ee); border-radius: 9px; background: transparent; font-size: 12px; color: var(--ink-2, #33566a); cursor: pointer; }
+.vf-btn-ghost:hover { background: var(--sky-2, #eef8fc); }
 .tag-editor {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
   padding: 8px 24px; border-bottom: 1px solid var(--line-soft); flex: 0 0 auto;
